@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BuildLedger</string>
+    <string name="reminder_channel">Site reminders</string>
+    <string name="reminder_channel_desc">Local reminders you set for payments, curing and deliveries</string>
+</resources>

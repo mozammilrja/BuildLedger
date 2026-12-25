@@ -1,0 +1,28 @@
+# Feature matrix (25/12/2026, 2.0.0 candidate, branch `develop/2.0`)
+
+"Done" means implemented and tested in this repository. Nothing here is a promise about a date.
+
+| Phase | Area | Already there | Missing |
+|---|---|---|---|
+| 0 | Audit | Done: this file, `ROADMAP.md`, `LICENSE_AUDIT.md`, `SYNC_ARCHITECTURE.md` | |
+| 1 | Google account | Written, in a build of its own: sign-in, permission for the hidden Drive folder, sign-out, change of account. Without an account everything works | Test with a real account (needs `GOOGLE_SETUP.md`) |
+| 2 | Backup | Manual, automatic and cloud backups, all encrypted; recovery password and key that can be changed with a new encryption key; retention, history, checks, failure notice, Wi-Fi rule, cleanup of unused cloud files, crash-safe restore | Real Drive test |
+| 3 | Sync | Works offline, encrypted, several phones, conflicts decided by the owner, joining with own records, interruptions, retries | Real Drive test |
+| 4 | Security | Encrypted database, files and backups, app lock, PIN, fingerprint, private Recents, notices with or without details, recovery key, key change | |
+| 5 | Construction journey | 25 stages and own ones, rename, reorder, skip, dependencies, planned and real dates, milestones, material needs, costs, diary | Photos and workers directly on a stage (they are reached through its work accounts) |
+| 6 | Budget | Overall, category, stage and room budgets, floor totals, reserve, forecast, alerts, funding, loans with EMI, interest and principal, cash flow | |
+| 7 | Quotations, BOQ | Offers, comparison, estimate, planned against real quantities, conversion into an account or order once | |
+| 8 | Rooms | Sizes, openings, areas, finishes, points, fittings, furniture, estimate and budget per room | Photos tied to a room on the plan screen |
+| 9 | Quality | 11 checklists, own points, inspections, approvals, snags with corrective action, incidents, curing | Own checklist templates |
+| 10 | Tools | 50 calculators, EMI, rough house cost, own formulas, offline bill scan with tax and lines, CSV and text import | Voice entry: left out on purpose, no microphone permission |
+| 11 | Maintenance, warranty | Warranties, recurring maintenance with history, daily notice, handover per work | |
+| 12 | Interface | Light, dark, system, high contrast; Simple and Advanced Mode; text to 150 %; less movement; screen reader names; checked at phone, tablet and landscape size | About 900 older texts are in code; no tablet layout of its own |
+| 13 | Screens | 292 routes: 261 of the design and 31 added, all registered and opened in tests | |
+| 14 | Reports | 20 reports; PDF, Excel, CSV, JSON, text, PNG, JPEG | |
+| 15 | Open source | GPL-3.0-or-later with a permission for the Google libraries, contributor files, CI, clean export, original icon | Build without ML Kit (F-Droid) |
+| 16 | Database | 78 tables, foreign keys, migrations 1 to 11 tested, audit log, permanent ids | |
+| 17 | Tests | 359 computer and 116 device tests, among them accessibility of every screen and random sync histories | Real account, real phone, screenshot comparison |
+| 18 | Performance | Large-data and scroll measurements on the emulator | Phone measurements, baseline profile |
+| 19 | Release | 1.0.0, 1.1.0, 1.2.0 signed and unchanged; 2.0.0 candidate packaged | Signing password |
+
+**Languages:** English only, settled by the owner on 25/12/2026. No translations are built; new texts go into string resources so languages can be added later.

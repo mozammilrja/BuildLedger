@@ -1,0 +1,49 @@
+# Changelog
+
+## 2.0.0 (5), candidate, not signed yet
+Contains everything planned for 1.5.0 to 1.9.0. Database version 11.
+- **Construction journey:** 25 stages from planning to handover, which can be renamed, moved, skipped and added to; what waits for what; dates planned from it; milestones, material lists, diary per stage.
+- **Budget and forecast:** budget with reserve, by stage and by kind of work; warnings from 80 %. Work accounts, purchases and expenses belong to one stage at most, so the parts always add up to the total.
+- **Money and loans:** savings, family, bank loans, money received, instalments with interest and principal, extra payments, charges, repayment plan, cash flow month by month, EMI calculator. Loan
+  payments never count as cost of the building.
+- **Quotations:** offers of contractors and suppliers with discount, transport and tax, compared item by item; accepting one makes one work account or one order, never two.
+- **Estimate (BOQ) and rooms:** planned against real quantities; doors, windows, points, fittings, furniture; quantities for the usual finishes from the size of the room; rough house cost.
+- **Quality and handover:** 11 inspection checklists, snags with what was done and who checked, incidents, approvals; warranties, maintenance, handover of each work.
+- **Own formulas**, nine new reports (all formats), tax read from scanned bills, notices without details, and more in the daily notice (maintenance, warranties, milestones, budgets).
+- **Simple Mode** for a house owner: what was paid and what is due, five large actions, four places at the bottom. Payments and purchases are entered one question at a time, with the same checks,
+  duplicate and overpayment warnings as the ordinary forms. Advanced Mode is everything as before; both use the same records and totals.
+- **Accessibility:** text up to 150 % on top of Android's own size, high contrast (text at least 7:1), less movement. Screen readers no longer meet icon characters; switches, checkboxes, search
+  and calculator fields have names; dialogs have a "Close". With large text, amounts shrink a little instead of losing digits. Checked automatically on 271 screens (`AccessibilityTest`).
+- **Changing the recovery password now changes the encryption key too.** Everything in the cloud is encrypted anew and the old vault is emptied: the old password and key open nothing there any more.
+  Other phones ask for the new password once. The change survives any interruption.
+- **Photos and documents nobody needs any more are removed from the cloud**, a week after they were first found unused. Whatever a record, a kept backup, or a deletion of the last 30 days needs stays.
+
+## 1.4.0 (4), not signed
+Contains what was planned as 1.3.0 and 1.4.0: both use the same storage layer and database version 9.
+- **Two builds from one source.** `offline` has no network permission and no Google code. `google` adds the optional account. Same app id and key, so one can replace the other without losing data.
+- **Encrypted cloud backup** (google build): each photo is uploaded once, a backup counts only after it was fetched back and checked, the newest 7 of each phone are kept, any phone can restore with the
+  recovery password or key.
+- **Sync between phones** (google build): works offline, exchanges encrypted sets of changes. The same record changed on two phones is never overwritten: both versions are shown and the owner decides.
+  A deletion never takes records with it that the other phone didn't know about. A bill entered on two phones waits instead of counting twice.
+- The check for duplicate payments is fast in long ledgers (20,000 payments: 16 s before, together with sync; now 3 s).
+- **Google sign-in itself is not tested yet:** it needs the owner's client id (`GOOGLE_SETUP.md`). Everything behind it was tested against a stand-in server.
+- New original app icon: a letter B laid from bricks, the last one red. It replaces the icon from the design export, whose rights weren't cleared.
+
+## 1.2.0 (3), signed 25/12/2026
+- **Recovery password and recovery key.** Either one opens your backups on a new phone. The key is shown once, to write down.
+- **Automatic encrypted backups** into a folder you choose: daily to weekly, the latest 3 to 30 kept. Each is read back and checked before it counts; you are told when one fails.
+- **Backups of any size.** Earlier versions ran out of memory at roughly 130 MB, which a few dozen site photos reach.
+- **The app keeps working normally after a backup.** Earlier versions stopped updating open screens and could crash until restarted.
+- A double tap or a retry can't record the same payment, expense, purchase or stock entry twice.
+- Every record has a permanent identity, a revision and, when deleted, a tombstone: the basis for using several phones (database version 8).
+- Backups from 1.0.0 and 1.1.0 can still be restored. **Backups made by 1.2.0 can't be restored into older versions.**
+
+## 1.1.0 (2), signed 25/12/2026
+- **Photos, bills and documents are now encrypted by the app**, with their own key. Files saved by 1.0.0 are converted at the first start.
+- **A saved photo survives a power cut.** In 1.0.0, losing power within seconds of saving could leave an empty photo.
+- Opening or sharing a document no longer needs a plain copy on the phone.
+- The licences of all libraries are listed under About. English only, also for library texts.
+- Same database version as 1.0.0. Backups from 1.0.0 and older restore into it.
+
+## 1.0.0 (1), 25/12/2026
+First production release. See `release/RELEASE_NOTES.md`.

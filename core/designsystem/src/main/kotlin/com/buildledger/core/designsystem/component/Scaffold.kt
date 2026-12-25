@@ -1,0 +1,166 @@
+package com.buildledger.core.designsystem.component
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.buildledger.core.designsystem.BlSpace
+import com.buildledger.core.designsystem.BlTheme
+
+/**
+ * Sub-screen top app bar from the designs: 44dp circular back button, title (headline-sm), optional mono subtitle,
+ * trailing circular actions, and a hairline bottom border. Sticky (placed outside the scrolling content).
+ */
+@Composable
+fun BlTopBar(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    val c = BlTheme.colors
+    Column(modifier.fillMaxWidth().background(c.background)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = BlSpace.page, vertical = BlSpace.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onBack != null) {
+                BlIconButton("arrow_back", "Back", onClick = onBack)
+                Spacer(Modifier.width(BlSpace.md))
+            }
+            Column(Modifier.weight(1f)) {
+                BlText(title, BlTheme.type.headlineSm.copy(fontSize = BlTheme.type.headlineSm.fontSize * 1.06f), Modifier.semantics { heading() }, maxLines = 2)
+                if (!subtitle.isNullOrEmpty()) BlText(subtitle, BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 2)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm), verticalAlignment = Alignment.CenterVertically, content = actions)
+        }
+        BlDivider()
+    }
+}
+
+@Immutable
+data class BlNavItem(val key: String, val label: String, val icon: String)
+
+/** 5-item fixed bottom navigation: Home, Work, Ledger, Tools, More. Active item uses the crimson accent. */
+@Composable
+fun BlBottomNav(items: List<BlNavItem>, selectedKey: String?, onSelect: (BlNavItem) -> Unit, modifier: Modifier = Modifier) {
+    val c = BlTheme.colors
+    Column(modifier.fillMaxWidth().background(c.background)) {
+        BlDivider()
+        Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            items.forEach { item ->
+                val sel = item.key == selectedKey
+                Column(
+                    Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = sel }.blClickable(role = androidx.compose.ui.semantics.Role.Tab) { onSelect(item) }.padding(vertical = BlSpace.xs),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                ) {
+                    BlIcon(item.icon, size = 22.dp, tint = if (sel) c.primary else c.onSurfaceSecondary, filled = sel)
+                    BlText(item.label, BlTheme.type.labelSm.copy(fontWeight = if (sel) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium),
+                        color = if (sel) c.onSurface else c.onSurfaceSecondary, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Standard screen frame: edge-to-edge background, status-bar inset, sticky top bar, scrolling body,
+ * optional sticky bottom action bar above the keyboard, and a snackbar host.
+ */
+@Composable
+fun BlScreen(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    snackbar: SnackbarHostState? = null,
+    bottomBar: (@Composable RowScope.() -> Unit)? = null,
+    scrollable: Boolean = true,
+    contentPadding: PaddingValues = PaddingValues(horizontal = BlSpace.page, vertical = BlSpace.lg),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val c = BlTheme.colors
+    Box(modifier.fillMaxSize().background(c.background)) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
+            BlTopBar(title, subtitle = subtitle, onBack = onBack, actions = actions)
+            Column(
+                Modifier.weight(1f).fillMaxWidth().then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(contentPadding),
+                verticalArrangement = Arrangement.spacedBy(BlSpace.lg),
+                content = content,
+            )
+            if (bottomBar != null) BlBottomActionBar(Modifier.windowInsetsPadding(WindowInsets.navigationBars), content = bottomBar)
+        }
+        if (snackbar != null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 88.dp))
+    }
+}
+
+/** Same frame with a LazyColumn body for long lists (stable keys are the caller's responsibility). */
+@Composable
+fun BlListScreen(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    snackbar: SnackbarHostState? = null,
+    bottomBar: (@Composable RowScope.() -> Unit)? = null,
+    header: (@Composable ColumnScope.() -> Unit)? = null,
+    state: LazyListState = rememberLazyListState(),
+    content: LazyListScope.() -> Unit,
+) {
+    val c = BlTheme.colors
+    Box(modifier.fillMaxSize().background(c.background)) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+            BlTopBar(title, subtitle = subtitle, onBack = onBack, actions = actions)
+            if (header != null) Column(Modifier.fillMaxWidth().padding(top = BlSpace.md), verticalArrangement = Arrangement.spacedBy(BlSpace.md), content = header)
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(), state = state,
+                contentPadding = PaddingValues(start = BlSpace.page, end = BlSpace.page, top = BlSpace.md, bottom = BlSpace.xl),
+                verticalArrangement = Arrangement.spacedBy(BlSpace.sm),
+                content = content,
+            )
+            if (bottomBar != null) BlBottomActionBar(Modifier.windowInsetsPadding(WindowInsets.navigationBars), content = bottomBar)
+        }
+        if (snackbar != null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 88.dp))
+    }
+}
+
+/** Spacer helper to keep content clear of the floating bottom nav. */
+@Composable fun BlNavSpacer() = Spacer(Modifier.height(8.dp))

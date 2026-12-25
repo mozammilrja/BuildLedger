@@ -1,0 +1,16 @@
+BuildLedger bundles the following fonts. All are loaded from the app package; nothing is fetched at runtime.
+
+DotGothic16 — Copyright 2020 The DotGothic16 Project Authors. SIL Open Font License 1.1 (DotGothic16-OFL.txt).
+  Source: github.com/google/fonts ofl/dotgothic16. Modified: subset to Latin, punctuation and the ₹ sign.
+
+Instrument Sans — Copyright 2022 The Instrument Sans Project Authors. SIL Open Font License 1.1 (InstrumentSans-OFL.txt).
+  Source: github.com/google/fonts ofl/instrumentsans. Modified: static instances at weights 400/500/600/700, width 100.
+
+Source Code Pro — Copyright 2010, 2012 Adobe Systems Incorporated, with Reserved Font Name 'Source'. SIL Open Font License 1.1 (SourceCodePro-OFL.txt).
+  Source: github.com/google/fonts ofl/sourcecodepro. Bundled unmodified (variable font), so the Reserved Font Name obligations are respected.
+
+Material Symbols Outlined — Copyright Google LLC. Apache License 2.0 (MaterialSymbols-Apache-2.0.txt).
+  Source: github.com/google/material-design-icons variablefont. Modified: static instances (FILL 0 and FILL 1, weight 400, grade 0, optical size 24) subset to the icons used by the app.
+
+Google edition only: Google Play services sign-in and Google Identity (googleid) libraries, Android Software Development Kit Licence and Google's terms
+(https://developer.android.com/studio/terms.html). They are not free software. The offline edition does not contain them.

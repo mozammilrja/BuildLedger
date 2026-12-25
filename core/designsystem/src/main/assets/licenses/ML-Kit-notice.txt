@@ -1,0 +1,1 @@
+Bill scanning uses Google ML Kit text recognition and its bundled model. They are not open source; Google's ML Kit terms apply (developers.google.com/ml-kit/terms).
