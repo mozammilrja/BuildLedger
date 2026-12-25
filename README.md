@@ -5,7 +5,9 @@
 <h1>BuildLedger</h1>
 <h3>Every work. Every rupee.</h3>
 
-<a href="BUILDING.md"><img src="https://img.shields.io/badge/Android-12%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Android 12 or later" /></a>
+<a href="https://github.com/mozammilrja/BuildLedger/releases/latest"><img src="https://img.shields.io/github/v/release/mozammilrja/BuildLedger?style=for-the-badge&labelColor=0d1117" alt="Latest release" /></a>
+<a href="https://github.com/mozammilrja/BuildLedger/releases"><img src="https://img.shields.io/github/downloads/mozammilrja/BuildLedger/total?style=for-the-badge&labelColor=0d1117" alt="Downloads" /></a>
+<a href="#download-now"><img src="https://img.shields.io/badge/Android-12%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Android 12 or later" /></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-E32636?style=for-the-badge&labelColor=0d1117" alt="Licence: GPL-3.0-or-later" /></a>
 <a href="docs/PRIVACY.md"><img src="https://img.shields.io/badge/Works-offline-444444?style=for-the-badge&labelColor=0d1117" alt="Works offline" /></a>
 
@@ -16,7 +18,7 @@ materials, bills, photos, measurements and reports.
 
 <div align="center">
 
-<h2>Screenshots</h2>
+<h1>Screenshots</h1>
 
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Home with project totals, dark theme" width="30%" />
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Work accounts" width="30%" />
@@ -28,11 +30,13 @@ materials, bills, photos, measurements and reports.
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" alt="Plan and budget" width="30%" />
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/9.png" alt="Reports" width="30%" />
 
-<sub>Sample data from the demo project.</sub>
+<sub>Sample data. Screenshots show the 2.0.0 candidate; Plan and budget isn't in the 1.2.0 download.</sub>
 
 </div>
 
-## Features
+<div align="center">
+<h1>Features</h1>
+</div>
 
 - Works completely offline. No account, no ads, no tracking, no subscription, **no internet permission** (offline build).
 - Optional, in a separate build: encrypted backup and sync between your phones through your own Google Drive.
@@ -40,7 +44,23 @@ materials, bills, photos, measurements and reports.
 - 50 construction calculators, bill scanning on the phone, CSV import, PDF and Excel reports.
 - Money is exact to the paisa. An overpayment to one contractor is never quietly set against another's dues.
 
-Android 12 or later. English.
+<div align="center">
+
+<h1><a id="download-now"></a>Download now</h1>
+
+<h3>Android</h3>
+<p><sub>Android 12+ · ARM phones · English · about 30 MB</sub></p>
+
+<a href="https://github.com/mozammilrja/BuildLedger/releases/download/v1.2.0/buildledger-1.2.0-3.apk"><img src="https://img.shields.io/badge/Download_for_Android-APK_1.2.0-E32636?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Download BuildLedger 1.2.0 for Android (APK)" height="48" /></a>
+
+<p><sub><a href="https://github.com/mozammilrja/BuildLedger/releases/tag/v1.2.0">Release notes and checksum</a> · <a href="https://github.com/mozammilrja/BuildLedger/releases">All versions</a></sub></p>
+
+</div>
+
+**How to install**
+1. Tap the button above on your phone, then open the downloaded file.
+2. If asked, allow **Install unknown apps** for your browser, then tap **Install**. Turn it off again afterwards.
+3. Play Protect may warn about an app it doesn't know.
 
 ## State
 In development. What works, what doesn't and what was tested: `docs/FEATURE_MATRIX.md`. Known limits: `docs/KNOWN_LIMITATIONS.md`. Plan: `docs/ROADMAP.md`.
