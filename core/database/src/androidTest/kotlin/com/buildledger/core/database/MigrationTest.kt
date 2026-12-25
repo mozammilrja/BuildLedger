@@ -186,7 +186,7 @@ class MigrationTest {
 
     @Test
     fun triggers_countRevisions_keepTombstones_andFollowTransactions() {
-        val db = helper.createDatabase(name, 11); db.execSQL("PRAGMA foreign_keys = ON"); SyncSchema.onOpen(db, "phone-a")
+        val db = helper.createDatabase(name, 12); db.execSQL("PRAGMA foreign_keys = ON"); SyncSchema.onOpen(db, "phone-a")
         fun project(id: Int) = db.execSQL("INSERT INTO projects (id, name, location, clientName, projectType, startEpochDay, budgetPaise, floorsPlanned, status, notes, createdAt, updatedAt) VALUES ($id, 'P$id', '', '', 'New house', 20000, 0, 1, 'IN_PROGRESS', '', 0, 0)")
         fun rec(t: String, id: Int) = db.query("SELECT revision, deletedAt IS NOT NULL, deviceId, uuid FROM sync_records WHERE tableName='$t' AND rowId=$id").use { c -> if (c.moveToFirst()) listOf(c.getLong(0), c.getInt(1), c.getString(2), c.getString(3)) else null }
         project(1); db.execSQL("INSERT INTO buildings (id, projectId, name, buildingType, floorsPlanned, notes, sortOrder, createdAt) VALUES (1, 1, 'B', '', 1, '', 0, 0)")
@@ -205,7 +205,7 @@ class MigrationTest {
     /** Room writes "INSERT OR ABORT" and "UPDATE OR ABORT", and that rule reaches into triggers. Every kind of row must survive being changed again and again. */
     @Test
     fun everyTable_canBeChangedRepeatedly_withRoomsConflictRules() {
-        val db = helper.createDatabase(name, 11); db.execSQL("PRAGMA foreign_keys = OFF"); SyncSchema.onOpen(db, "phone-a")
+        val db = helper.createDatabase(name, 12); db.execSQL("PRAGMA foreign_keys = OFF"); SyncSchema.onOpen(db, "phone-a")
         SyncSchema.TABLES.forEach { t ->
             // A row with a harmless value in every required column.
             val cols = db.query("PRAGMA table_info(`$t`)").use { c -> buildList { while (c.moveToNext()) add(Triple(c.getString(1), c.getString(2), c.getInt(3) == 1)) } }.filter { it.first != "id" && it.third }
@@ -225,7 +225,7 @@ class MigrationTest {
 
     @Test
     fun everyTableIsEitherSyncedOrDeliberatelyLocal() {
-        val db = helper.createDatabase(name, 11)
+        val db = helper.createDatabase(name, 12)
         val tables = db.query("SELECT name FROM sqlite_master WHERE type = 'table'").use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
             .filter { it != "android_metadata" && it != "room_master_table" && !it.startsWith("sqlite_") && !it.startsWith("search_index_") }.toSet()
         assertEquals(tables, (SyncSchema.TABLES + SyncSchema.LOCAL_ONLY).toSet()); assertEquals(SyncSchema.TABLES.size, SyncSchema.TABLES.toSet().size)
@@ -269,6 +269,14 @@ class MigrationTest {
         }
         val db = helper.runMigrationsAndValidate(name, 11, true, *BuildLedgerDatabase.MIGRATIONS); SyncSchema.onOpen(db, "phone-a")
         db.query("SELECT title, severity, assignee, correctiveAction, checkedBy FROM site_issues").use { c -> c.moveToFirst(); assertEquals(listOf("Crack", "HIGH", "Ravi", "", ""), (0..4).map(c::getString)) }; db.close()
-        helper.createDatabase("$name-1", 1).close(); helper.runMigrationsAndValidate("$name-1", 11, true, *BuildLedgerDatabase.MIGRATIONS).close()
+        helper.createDatabase("$name-1", 1).close(); helper.runMigrationsAndValidate("$name-1", 12, true, *BuildLedgerDatabase.MIGRATIONS).close()
+    }
+
+    /** v11 to v12: the 2.0.0 candidate's database is taken over with its ids. */
+    @Test
+    fun migrate11to12_keepsIds() {
+        helper.createDatabase(name, 11).apply { execSQL("INSERT INTO sync_aliases (uuid, canonical) VALUES ('b', 'a')"); execSQL("INSERT INTO sync_versions (uuid, vector) VALUES ('a', 'x:3')"); close() }
+        val db = helper.runMigrationsAndValidate(name, 12, true, *BuildLedgerDatabase.MIGRATIONS)
+        db.query("SELECT a.canonical, a.told, v.vector, (SELECT COUNT(*) FROM sync_loose) FROM sync_aliases a JOIN sync_versions v ON v.uuid = a.canonical").use { c -> c.moveToFirst(); assertEquals(listOf("a", "0", "x:3", "0"), (0..3).map(c::getString)) }; db.close()
     }
 }

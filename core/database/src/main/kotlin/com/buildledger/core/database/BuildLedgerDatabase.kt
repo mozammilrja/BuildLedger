@@ -91,7 +91,7 @@ abstract class BuildLedgerDatabase : RoomDatabase() {
     abstract fun allocationDao(): com.buildledger.core.database.dao.AllocationDao
 
     companion object {
-        const val VERSION = 11
+        const val VERSION = 12
         const val NAME = "buildledger.db"
 
         /** Category groups on the work category grid (screen 027), in display order. */
@@ -263,9 +263,6 @@ abstract class BuildLedgerDatabase : RoomDatabase() {
         /** Quotations, estimate, rooms, quality, warranty, maintenance, handover, formulas: new tables and two columns with defaults. */
         val MIGRATION_10_11 = object : androidx.room.migration.Migration(10, 11) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE `sync_aliases` ADD COLUMN `told` INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("CREATE TABLE IF NOT EXISTS `sync_loose` (`tableName` TEXT NOT NULL, `rowId` INTEGER NOT NULL, `columnName` TEXT NOT NULL, `uuid` TEXT NOT NULL, PRIMARY KEY(`tableName`, `rowId`, `columnName`))")
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_loose_uuid` ON `sync_loose` (`uuid`)")
                 listOf("correctiveAction", "checkedBy").forEach { db.execSQL("ALTER TABLE `site_issues` ADD COLUMN `$it` TEXT NOT NULL DEFAULT ''") }
                 db.execSQL("CREATE TABLE IF NOT EXISTS `quotations` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `projectId` INTEGER NOT NULL, `subject` TEXT NOT NULL, `partyName` TEXT NOT NULL, `contractorId` INTEGER, `supplierId` INTEGER, `reference` TEXT NOT NULL, `epochDay` INTEGER NOT NULL, `validUntilEpochDay` INTEGER, `status` TEXT NOT NULL, `discountPaise` INTEGER NOT NULL, `transportPaise` INTEGER NOT NULL, `taxBp` INTEGER NOT NULL, `notes` TEXT NOT NULL, `resultType` TEXT, `resultId` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, FOREIGN KEY(`projectId`) REFERENCES `projects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`contractorId`) REFERENCES `contractors`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`supplierId`) REFERENCES `suppliers`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_quotations_projectId_subject` ON `quotations` (`projectId`, `subject`)")
@@ -304,6 +301,15 @@ abstract class BuildLedgerDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS = arrayOf<androidx.room.migration.Migration>(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+        /** Sync: which records are one, told to all phones; references that wait for their target. */
+        val MIGRATION_11_12 = object : androidx.room.migration.Migration(11, 12) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `sync_aliases` ADD COLUMN `told` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `sync_loose` (`tableName` TEXT NOT NULL, `rowId` INTEGER NOT NULL, `columnName` TEXT NOT NULL, `uuid` TEXT NOT NULL, PRIMARY KEY(`tableName`, `rowId`, `columnName`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_loose_uuid` ON `sync_loose` (`uuid`)")
+            }
+        }
+
+        val MIGRATIONS = arrayOf<androidx.room.migration.Migration>(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
     }
 }

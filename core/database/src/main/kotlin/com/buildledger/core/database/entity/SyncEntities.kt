@@ -67,7 +67,7 @@ class SyncOutboxEntity(val deviceId: String, val number: Long, val part: Int, va
 @Entity(tableName = "sync_aliases")
 data class SyncAliasEntity(
     @PrimaryKey val uuid: String, val canonical: String,
-    /** Told to the other phones, or heard from one (schema v11). */
+    /** Told to the other phones, or heard from one (schema v12). */
     @ColumnInfo(defaultValue = "0") val told: Boolean = false,
 )
 
