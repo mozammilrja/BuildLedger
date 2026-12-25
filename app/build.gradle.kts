@@ -81,6 +81,12 @@ android {
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
 
+// The production app has its own id since 2.0.0: it is signed with a new key (docs/RELEASE_SIGNING.md), so Android would never take it
+// as an update of com.buildledger.app (1.0.0 to 1.2.0). Under its own id it installs beside the old app, whose records stay untouched.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { it.applicationId.set("com.buildledger.home") }
+}
+
 dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:model"))

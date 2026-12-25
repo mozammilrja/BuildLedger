@@ -10,7 +10,7 @@ Only you can do this: it needs your Google account. It costs nothing. No secret 
 
    | For | Package name | SHA-1 |
    |---|---|---|
-   | Production | `com.buildledger.app` | `0A:AB:B0:D7:99:88:42:A8:C1:F0:F3:D0:DC:09:B5:8A:BC:03:FF:90` |
+   | Production | `com.buildledger.home` | `7D:52:D6:1F:9F:C5:98:5D:DF:B2:17:1B:A1:45:F9:CA:79:5D:8C:0C` |
    | Testing (BuildLedger Verify) | `com.buildledger.app.verify` | `F6:70:56:69:92:9A:A2:1B:5E:1E:FD:29:5D:C9:A4:91:DC:A5:0A:60` |
 5. **Create client → Web application**, name "BuildLedger sign-in", no addresses. Copy its **client id** (ends in `.apps.googleusercontent.com`). Ignore the client secret:
    the app doesn't use it. Don't send it to anyone.
