@@ -65,7 +65,11 @@ class SyncOutboxEntity(val deviceId: String, val number: Long, val part: Int, va
 
 /** Two phones created the same thing apart (the same day's attendance, the same room): [uuid] now means [canonical]. */
 @Entity(tableName = "sync_aliases")
-data class SyncAliasEntity(@PrimaryKey val uuid: String, val canonical: String)
+data class SyncAliasEntity(
+    @PrimaryKey val uuid: String, val canonical: String,
+    /** Told to the other phones, or heard from one (schema v11). */
+    @ColumnInfo(defaultValue = "0") val told: Boolean = false,
+)
 
 /** A money operation already carried out: repeating it (double tap, retry after a crash, a batch received twice) returns [resultId]. */
 @Entity(tableName = "operations")
@@ -83,3 +87,7 @@ data class BackupHistoryEntity(
     val error: String = "",
     val removedAt: Long? = null,
 )
+
+/** A reference received before its target (which may still wait for a decision, or have been deleted elsewhere). Filled in when the target arrives. */
+@Entity(tableName = "sync_loose", primaryKeys = ["tableName", "rowId", "columnName"], indices = [Index("uuid")])
+data class SyncLooseEntity(val tableName: String, val rowId: Long, val columnName: String, val uuid: String)

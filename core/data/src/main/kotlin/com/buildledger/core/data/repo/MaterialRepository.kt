@@ -42,6 +42,8 @@ class MaterialRepository @Inject constructor(
     fun observeSuppliers() = dao.observeSuppliers()
     fun observeSupplier(id: Long) = dao.observeSupplier(id)
     fun observeMaterials(projectId: Long) = dao.observeMaterials(projectId)
+    /** Lines of a purchase, in the order they were entered. */
+    internal suspend fun itemIds(purchase: Long): List<Long> = dao.items(purchase).map { it.id }.sorted()
     suspend fun materialByName(projectId: Long, name: String) = dao.materialByName(projectId, name)
     fun observeMaterial(id: Long) = dao.observeMaterial(id)
     fun observePurchases(projectId: Long) = dao.observePurchases(projectId)

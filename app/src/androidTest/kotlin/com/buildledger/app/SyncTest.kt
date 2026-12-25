@@ -41,8 +41,10 @@ class SyncTest {
     private val TestPhone.vaultOf get() = vault
     private fun TestPhone.contents() = on { engine.contents().toSortedMap() }
     private fun settle(vararg p: TestPhone) { repeat(3) { p.forEach { it.sync() } } }
+    /** All that every phone knows about a record: for finding out where histories parted. */
+    private fun trace(uuid: String, vararg p: TestPhone) = p.joinToString("\n") { q -> q.on { "${q.name} (${DeviceId.get(ctx).take(6)}): record ${query("SELECT rowId, revision, deletedAt IS NOT NULL, substr(deviceId, 1, 6) FROM sync_records WHERE uuid = '$uuid'")} version ${query("SELECT vector, base IS NOT NULL FROM sync_versions WHERE uuid = '$uuid'")} aliases ${query("SELECT uuid, canonical FROM sync_aliases WHERE uuid = '$uuid' OR canonical = '$uuid'")} questions ${query("SELECT id, kind, uuid, substr(parentUuid, 1, 6), remoteVector, resolvedAt IS NOT NULL, resolution, length(remoteJson) FROM sync_conflicts WHERE uuid IN (SELECT '$uuid' UNION SELECT uuid FROM sync_aliases WHERE canonical = '$uuid')")}" } }
     private fun assertSame(vararg p: TestPhone) {
-        val first = p[0].contents(); p.drop(1).forEach { q -> val c = q.contents(); assertEquals("records only on one phone", emptySet<String>(), (first.keys - c.keys) + (c.keys - first.keys)); first.forEach { (k, v) -> assertEquals(k, v, c[k]) } }
+        val first = p[0].contents(); p.drop(1).forEach { q -> val c = q.contents(); val odd = (first.keys - c.keys) + (c.keys - first.keys); assertTrue("records only on one phone: $odd\n${odd.take(2).joinToString("\n") { trace(it.substringAfter(' '), *p) }}", odd.isEmpty()); first.forEach { (k, v) -> if (v != c[k]) throw AssertionError("$k differs\n${p[0].name}: $v\n${q.name}: ${c[k]}\n${trace(k.substringAfter(' '), *p)}") } }
         p.forEach { q -> q.on { assertEquals("${q.name}: broken links", emptyList<String>(), query("PRAGMA foreign_key_check")); assertEquals("${q.name}: open questions", "0", one("SELECT COUNT(*) FROM sync_conflicts WHERE resolvedAt IS NULL")); assertEquals("0", one("SELECT COUNT(*) FROM sync_changes")) } }
     }
     private fun Running.conflicts() = query("SELECT id, tableName, kind FROM sync_conflicts WHERE resolvedAt IS NULL AND kind <> 'WAITING' ORDER BY id")
@@ -190,6 +192,17 @@ class SyncTest {
         settle(a, b); assertSame(a, b); b.on { assertEquals(11_111L, sum()) }
     }
 
+    /** Three phones enter the same thing before any has synced; two find out first, the third goes on using what it knows. */
+    @Test fun oneThingEnteredOnThreePhones_isOneEverywhere_withEverythingInIt() {
+        repeat(6) { round ->
+            tearDown(); setUp(); val p = listOf("a", "b", "c").map { phone("$it$round") }; p[0].on { house() }; p.forEach { it.sync() }
+            p.forEachIndexed { n, x -> x.on { val h = one("SELECT id FROM projects").toLong(); add("site_logs", "projectId" to h, "epochDay" to 5L, "workDone" to "Slab"); val s = add("suppliers", "name" to "Gupta"); add("purchases", "projectId" to h, "supplierId" to s, "billNumber" to "N$n", "status" to "DELIVERED") } }
+            val order = p.shuffled(Random(round)); order[0].sync(); order[1].sync(); order[0].sync(); order[1].sync(); order[2].on { exec("UPDATE site_logs SET visitors = 'Engineer'"); exec("UPDATE suppliers SET phone = '99'") }
+            repeat(4) { p.forEach { it.sync(); it.on { conflicts() }.firstOrNull()?.let { c -> it.on { assertNull(sync.resolve(c.substringBefore('|').toLong(), Decision.THIS_PHONE)) } } } }; settle(*p.toTypedArray()); assertSame(*p.toTypedArray())
+            p.forEach { x -> x.on { assertEquals("1|1|3", one("SELECT (SELECT COUNT(*) FROM site_logs), (SELECT COUNT(*) FROM suppliers), (SELECT COUNT(*) FROM purchases)")) } }
+        }
+    }
+
     @Test fun yearsOfRecords_areExchangedInOneGo() {
         val a = phone("a"); val b = phone("b"); val n = 20_000
         a.on { val h = house(); val w = account(h, "A"); db.openHelper.writableDatabase.run { beginTransaction(); repeat(n) { exec("INSERT INTO payments (projectId, workAccountId, type, amountPaise, epochDay, mode, reference, payeeName, verification, notes, createdAt, updatedAt, deleteReason) VALUES ($h, $w, 'PAYMENT', ${it + 1}, 20000, 'CASH', '', 'Ramesh $it', 'VERIFIED', '', 0, 0, '')") }; setTransactionSuccessful(); endTransaction() } }
@@ -200,7 +213,7 @@ class SyncTest {
 
     /** Hundreds of random changes, deletions, partial syncs and decisions on three phones. Whatever happens, they end up the same with sound links. */
     @Test fun randomChanges_alwaysEndTheSameEverywhere() {
-        for (seed in SEEDS) {
+        for (seed in SEEDS) for (again in 1..REPEAT) {
             tearDown(); setUp(); val r = Random(seed); val all = listOf("x", "y", "z").map { phone("$it$seed") }; val log = ArrayList<String>()
             try {
                 all[0].on { val h = house(); account(h, "A"); expense(h, "s", 1) }; settle(*all.toTypedArray())
@@ -210,13 +223,13 @@ class SyncTest {
                         repeat(r.nextInt(1, 5)) {
                             fun any(t: String) = query("SELECT id FROM $t ORDER BY id").randomOrNull(r)?.toLong()
                             val h = any("projects") ?: house("H$step"); val w = query("SELECT id FROM work_accounts WHERE projectId = $h").randomOrNull(r)?.toLong()
-                            val op = r.nextInt(16); log += "$step ${p.name} op$op"
+                            val op = r.nextInt(18); log += "$step ${p.name} op$op"
                             runCatching { when (op) {
                                 0 -> house("N${r.nextInt(3)}"); 1 -> account(h, "C${r.nextInt(3)}"); 2, 3 -> expense(h, "e$step", r.nextLong(1, 99)); 4, 5 -> pay(h, w, r.nextLong(1, 99)).let { id -> if (r.nextBoolean()) any("payments")?.let { o -> exec("UPDATE payments SET reversesPaymentId = $o WHERE id = $id AND $id <> $o") } }
                                 6, 7 -> any("expenses")?.let { exec("UPDATE expenses SET amountPaise = ${r.nextInt(99)} WHERE id = $it") }; 8 -> any("payments")?.let { exec("UPDATE payments SET notes = 'n${r.nextInt(3)}' WHERE id = $it") }
                                 9 -> any("expenses")?.let { exec("DELETE FROM expenses WHERE id = $it") }; 10 -> any("payments")?.let { exec("DELETE FROM payments WHERE id = $it") }; 11 -> any("work_accounts")?.let { exec("DELETE FROM work_accounts WHERE id = $it") }
                                 12 -> if (r.nextInt(4) == 0) exec("DELETE FROM projects WHERE id = $h"); 13 -> add("site_logs", "projectId" to h, "epochDay" to r.nextLong(1, 3), "weather" to "w${r.nextInt(2)}")
-                                14 -> add("suppliers", "name" to "S${r.nextInt(3)}", "phone" to "${r.nextInt(2)}"); else -> exec("UPDATE projects SET notes = '${r.nextInt(9)}' WHERE id = $h")
+                                14 -> add("suppliers", "name" to "S${r.nextInt(3)}", "phone" to "${r.nextInt(2)}"); 15 -> query("SELECT id FROM quotations WHERE status = 'OPEN' ORDER BY id").randomOrNull(r)?.let { q -> kotlinx.coroutines.runBlocking { house.acceptAsWork(q.toLong(), one("SELECT MIN(id) FROM work_categories").toLong()) } }; 16 -> add("quotation_items", "quotationId" to add("quotations", "projectId" to h, "subject" to "Q$step-${r.nextInt(1_000_000)}", "partyName" to "P", "status" to "OPEN", "epochDay" to 1L), "description" to "x", "quantity" to "2", "unit" to "u", "ratePaise" to 500L); else -> exec("UPDATE projects SET notes = '${r.nextInt(9)}' WHERE id = $h")
                             } }
                         }
                     }
@@ -230,6 +243,7 @@ class SyncTest {
                     assertTrue("doesn't come to rest: ${all.map { it.on { conflicts() } }}", ++rounds < 40)
                 }
                 settle(*all.toTypedArray()); assertSame(*all.toTypedArray())
+                all.forEach { p -> p.on { assertEquals("an accepted offer never makes two accounts", "0", one("SELECT COUNT(*) FROM (SELECT name, projectId FROM work_accounts WHERE name LIKE 'Q%' GROUP BY name, projectId HAVING COUNT(*) > 1)")) } }
             } catch (e: Throwable) { throw AssertionError("seed $seed after ${log.size} steps, last: ${log.takeLast(12)}: ${e.message}", e) }
         }
     }
@@ -238,6 +252,8 @@ class SyncTest {
         /** Making one takes seconds on purpose (password hashing), so all phones of all tests here share it. */
         val VAULT by lazy { val d = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "sync-test-vault"); d.deleteRecursively(); com.buildledger.core.security.RecoveryVault(d, { it }, { it }).run { create("correct horse".toCharArray()); load()!! }.also { d.deleteRecursively() } }
         /** `-e seeds 7-30` runs other ones. */
+        /** Permanent ids are random, so the same seed can take different turns. */
+        val REPEAT = InstrumentationRegistry.getArguments().getString("repeat")?.toInt() ?: 1
         val SEEDS = (InstrumentationRegistry.getArguments().getString("seeds") ?: "1-3").split('-').let { it[0].toInt()..it[1].toInt() }
     }
 }

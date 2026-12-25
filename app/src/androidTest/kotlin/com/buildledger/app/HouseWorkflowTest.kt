@@ -74,8 +74,8 @@ class HouseWorkflowTest {
         }
         assertEquals("cement existed and was used", "1", one("SELECT COUNT(*) FROM materials WHERE name = 'Cement'"))
         // Refused halfway: nothing is left behind, and it can be tried again.
-        val bad = house.saveQuotation(q(p, "Gupta", "Third").copy(supplierId = sup), listOf(i("New thing", "1", 5, "pc"))).ok(); exec("INSERT INTO purchases (projectId, supplierId, billNumber, isPurchaseOrder, status, epochDay, transportPaise, challanNumber, challanVerified, notes, createdAt, updatedAt) VALUES ($p, $sup, 'Q$bad', 0, 'ORDERED', 1, 0, '', 0, '', 0, 0)")
-        house.acceptAsOrder(bad, sup).refused("bill"); assertEquals("0", one("SELECT COUNT(*) FROM materials WHERE name = 'New thing'")); assertEquals(QuotationStatus.OPEN, now(p).quotations.first { it.q.id == bad }.q.status); exec("DELETE FROM purchases WHERE billNumber = 'Q$bad'"); house.acceptAsOrder(bad, sup).ok()
+        val bad = house.saveQuotation(q(p, "Gupta", "Third").copy(supplierId = sup), listOf(i("New thing", "1", 5, "pc"))).ok(); exec("INSERT INTO purchases (projectId, supplierId, billNumber, isPurchaseOrder, status, epochDay, transportPaise, challanNumber, challanVerified, notes, createdAt, updatedAt) VALUES ($p, $sup, 'Q-${one("SELECT substr(uuid, 1, 6) FROM sync_records WHERE tableName = 'quotations' AND rowId = $bad")}', 0, 'ORDERED', 1, 0, '', 0, '', 0, 0)")
+        house.acceptAsOrder(bad, sup).refused("bill"); assertEquals("0", one("SELECT COUNT(*) FROM materials WHERE name = 'New thing'")); assertEquals(QuotationStatus.OPEN, now(p).quotations.first { it.q.id == bad }.q.status); exec("DELETE FROM purchases WHERE billNumber LIKE 'Q-%' AND epochDay = 1"); house.acceptAsOrder(bad, sup).ok()
     }
 
     @Test fun roomsAndEstimate_arePlans_andFollowTheRealQuantities(): Unit = a.on {
@@ -107,6 +107,32 @@ class HouseWorkflowTest {
         for (k in com.buildledger.core.reporting.ReportKind.entries) { val r = reports.build(k, p); assertTrue("$k", r.sections.isNotEmpty()); r.sections.filterIsInstance<com.buildledger.core.reporting.ReportSection.Table>().forEach { t -> t.rows.forEach { assertEquals("$k ${t.heading}", t.columns.size, it.size) }; t.totals?.let { assertEquals("$k totals", t.columns.size, it.size) } }
             if (k.isPlan) for (f in listOf(com.buildledger.core.reporting.ExportFormat.PDF, com.buildledger.core.reporting.ExportFormat.XLSX)) assertTrue("$k $f", com.buildledger.core.reporting.ReportExporter.writeFile(r, f, root).length() > 500) }
         val c = reports.build(com.buildledger.core.reporting.ReportKind.COMPLETION, p).sections.filterIsInstance<com.buildledger.core.reporting.ReportSection.KeyValues>().first { it.heading == "Money" }.rows.map { it.second }; assertEquals(listOf("₹2,81,835", "₹2,63,800", "₹25,085", "₹7,050", "₹18,035"), c)
+    }
+
+    private fun two(): Pair<FolderCloud, (TestPhone) -> SyncResult.Done> {
+        val cloud = FolderCloud(File(root, "account")); a.vault.create("correct horse".toCharArray()); b.vault.join(a.vault.load()!!)
+        return cloud to { p -> val v = p.vault; p.on { sync.run(cloud, v).let { assertTrue("$it", it is SyncResult.Done); it as SyncResult.Done } } }
+    }
+
+    /** Both owners tap "Accept" on their own phone before the phones have talked to each other. */
+    @Test fun oneOfferAcceptedOnTwoPhones_isOneAccount_andOneOrder() {
+        val (_, sync) = two()
+        a.on { val p = seeder.seed(); val s = add("suppliers", "name" to "Gupta", "isActive" to 1L); house.saveQuotation(q(p, "Anil"), listOf(i("Wall", "1000", 12))).ok(); house.saveQuotation(q(p, "Gupta", "Cement").copy(supplierId = s), listOf(i("Cement", "10", 400, "bag"), i("Sand", "2", 6_000, "brass"))).ok() }
+        b.on { repeat(3) { exec("DELETE FROM projects WHERE id = ${add("projects", "name" to "x$it", "status" to "IN_PROGRESS")}"); exec("DELETE FROM suppliers WHERE id = ${add("suppliers", "name" to "x$it")}") } }; sync(a); sync(b)
+        fun accept(ph: TestPhone) = ph.on { val p = one("SELECT id FROM projects").toLong(); val s = now(p); val c = one("SELECT id FROM work_categories WHERE name LIKE '%aint%'").toLong(); s.quotations.forEach { x -> if (x.q.supplierId == null) house.acceptAsWork(x.q.id, c).ok() else house.acceptAsOrder(x.q.id, x.q.supplierId!!).ok() } }
+        accept(a); accept(b); assertEquals(0, sync(a).conflicts); assertEquals("nothing to ask: both did the same", 0, sync(b).conflicts); repeat(2) { sync(a); sync(b) }
+        listOf(a, b).forEach { x -> x.on { val p = one("SELECT id FROM projects").toLong(); val s = now(p); assertEquals(x.name, "5", one("SELECT COUNT(*) FROM work_accounts")); assertEquals("1|2|2", one("SELECT (SELECT COUNT(*) FROM purchases), (SELECT COUNT(*) FROM purchase_items), (SELECT COUNT(*) FROM materials)")); assertEquals(rs(293_835), s.finance.summary.totalCost); assertTrue(s.quotations.all { it.q.status == QuotationStatus.ACCEPTED && it.q.resultId != null }); assertEquals(0, one("SELECT COUNT(*) FROM sync_conflicts WHERE resolvedAt IS NULL").toInt()); assertEquals(emptyList<String>(), query("PRAGMA foreign_key_check")) } }
+        assertEquals(a.on { engine.contents().toSortedMap() }, b.on { engine.contents().toSortedMap() })
+    }
+
+    /** The two decisions differ (another kind of work, and another account made meanwhile): still one account, and the owner is asked which version is right. */
+    @Test fun offersAcceptedDifferently_areAsked_neverDoubled() {
+        val (_, sync) = two(); a.on { val p = seeder.seed(); house.saveQuotation(q(p, "Anil"), listOf(i("Wall", "1000", 12))).ok() }; sync(a); sync(b)
+        a.on { house.acceptAsWork(1, one("SELECT id FROM work_categories WHERE name LIKE '%aint%'").toLong()).ok() }; b.on { val other = add("work_accounts", "projectId" to one("SELECT id FROM projects"), "categoryId" to one("SELECT MIN(id) FROM work_categories"), "code" to "E", "name" to "Fence", "pricing" to "FIXED", "contractAmountPaise" to 5_000_00L, "status" to "ACTIVE"); assertTrue(other > 0); house.acceptAsWork(now(one("SELECT id FROM projects").toLong()).quotations.single().q.id, one("SELECT MIN(id) FROM work_categories").toLong()).ok() }
+        sync(a); assertEquals(1, sync(b).conflicts); b.on { assertEquals("Sharma's four, the fence and one for the offer", "6", one("SELECT COUNT(*) FROM work_accounts")); assertEquals(null, this.sync.resolve(one("SELECT id FROM sync_conflicts WHERE resolvedAt IS NULL").toLong(), com.buildledger.core.data.sync.Decision.THIS_PHONE)) }
+        // Both had also used the code "E" for something else; if that comes back as a question, it is answered as well.
+        var asked = 0; repeat(6) { sync(b); sync(a); listOf(b, a).forEach { x -> x.on { query("SELECT id FROM sync_conflicts WHERE resolvedAt IS NULL").firstOrNull()?.let { c -> asked++; assertEquals(null, this.sync.resolve(c.toLong(), if (x === b) com.buildledger.core.data.sync.Decision.THIS_PHONE else com.buildledger.core.data.sync.Decision.OTHER_PHONE)) } } } }; assertTrue("comes to rest: $asked", asked < 4)
+        listOf(a, b).forEach { x -> x.on { assertEquals("6", one("SELECT COUNT(*) FROM work_accounts")); assertEquals("0", one("SELECT COUNT(*) FROM sync_conflicts WHERE resolvedAt IS NULL")) } }; assertEquals(a.on { engine.contents().toSortedMap() }, b.on { engine.contents().toSortedMap() })
     }
 
     @Test fun everything_arrivesOnTheOtherPhone_andInABackup() {

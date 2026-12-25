@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.buildledger.core.calculations.Formula
 import com.buildledger.core.common.Outcome
 import com.buildledger.core.common.TimeSource
+import com.buildledger.core.data.sync.Identity
 import com.buildledger.core.data.sync.once
 import com.buildledger.core.database.BuildLedgerDatabase
 import com.buildledger.core.database.dao.QuoteDao
@@ -143,7 +144,7 @@ class HouseRepository @Inject constructor(private val db: BuildLedgerDatabase, p
         val items = d.items.zip(rates).map { (i, r) ->
             val m = materials.materialByName(d.q.projectId, i.description)?.id ?: materials.saveMaterial(MaterialEntity(projectId = d.q.projectId, name = i.description, category = "Other", unit = i.unit, defaultRatePaise = r, createdAt = 0, updatedAt = 0)).orStop()
             PurchaseItemEntity(purchaseId = 0, materialId = m, quantity = i.quantity, ratePaise = r, receivedQuantity = BigDecimal.ZERO) }
-        materials.savePurchase(PurchaseEntity(projectId = d.q.projectId, supplierId = supplierId, billNumber = "Q$id", isPurchaseOrder = true, status = PurchaseStatus.ORDERED, epochDay = today, transportPaise = (total - sum()).paise,
+        materials.savePurchase(PurchaseEntity(projectId = d.q.projectId, supplierId = supplierId, billNumber = "Q-${Identity.of(db, "quotations", id).take(6)}", isPurchaseOrder = true, status = PurchaseStatus.ORDERED, epochDay = today, transportPaise = (total - sum()).paise,
             notes = "From the quotation for ${d.q.subject}. Transport includes tax and discount.", createdAt = 0, updatedAt = 0), items).orStop()
     }
 
@@ -151,7 +152,10 @@ class HouseRepository @Inject constructor(private val db: BuildLedgerDatabase, p
         db.once("quotation-$id-accepted", "accept-quotation", time) {
             val q = dao.quotation(id) ?: return@once Outcome.Failure("The quotation is gone")
             if (q.status == QuotationStatus.ACCEPTED) return@once q.resultId?.let { Outcome.Success(it) } ?: Outcome.Invalid("quotation", "This quotation is accepted already")
-            val made = create(QuotationDetail(q, dao.items(id))); dao.updateQuotation(q.copy(status = QuotationStatus.ACCEPTED, resultType = type, resultId = made, updatedAt = now)); note(q.projectId, "Quotation of ${q.partyName} for ${q.subject} accepted"); Outcome.Success(made)
+            // The same on every phone: if another one accepts this offer too before they have synced, both mean this one account or order.
+            val table = if (type == OwnerType.PURCHASE) "purchases" else "work_accounts"; val uuid = Identity.derived("accepted", Identity.of(db, "quotations", id)); val there = Identity.find(db, table, uuid)
+            val made = there ?: create(QuotationDetail(q, dao.items(id))).also { row -> Identity.give(db, table, row, uuid); if (type == OwnerType.PURCHASE) materials.itemIds(row).forEachIndexed { n, i -> Identity.give(db, "purchase_items", i, Identity.derived(uuid, "item", "$n")) } }
+            dao.updateQuotation(q.copy(status = QuotationStatus.ACCEPTED, resultType = type, resultId = made, updatedAt = now)); note(q.projectId, "Quotation of ${q.partyName} for ${q.subject} accepted"); Outcome.Success(made)
         }
     } catch (s: Stop) { s.outcome }
 

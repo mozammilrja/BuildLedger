@@ -121,7 +121,8 @@ class SyncEngine(private val db: BuildLedgerDatabase, private val time: TimeSour
     private fun translate(t: Table, column: String, value: String, get: (String) -> String?, one: (table: String, ref: String) -> String?): String? {
         t.parents.firstOrNull { it.column == column }?.let { return one(it.table, value) }
         soft["${t.name}.$column"]?.let { return one(it.table, value) }
-        fun list() = value.split(',').filter { it.isNotBlank() }.mapNotNull { one("payments", it.trim()) }
+        // A payment not known here yet stays in the list under its permanent id: nothing is lost, and it is replaced by a number when it arrives.
+        fun list() = value.split(',').map(String::trim).filter { it.isNotEmpty() }.mapNotNull { one("payments", it) ?: it.takeIf { x -> x.toLongOrNull() == null } }
         return when ("${t.name}.$column") {
             "attachments.ownerId" -> ownerTables[get("ownerType")]?.let { one(it, value) }
             "quotations.resultId" -> ownerTables[get("resultType")]?.let { one(it, value) }
@@ -135,15 +136,24 @@ class SyncEngine(private val db: BuildLedgerDatabase, private val time: TimeSour
             else -> value
         }
     }
+    /** References without a foreign key: nothing in the database keeps them right, so an unknown target is remembered in sync_loose. */
+    private fun isLoose(t: Table, column: String) = "${t.name}.$column" in soft || "${t.name}.$column" in setOf("attachments.ownerId", "stage_links.targetId", "quotations.resultId", "audit_log.entityId")
     private fun isReference(t: Table, column: String) = t.parents.any { it.column == column } || "${t.name}.$column" in soft || "${t.name}.$column" in setOf("attachments.ownerId", "stage_links.targetId", "quotations.resultId", "audit_log.entityId")
+
+    /** The other phone may still name something by an id that has become another one here (both had made it): compare and store the common one. */
+    private fun canonicalRefs(t: Table, cols: JsonObject): JsonObject = JsonObject(cols.mapValues { (k, v) ->
+        val raw = (v as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return@mapValues v
+        translate(t, k, raw, { c -> (cols[c] as? JsonPrimitive)?.contentOrNull }) { _, u -> canonical(u) }?.let { if (it == raw) v else JsonPrimitive(it) } ?: v
+    })
 
     /** The local row as it travels: permanent ids instead of numbers, nothing that only means something on this phone. */
     private fun read(table: String, id: Long): JsonObject? {
         val t = tables.getValue(table)
         val values = row("SELECT * FROM `$table` WHERE id = ?", id) { c -> t.columns.associate { col -> col.name to c.getColumnIndexOrThrow(col.name).let { i -> if (c.isNull(i)) null else c.getString(i) } } } ?: return null
+        val loose = if (t.columns.any { isLoose(t, it.name) }) rows("SELECT columnName, uuid FROM sync_loose WHERE tableName = ? AND rowId = ?", table, id) { it.getString(0) to it.getString(1) }.toMap() else emptyMap()
         return buildJsonObject {
             t.columns.filter { it.name != "thumbnailPath" }.forEach { col ->
-                val v = values[col.name]?.let { raw -> translate(t, col.name, raw, values::get) { tab, r -> r.toLongOrNull()?.let { uuidOf(tab, it) } } }
+                val v = loose[col.name]?.takeIf { (values[col.name] ?: "0") == "0" }?.let(::canonical) ?: values[col.name]?.let { raw -> translate(t, col.name, raw, values::get) { tab, r -> r.toLongOrNull()?.let { uuidOf(tab, it) } } }
                 put(col.name, when { v == null -> JsonNull; col.text || isReference(t, col.name) -> JsonPrimitive(v); else -> JsonPrimitive(v.toLong()) })
             }
         }
@@ -183,12 +193,14 @@ class SyncEngine(private val db: BuildLedgerDatabase, private val time: TimeSour
             }
         }
         run("DELETE FROM sync_changes")
-        if (out.isEmpty()) return@transaction false
+        // Which records turned out to be one: another phone may know them only under the other id.
+        val same = rows("SELECT uuid, canonical FROM sync_aliases WHERE told = 0") { it.getString(0) to it.getString(1) }; run("UPDATE sync_aliases SET told = 1")
+        if (out.isEmpty() && same.isEmpty()) return@transaction false
         val peers = peers(); val last = peers[id]; val number = (last?.first ?: 0) + 1
         val body = buildJsonObject {
             put("format", FORMAT); put("schema", BuildLedgerDatabase.VERSION); put("device", id); put("number", number); put("previous", last?.second.orEmpty()); put("made", time.nowMillis())
             // What this phone knew when it made the batch: the receiver must know as much first.
-            put("seen", JsonObject((peers - id).mapValues { JsonPrimitive(it.value.first) })); put("rows", JsonArray(out))
+            put("seen", JsonObject((peers - id).mapValues { JsonPrimitive(it.value.first) })); put("same", JsonObject(same.associate { it.first to JsonPrimitive(it.second) })); put("rows", JsonArray(out))
         }.toString().toByteArray()
         val packed = ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(body) } }.toByteArray()
         (packed.indices step PART).forEachIndexed { i, at -> run("INSERT INTO sync_outbox (deviceId, number, part, body) VALUES (?, ?, ?, ?)", id, number, i, packed.copyOfRange(at, minOf(at + PART, packed.size))) }
@@ -231,6 +243,7 @@ class SyncEngine(private val db: BuildLedgerDatabase, private val time: TimeSour
             if (number <= (last?.first ?: 0)) return@transaction ApplyOutcome.ALREADY_KNOWN
             if (number != (last?.first ?: 0) + 1 || b.getValue("previous").jsonPrimitive.content != last?.second.orEmpty()) return@transaction ApplyOutcome.BROKEN_CHAIN
             if (b.getValue("seen").jsonObject.any { (d, n) -> d != me && n.jsonPrimitive.long > (peers[d]?.first ?: 0) }) return@transaction ApplyOutcome.WAITS_FOR_ANOTHER
+            applying { (b["same"] as? JsonObject)?.forEach { (u, c) -> sameRecord(u, c.jsonPrimitive.content, told = true) } }
             val all = b.getValue("rows").jsonArray.map { e ->
                 val r = e.jsonObject; fun s(k: String) = r.getValue(k).jsonPrimitive.content
                 In(s("t").also { require(it in tables) { "Unknown kind of record" } }, canonical(s("u")), VersionVector.parse(s("v")), s("at").toLong(), "d" in r, r["c"]?.jsonObject, r["s"]?.jsonObject, from)
@@ -257,7 +270,7 @@ class SyncEngine(private val db: BuildLedgerDatabase, private val time: TimeSour
             // Deletions whose children first had to move elsewhere.
             if (later.isNotEmpty()) applyDeletes(later, last = true)
             retryHeld()
-            fixups.forEach { f -> record(canonical(f.target))?.takeIf { !it.deleted }?.let { run("UPDATE `${f.table}` SET `${f.column}` = ? WHERE id = ?", it.rowId, f.id) } }
+            settleReferences(fixups); settleFindings()
         }
 
         // -- deletions
@@ -322,7 +335,7 @@ class SyncEngine(private val db: BuildLedgerDatabase, private val time: TimeSour
 
         /** False = try again after the others. With [final] it always comes to a decision. */
         private fun upsert(r: In, final: Boolean): Boolean {
-            val cols = checkNotNull(r.cols); val t = tables.getValue(r.table); val rec = record(r.uuid); val mine = vector(r.uuid)
+            val t = tables.getValue(r.table); val cols = canonicalRefs(t, checkNotNull(r.cols)); val rec = record(r.uuid); val mine = vector(r.uuid)
             if (rec != null) when (r.vector.compare(mine)) { Order.OLDER, Order.SAME -> return true; else -> Unit }
             // Its parent has to be here.
             for (p in t.parents) {
@@ -368,12 +381,7 @@ class SyncEngine(private val db: BuildLedgerDatabase, private val time: TimeSour
                     }
                 }
                 SyncRules.SameKey.ONE_RECORD -> {
-                    val first = minOf(theirs, r.uuid); val second = maxOf(theirs, r.uuid); val v = vector(theirs)
-                    run("INSERT OR REPLACE INTO sync_aliases (uuid, canonical) VALUES (?, ?)", second, first)
-                    if (first != theirs) {
-                        val b = base(theirs); run("DELETE FROM sync_versions WHERE uuid = ?", theirs); run("UPDATE sync_records SET uuid = ? WHERE uuid = ?", first, theirs); run("UPDATE sync_conflicts SET uuid = ? WHERE uuid = ?", first, theirs)
-                        setVersion(first, v, b)
-                    }
+                    val first = sameRecord(theirs, r.uuid, told = false)
                     return reconcile(In(r.table, first, r.vector, r.at, false, cols, r.search, r.by), cols, record(first)!!, final)
                 }
             }
@@ -390,7 +398,7 @@ class SyncEngine(private val db: BuildLedgerDatabase, private val time: TimeSour
         private fun write(r: In, cols: JsonObject, rec: Rec, revive: Boolean, final: Boolean): Boolean {
             val t = tables.getValue(r.table)
             collision(t, cols, rec.rowId)?.let { other -> if (uuidOf(t.name, other) in waiting && !final) return false; hold("EDIT", r, if (revive) null else read(rec.table, rec.rowId)); return true }
-            noteAccount(t.name, rec.rowId)
+            noteAccount(t.name, rec.rowId); forgetLoose(t.name, rec.rowId)
             if (revive) insert(t, cols, rec.rowId) { c, target, id -> fixups += Fixup(t.name, id, c, target) }
             else {
                 val values = local(t, cols) { c, target -> fixups += Fixup(t.name, rec.rowId, c, target) }.filter { it.key in cols }
@@ -440,11 +448,51 @@ class SyncEngine(private val db: BuildLedgerDatabase, private val time: TimeSour
         }
     }
 
+    /** Fills in references whose target is here by now, also ones left from earlier; the others are remembered. */
+    private fun settleReferences(new: List<Fixup>) {
+        new.forEach { f -> val u = canonical(f.target); val r = record(u)
+            if (r != null && !r.deleted) run("UPDATE `${f.table}` SET `${f.column}` = ? WHERE id = ?", r.rowId, f.id)
+            else if (isLoose(tables.getValue(f.table), f.column)) run("INSERT OR REPLACE INTO sync_loose (tableName, rowId, columnName, uuid) VALUES (?, ?, ?, ?)", f.table, f.id, f.column, u) }
+        rows("SELECT l.tableName, l.rowId, l.columnName, s.rowId FROM sync_loose l JOIN sync_records s ON s.uuid = l.uuid WHERE s.deletedAt IS NULL") { Fixup(it.getString(0), it.getLong(1), it.getString(2), it.getString(3)) }.forEach { f ->
+            run("UPDATE `${f.table}` SET `${f.column}` = ? WHERE id = ?", f.target.toLong(), f.id); run("DELETE FROM sync_loose WHERE tableName = ? AND rowId = ? AND columnName = ?", f.table, f.id, f.column) }
+    }
+    private fun settleFindings() = rows("SELECT id, fingerprint, relatedPaymentIds FROM reconciliation_issues WHERE relatedPaymentIds GLOB '*[a-f]*' OR (fingerprint <> 'overpayment' AND fingerprint GLOB '*[a-f]*')") { Triple(it.getLong(0), it.getString(1), it.getString(2)) }.forEach { (id, f, p) ->
+        fun known(l: String) = l.split(',').map { x -> if (x.toLongOrNull() != null) x else record(canonical(x))?.takeIf { !it.deleted }?.rowId?.toString() ?: x }
+        val finding = if (f == "overpayment") f else known(f).let { l -> if (l.all { it.toLongOrNull() != null }) l.sortedBy(String::toLong) else l }.joinToString(",")
+        run("UPDATE OR IGNORE reconciliation_issues SET fingerprint = ?, relatedPaymentIds = ? WHERE id = ?", finding, known(p).joinToString(","), id)
+    }
+    private fun forgetLoose(table: String, id: Long) = run("DELETE FROM sync_loose WHERE tableName = ? AND rowId = ?", table, id)
+
     /** Settled elsewhere: a version that contains the waiting one has arrived. */
     private fun closeConflicts(uuid: String, v: VersionVector) = rows("SELECT id, remoteVector FROM sync_conflicts WHERE resolvedAt IS NULL AND uuid = ?", uuid) { it.getLong(0) to VersionVector.parse(it.getString(1)) }
         .filter { it.second.compare(v) in setOf(Order.OLDER, Order.SAME) }.forEach { run("UPDATE sync_conflicts SET resolvedAt = ?, resolution = 'elsewhere' WHERE id = ?", time.nowMillis(), it.first) }
 
     private fun marked(name: String, uuid: String) = "$name (${uuid.take(4)})"
+    /**
+     * Two ids mean one record. Every phone settles on the smaller one, whatever the order it hears of it. If both exist here as rows, what belongs to the
+     * second moves to the first; if one was deleted while the other lives, it lives. Returns the id that stays.
+     */
+    private fun sameRecord(a: String, b: String, told: Boolean): String {
+        val x = canonical(a); val y = canonical(b); if (x == y) return x
+        val first = minOf(x, y); val second = maxOf(x, y); val one = record(first); val two = record(second)
+        run("INSERT OR REPLACE INTO sync_aliases (uuid, canonical, told) VALUES (?, ?, ?)", second, first, if (told) 1 else 0); run("UPDATE sync_loose SET uuid = ? WHERE uuid = ?", first, second)
+        run("UPDATE sync_conflicts SET uuid = ? WHERE uuid = ?", first, second); run("UPDATE sync_conflicts SET parentUuid = ? WHERE parentUuid = ?", first, second)
+        if (two == null) return first
+        val v = vector(first).max(vector(second)); val base = base(second)
+        if (one == null || (one.deleted && !two.deleted)) {
+            if (one != null) { run("DELETE FROM sync_records WHERE uuid = ?", first); run("DELETE FROM sync_changes WHERE tableName = ? AND rowId = ?", one.table, one.rowId) }
+            run("UPDATE sync_records SET uuid = ? WHERE uuid = ?", first, second); setVersion(first, v, base); if (one != null) touched(record(first)!!)
+        } else if (!one.deleted && !two.deleted) {
+            children[two.table].orEmpty().forEach { (t, p) -> run("UPDATE OR IGNORE `${t.name}` SET `${p.column}` = ? WHERE `${p.column}` = ?", one.rowId, two.rowId) }
+            // Something of the second can't move because the first has the same (one bill number, one day): then the second stays, as a record of its own. Nothing is deleted.
+            val left = children[two.table].orEmpty().filter { it.second.cascade || it.second.blocks }.flatMap { (t, p) -> rows("SELECT id FROM `${t.name}` WHERE `${p.column}` = ?", two.rowId) { t.name to it.getLong(0) } }
+            if (left.isNotEmpty()) { val own = java.util.UUID.randomUUID().toString().replace("-", ""); run("UPDATE sync_records SET uuid = ? WHERE uuid = ?", own, second); touched(record(own)!!); left.forEach { (t, id) -> uuidOf(t, id)?.let { u -> touched(record(u)!!) } } }
+            else { run("DELETE FROM `${two.table}` WHERE id = ?", two.rowId); writeSearch(two.table, two.rowId, null); run("DELETE FROM sync_changes WHERE tableName = ? AND rowId = ?", two.table, two.rowId); run("DELETE FROM sync_records WHERE uuid = ?", second) }
+            setVersion(first, v, null); touched(record(first)!!)
+        }
+        run("DELETE FROM sync_versions WHERE uuid = ?", second); return first
+    }
+
     /** Changed by the app itself: goes out with the next batch. */
     private fun touched(r: Rec) { run("UPDATE sync_records SET revision = revision + 1, deviceId = ?, updatedAt = ? WHERE uuid = ?", me, time.nowMillis(), r.uuid); setDirty(r.table, r.rowId, true) }
 
@@ -463,7 +511,7 @@ class SyncEngine(private val db: BuildLedgerDatabase, private val time: TimeSour
         var v: Any? = raw?.let { translate(t, col.name, it, { k -> cols[k]?.jsonPrimitive?.contentOrNull }) { _, u ->
             val r = record(canonical(u))
             // A deleted target keeps its number for the history; a real reference needs a living one.
-            if (r != null && (!r.deleted || t.name == "audit_log")) "${r.rowId}" else { if (soft["${t.name}.${col.name}"]?.late == true || t.parents.any { p -> p.column == col.name }) late(col.name, u); null }
+            if (r != null && (!r.deleted || t.name == "audit_log")) "${r.rowId}" else { if (isLoose(t, col.name) || t.parents.any { p -> p.column == col.name }) late(col.name, u); null }
         } }?.let { if (col.text) it else it.toLong() }
         if (v == null && col.required) v = if (col.text) "" else 0L
         col.name to v
@@ -544,10 +592,10 @@ class SyncEngine(private val db: BuildLedgerDatabase, private val time: TimeSour
     private fun incoming(c: Conflict, report: ApplyReport, cols: JsonObject = c.remote!!) = Applier(listOf(In(c.table, c.uuid, c.vector, c.at, false, cols, c.search, c.by)), report).run()
     /** The other phone's version replaces the one here. */
     private fun takeOver(c: Conflict) {
-        val t = tables.getValue(c.table); val r = record(c.uuid)!!; val cols = c.remote!!
+        val t = tables.getValue(c.table); val r = record(c.uuid)!!; val cols = canonicalRefs(t, c.remote!!)
         check(collision(t, cols, r.rowId) == null) { "Another record here already has this name or number. Rename it first." }
-        val values = local(t, cols) { _, _ -> }.filter { it.key in cols }
-        applying { run("UPDATE `${t.name}` SET ${values.keys.joinToString { "`$it` = ?" }} WHERE id = ?", *values.values.toTypedArray(), r.rowId) }
+        val late = ArrayList<Fixup>(); val values = local(t, cols) { k, u -> late += Fixup(t.name, r.rowId, k, u) }.filter { it.key in cols }
+        applying { forgetLoose(t.name, r.rowId); run("UPDATE `${t.name}` SET ${values.keys.joinToString { "`$it` = ?" }} WHERE id = ?", *values.values.toTypedArray(), r.rowId); settleReferences(late) }
         setVersion(c.uuid, vector(c.uuid), cols); writeSearch(c.table, r.rowId, c.search); touched(r)
     }
     /** The other phone's new record isn't wanted: it is deleted there too, with what belongs to it. */
@@ -565,9 +613,10 @@ class SyncEngine(private val db: BuildLedgerDatabase, private val time: TimeSour
         if (record(uuid)?.deleted != true) return // came back together with its parent
         applying {
             check(collision(t, old, r.rowId) == null) { "Another record here already has this name or number. Rename it first." }
-            insert(t, old, r.rowId) { _, _, _ -> }
+            val late = ArrayList<Fixup>(); insert(t, old, r.rowId) { k, u, id -> late += Fixup(t.name, id, k, u) }
+            run("UPDATE sync_records SET deletedAt = NULL WHERE uuid = ?", uuid); settleReferences(late)
         }
-        run("UPDATE sync_records SET deletedAt = NULL WHERE uuid = ?", uuid); touched(r)
+        touched(r)
         // SQLite deletes a tree in one statement, so its tombstones carry the same second.
         rows("SELECT s.uuid, s.tableName, v.base FROM sync_records s JOIN sync_versions v ON v.uuid = s.uuid WHERE s.deletedAt BETWEEN ? AND ? AND v.base IS NOT NULL", r.deletedAt - 2_000, r.deletedAt + 2_000) { Triple(it.getString(0), it.getString(1), it.getString(2)) }
             .filter { (_, table, b) -> uuid in b && tables.getValue(table).parents.any { p -> p.cascade && json(b)[p.column]?.jsonPrimitive?.contentOrNull?.let(::canonical) == uuid } }.forEach { revive(it.first) }

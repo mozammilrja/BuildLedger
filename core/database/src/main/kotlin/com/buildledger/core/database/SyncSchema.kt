@@ -24,7 +24,7 @@ object SyncSchema {
     /** Added in schema v11. */
     val SINCE_V11 = setOf("quotations", "quotation_items", "estimate_items", "room_openings", "room_items", "inspections", "inspection_points", "incidents", "warranties", "maintenance_tasks", "maintenance_log", "handovers", "formulas")
     /** Not synced: the search index and import list are derived or local, the rest is this layer itself. */
-    val LOCAL_ONLY = listOf("search_index", "import_history", "sync_records", "sync_changes", "sync_state", "sync_conflicts", "sync_versions", "sync_peers", "sync_outbox", "sync_aliases", "operations", "backup_history")
+    val LOCAL_ONLY = listOf("search_index", "import_history", "sync_records", "sync_changes", "sync_state", "sync_conflicts", "sync_versions", "sync_peers", "sync_outbox", "sync_aliases", "sync_loose", "operations", "backup_history")
 
     private const val NOW = "CAST(strftime('%s','now') AS INTEGER) * 1000"
     private const val DEVICE = "COALESCE((SELECT `value` FROM `sync_state` WHERE `key` = 'device'), '')"
@@ -80,5 +80,5 @@ object SyncSchema {
     }
 
     /** After "Reset local data": an emptied phone starts over. It must not carry tombstones that would delete the owner's data elsewhere. */
-    fun forgetEverything(db: SupportSQLiteDatabase) = listOf("sync_records", "sync_changes", "sync_conflicts", "sync_versions", "sync_peers", "sync_outbox", "sync_aliases", "operations", "backup_history").forEach { db.execSQL("DELETE FROM `$it`") }
+    fun forgetEverything(db: SupportSQLiteDatabase) = listOf("sync_records", "sync_changes", "sync_conflicts", "sync_versions", "sync_peers", "sync_outbox", "sync_aliases", "sync_loose", "operations", "backup_history").forEach { db.execSQL("DELETE FROM `$it`") }
 }
