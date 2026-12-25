@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -102,7 +105,7 @@ fun BlConfirmDialog(
     val c = BlTheme.colors
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         HideWindowWhileLocked()
-        BlCard(Modifier.fillMaxWidth().padding(horizontal = BlSpace.page), background = c.surface, radius = BlRadius.lg,
+        BlCard(Modifier.widthIn(max = BlWindow.DIALOG).fillMaxWidth().padding(horizontal = BlSpace.page).verticalScroll(rememberScrollState()), background = c.surface, radius = BlRadius.lg,
             padding = androidx.compose.foundation.layout.PaddingValues(BlSpace.xl)) {
             Box(Modifier.size(48.dp).clip(CircleShape).background((if (destructive) c.primary else c.onSurface).copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                 BlIcon(icon, size = 24.dp, tint = if (destructive) c.primary else c.onSurface)

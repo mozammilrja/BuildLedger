@@ -126,7 +126,8 @@ class MainActivity : FragmentActivity() {
                     // Hardware keys can't drive the hidden screens.
                     Box(Modifier.fillMaxSize().onPreviewKeyEvent { showLock }) {
                         Box(if (showLock) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
-                            if (opened || !showLock) AppNavHost(startOnboarding = !p.onboardingComplete, simple = p.simpleMode, debugRoute = debugRoute.value, nav = nav)
+                            if (opened || !showLock) com.buildledger.core.ui.VoiceHost(p.voiceEntry) { AppNavHost(startOnboarding = !p.onboardingComplete, simple = p.simpleMode, debugRoute = debugRoute.value, nav = nav)
+                                LaunchedEffect(Unit) { if (vm.showRestoreCheck) { vm.showRestoreCheck = false; nav.navigate(com.buildledger.core.navigation.S292RestoreCheck) } } }
                         }
                     }
                     // The lock is its own full-screen window, created when locking: it sits above every window already open

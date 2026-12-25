@@ -145,7 +145,7 @@ fun SitePhotosGallery(nav: NavController, vm: PhotosViewModel = hiltViewModel())
             if (photos.isEmpty()) Box(Modifier.padding(BlSpace.page)) {
                 BlEmptyState("photo_library", "No site photos yet", "Capture progress, defects and deliveries. Photos are stored only on this phone.",
                     primaryAction = "Add photo", onPrimary = { nav.navigate(S209TagSaveSitePhoto) })
-            } else LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), contentPadding = PaddingValues(BlSpace.page),
+            } else LazyVerticalGrid(GridCells.Fixed(if (com.buildledger.core.designsystem.component.BlWindow.twoPanes) 4 else 2), Modifier.fillMaxSize(), contentPadding = PaddingValues(BlSpace.page),
                 horizontalArrangement = Arrangement.spacedBy(BlSpace.sm), verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
                 items(photos, key = { it.id }) { p ->
                     BlCard(onClick = { nav.navigate(S208PhotoDetailViewer(p.id)) }, padding = PaddingValues(0.dp), verticalSpacing = 0.dp) {

@@ -73,6 +73,8 @@ data class AppPreferences(
     val reduceMotion: Boolean = false,
     /** Notices say only that there is something, never what. */
     val notifyPrivately: Boolean = false,
+    /** A microphone in text fields; recognition on this phone only. */
+    val voiceEntry: Boolean = false,
 )
 
 /** App settings in Jetpack DataStore (local only; excluded from Android cloud backup). */
@@ -125,6 +127,7 @@ class UserPreferencesRepository(private val store: DataStore<Preferences>) {
         val contrast = booleanPreferencesKey("high_contrast")
         val stillness = booleanPreferencesKey("reduce_motion")
         val privately = booleanPreferencesKey("notify_privately")
+        val voice = booleanPreferencesKey("voice_entry")
     }
 
     val preferences: Flow<AppPreferences> = store.data.map { p ->
@@ -159,7 +162,7 @@ class UserPreferencesRepository(private val store: DataStore<Preferences>) {
             autoBackupChargingOnly = p[K.autoCharging] ?: false, autoBackupSeq = p[K.autoSeq] ?: -1,
             cloudBackup = p[K.cloud] ?: false, cloudWifiOnly = p[K.cloudWifi] ?: true, cloudAccount = p[K.cloudAccount] ?: "", cloudSeq = p[K.cloudSeq] ?: -1, cloudLastAt = p[K.cloudLast] ?: 0,
             cloudSync = p[K.cloudSync] ?: false, syncLastAt = p[K.syncLast] ?: 0,
-            simpleMode = p[K.simple] ?: false, textScale = (p[K.textScale] ?: 100).coerceIn(100, 150), highContrast = p[K.contrast] ?: false, reduceMotion = p[K.stillness] ?: false, notifyPrivately = p[K.privately] ?: false,
+            simpleMode = p[K.simple] ?: false, textScale = (p[K.textScale] ?: 100).coerceIn(100, 150), highContrast = p[K.contrast] ?: false, reduceMotion = p[K.stillness] ?: false, notifyPrivately = p[K.privately] ?: false, voiceEntry = p[K.voice] ?: false,
         )
     }
 
@@ -202,6 +205,7 @@ class UserPreferencesRepository(private val store: DataStore<Preferences>) {
     /** Another account holds none of this phone's backups yet, so the next one is complete. Empty = signed out. */
     suspend fun setCloudAccount(v: String) = edit { if (it[K.cloudAccount] != v) { it[K.cloudSeq] = -1L; it[K.cloudLast] = 0L }; it[K.cloudAccount] = v; if (v.isEmpty()) { it[K.cloud] = false; it[K.cloudSync] = false } }
     suspend fun setSync(enabled: Boolean? = null, lastAt: Long? = null) = edit { enabled?.let { v -> it[K.cloudSync] = v }; lastAt?.let { v -> it[K.syncLast] = v } }
+    suspend fun setVoiceEntry(v: Boolean) = edit { it[K.voice] = v }
     suspend fun setNotifyPrivately(v: Boolean) = edit { it[K.privately] = v }
     suspend fun setEase(simple: Boolean? = null, textScale: Int? = null, highContrast: Boolean? = null, reduceMotion: Boolean? = null) = edit {
         simple?.let { v -> it[K.simple] = v }; textScale?.let { v -> it[K.textScale] = v }; highContrast?.let { v -> it[K.contrast] = v }; reduceMotion?.let { v -> it[K.stillness] = v }

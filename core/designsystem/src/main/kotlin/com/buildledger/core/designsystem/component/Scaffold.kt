@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -113,6 +115,8 @@ fun BlScreen(
     snackbar: SnackbarHostState? = null,
     bottomBar: (@Composable RowScope.() -> Unit)? = null,
     scrollable: Boolean = true,
+    /** Content that arranges itself in panes or rows of cards may use more of a tablet. */
+    wide: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = BlSpace.page, vertical = BlSpace.lg),
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -120,11 +124,13 @@ fun BlScreen(
     Box(modifier.fillMaxSize().background(c.background)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
             BlTopBar(title, subtitle = subtitle, onBack = onBack, actions = actions)
-            Column(
-                Modifier.weight(1f).fillMaxWidth().then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(contentPadding),
-                verticalArrangement = Arrangement.spacedBy(BlSpace.lg),
-                content = content,
-            )
+            Box(Modifier.weight(1f).fillMaxWidth().then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier.widthIn(max = if (wide) BlWindow.WIDE else BlWindow.READING).fillMaxWidth().then(if (scrollable) Modifier else Modifier.fillMaxHeight()).padding(contentPadding),
+                    verticalArrangement = Arrangement.spacedBy(BlSpace.lg),
+                    content = content,
+                )
+            }
             if (bottomBar != null) BlBottomActionBar(Modifier.windowInsetsPadding(WindowInsets.navigationBars), content = bottomBar)
         }
         if (snackbar != null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 88.dp))
@@ -149,10 +155,11 @@ fun BlListScreen(
     Box(modifier.fillMaxSize().background(c.background)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
             BlTopBar(title, subtitle = subtitle, onBack = onBack, actions = actions)
-            if (header != null) Column(Modifier.fillMaxWidth().padding(top = BlSpace.md), verticalArrangement = Arrangement.spacedBy(BlSpace.md), content = header)
+            val side = ((BlWindow.width - BlWindow.READING - (if (BlWindow.sideNavigation) 89.dp else 0.dp)) / 2).coerceAtLeast(0.dp)
+            if (header != null) Column(Modifier.fillMaxWidth().padding(top = BlSpace.md, start = side, end = side), verticalArrangement = Arrangement.spacedBy(BlSpace.md), content = header)
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(), state = state,
-                contentPadding = PaddingValues(start = BlSpace.page, end = BlSpace.page, top = BlSpace.md, bottom = BlSpace.xl),
+                contentPadding = PaddingValues(start = BlSpace.page + side, end = BlSpace.page + side, top = BlSpace.md, bottom = BlSpace.xl),
                 verticalArrangement = Arrangement.spacedBy(BlSpace.sm),
                 content = content,
             )

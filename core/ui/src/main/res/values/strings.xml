@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English only for now; another language only needs another file. -->
+<resources>
+    <string name="voice_title">Voice entry</string>
+    <string name="voice_listening">Listening…</string>
+    <string name="voice_speak">Speak now</string>
+    <string name="voice_use">Use this</string>
+    <string name="voice_again">Try again</string>
+    <string name="voice_ok">OK</string>
+    <string name="voice_no_permission">The microphone wasn\'t allowed. You can type, or use the microphone key of your keyboard. To allow it later: Android settings, Apps, BuildLedger, Permissions.</string>
+    <string name="voice_unavailable">This phone has no speech recognition that works without the internet, so BuildLedger can\'t listen. The microphone key of your keyboard still works.</string>
+    <string name="voice_no_language">English speech isn\'t downloaded on this phone. Add it in Android settings under Speech recognition, On-device recognition. The microphone key of your keyboard still works.</string>
+    <string name="voice_nothing">Nothing was understood.</string>
+    <string name="voice_busy">Another app is listening at the moment.</string>
+    <string name="voice_other">Listening didn\'t work.</string>
+</resources>

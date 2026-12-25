@@ -27,6 +27,8 @@ import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlBadge
 import com.buildledger.core.designsystem.component.BlCard
+import com.buildledger.core.designsystem.component.BlCards
+import com.buildledger.core.designsystem.component.BlTwoPane
 import com.buildledger.core.designsystem.component.BlConfirmDialog
 import com.buildledger.core.designsystem.component.BlDateField
 import com.buildledger.core.designsystem.component.BlDropdown
@@ -74,10 +76,10 @@ private fun StartInspection(project: Long, vm: HouseViewModel, done: (Long) -> U
 
 /** 287 — One inspection, point by point. What isn't good becomes a snag. */
 @Composable
-fun InspectionScreen(nav: NavController, id: Long, vm: HouseViewModel = hiltViewModel()) = HouseScreen(stringResource(R.string.inspection), nav, vm) { h ->
+fun InspectionScreen(nav: NavController, id: Long, vm: HouseViewModel = hiltViewModel()) = HouseScreen(stringResource(R.string.inspection), nav, vm, wide = true) { h ->
     val d = h.inspections.firstOrNull { it.inspection.id == id } ?: return@HouseScreen; var extra by rememberSaveable { mutableStateOf("") }; var approved by rememberSaveable { mutableStateOf(d.inspection.approvedBy) }; var notes by rememberSaveable { mutableStateOf(d.inspection.notes) }; var e by remember { mutableStateOf(emptyMap<String, String>()) }; var gone by remember { mutableStateOf(false) }
     BlText(d.inspection.title, BlTheme.type.headlineMd); ResultBadge(d.inspection.result); val results = listOf(InspectionResult.PASSED, InspectionResult.FAILED, InspectionResult.NOT_APPLICABLE).map { it to it.label }
-    d.points.forEach { p -> var remark by rememberSaveable(p.id) { mutableStateOf(p.remark) }
+    BlCards(d.points) { p -> var remark by rememberSaveable(p.id) { mutableStateOf(p.remark) }
         BlCard(Modifier.fillMaxWidth()) { BlText(p.text, BlTheme.type.titleMd); BlSegmented(results, p.result, { r -> vm.run { vm.repo.setPoint(p, r, remark) } }); if (p.result == InspectionResult.FAILED) { Field(R.string.inspection_remark, remark) { remark = it }; if (remark.trim() != p.remark) Second(R.string.save) { vm.run { vm.repo.setPoint(p, p.result, remark) } } } } }
     BlCard(Modifier.fillMaxWidth()) { Field(R.string.inspection_extra, extra) { extra = it }; Second(R.string.add, "add") { val t = extra; extra = ""; vm.run { vm.repo.addPoint(d, t) } } }
     BlCard(Modifier.fillMaxWidth()) { Field(R.string.inspection_approved, approved) { approved = it }; Field(R.string.stage_notes, notes) { notes = it }; e["points"]?.let { BlText(it, BlTheme.type.bodyMd, color = BlTheme.colors.error) }
@@ -100,16 +102,19 @@ private fun IncidentForm(project: Long, vm: HouseViewModel, done: () -> Unit) {
 
 /** 288 — Warranties and work that comes back. */
 @Composable
-fun WarrantyScreen(nav: NavController, vm: HouseViewModel = hiltViewModel()) = HouseScreen(stringResource(R.string.warranty), nav, vm) { h ->
+fun WarrantyScreen(nav: NavController, vm: HouseViewModel = hiltViewModel()) = HouseScreen(stringResource(R.string.warranty), nav, vm, wide = true) { h ->
     val today = vm.today.toEpochDay(); var w by remember { mutableStateOf<WarrantyEntity?>(null) }; var t by remember { mutableStateOf<MaintenanceTaskEntity?>(null) }; var doing by remember { mutableStateOf<MaintenanceTaskEntity?>(null) }
     w?.let { WarrantyForm(it, vm) { w = null }; return@HouseScreen }; t?.let { TaskForm(it, vm) { t = null }; return@HouseScreen }; doing?.let { TaskDone(it, vm) { doing = null }; return@HouseScreen }
+    BlTwoPane({
     BlOverline(stringResource(R.string.warranties)); if (h.warranties.isEmpty()) BlText(stringResource(R.string.warranties_empty), BlTheme.type.bodyMd, color = BlTheme.colors.onSurfaceSecondary)
     h.warranties.sortedBy { it.endEpochDay < today }.forEach { x -> val left = x.endEpochDay - today; BlCard(Modifier.fillMaxWidth(), onClick = { w = x }) { BlText(x.item, BlTheme.type.titleMd); BlText(listOf(x.provider, x.phone, x.serialNumber).filter { it.isNotBlank() }.joinToString(" · "), BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary)
         BlBadge(if (left < 0) stringResource(R.string.warranty_over, IndianFormat.date(x.endEpochDay)) else stringResource(R.string.warranty_until, IndianFormat.date(x.endEpochDay), left), tone = if (left < 0) BadgeTone.NEUTRAL else if (left <= 30) BadgeTone.WARNING else BadgeTone.SUCCESS) } }
     Primary(R.string.warranty_add, "shield") { w = WarrantyEntity(projectId = h.projectId, item = "", provider = "", startEpochDay = today, endEpochDay = vm.today.plusYears(1).toEpochDay(), createdAt = 0, updatedAt = 0) }
+    }, {
     BlOverline(stringResource(R.string.maintenance)); h.tasks.forEach { x -> val late = x.nextEpochDay != null && x.nextEpochDay!! <= today; BlCard(Modifier.fillMaxWidth()) { BlText(x.title, BlTheme.type.titleMd); BlText(x.nextEpochDay?.let { stringResource(R.string.maintenance_next, IndianFormat.date(it)) } ?: stringResource(R.string.maintenance_finished), BlTheme.type.bodyMd, color = if (late) BlTheme.colors.error else BlTheme.colors.onSurfaceSecondary)
         h.log.firstOrNull { it.taskId == x.id }?.let { BlText(stringResource(R.string.maintenance_last, IndianFormat.date(it.epochDay), it.note), BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary) }; if (x.nextEpochDay != null) Second(R.string.maintenance_done, "check_circle") { doing = x }; Quiet(R.string.maintenance_change) { t = x } } }
     Primary(R.string.maintenance_add, "handyman") { t = MaintenanceTaskEntity(projectId = h.projectId, title = "", everyMonths = 6, nextEpochDay = vm.today.plusMonths(6).toEpochDay(), createdAt = 0, updatedAt = 0) }; BlInfoNote(stringResource(R.string.maintenance_hint))
+    })
 }
 
 @Composable
@@ -135,10 +140,10 @@ private fun TaskDone(t: MaintenanceTaskEntity, vm: HouseViewModel, done: () -> U
 
 /** 289 — Handing over: work by work, with what is still open. */
 @Composable
-fun HandoverScreen(nav: NavController, vm: HouseViewModel = hiltViewModel()) = HouseScreen(stringResource(R.string.handover), nav, vm) { h ->
+fun HandoverScreen(nav: NavController, vm: HouseViewModel = hiltViewModel()) = HouseScreen(stringResource(R.string.handover), nav, vm, wide = true) { h ->
     var doing by remember { mutableStateOf<HandoverCheck?>(null) }; doing?.let { HandoverForm(it, vm) { doing = null }; return@HouseScreen }
     val left = h.handovers.count { it.handover == null }; if (h.handovers.isEmpty()) BlEmptyState("handshake", stringResource(R.string.handover_empty), "") else BlAlertBanner(stringResource(R.string.handover), if (left == 0) stringResource(R.string.handover_all) else stringResource(R.string.handover_left, left), tone = if (left == 0) BadgeTone.SUCCESS else BadgeTone.WARNING, icon = "handshake")
-    h.handovers.forEach { x -> BlCard(Modifier.fillMaxWidth(), onClick = { doing = x }) { BlText("${x.account.code} · ${x.account.name}", BlTheme.type.titleMd); x.handover?.let { BlBadge(stringResource(R.string.handover_on, IndianFormat.date(it.epochDay)), tone = BadgeTone.SUCCESS) }
+    BlCards(h.handovers) { x -> BlCard(Modifier.fillMaxWidth(), onClick = { doing = x }) { BlText("${x.account.code} · ${x.account.name}", BlTheme.type.titleMd); x.handover?.let { BlBadge(stringResource(R.string.handover_on, IndianFormat.date(it.epochDay)), tone = BadgeTone.SUCCESS) }
         if (x.due.isPositive) BlText(stringResource(R.string.handover_due, x.due.inr()), BlTheme.type.bodyMd, color = BlTheme.colors.warning); if (x.overpaid.isPositive) BlText(stringResource(R.string.handover_over, x.overpaid.inr()), BlTheme.type.bodyMd, color = BlTheme.colors.warning); if (x.openIssues > 0) BlText(stringResource(R.string.handover_snags, x.openIssues), BlTheme.type.bodyMd, color = BlTheme.colors.warning); if (x.ready && x.handover == null) BlText(stringResource(R.string.handover_ready), BlTheme.type.bodyMd, color = BlTheme.colors.success) } }
     Second(R.string.handover_report, "description") { nav.navigate(S242PdfReportPreview("completion")) }
 }

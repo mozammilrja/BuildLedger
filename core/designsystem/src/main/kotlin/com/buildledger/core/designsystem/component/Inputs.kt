@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -134,6 +136,11 @@ fun BlTextField(
                             if (error != null) error(error)
                         },
                     )
+                }
+                val voice = LocalVoiceEntry.current
+                if (voice != null && enabled && keyboardType == KeyboardType.Text && visualTransformation === VisualTransformation.None) {
+                    val now by androidx.compose.runtime.rememberUpdatedState(value); val set by androidx.compose.runtime.rememberUpdatedState(onValueChange); val name = label ?: description ?: placeholder
+                    Box(Modifier.size(40.dp).clip(CircleShape).blClickable { voice.listen(name) { said -> set(if (now.isBlank()) said else now.trimEnd() + " " + said) } }.semantics { contentDescription = "Speak: $name" }, contentAlignment = Alignment.Center) { BlIcon("mic", size = 20.dp, tint = c.onSurfaceSecondary) }
                 }
                 if (suffix != null) { Spacer(Modifier.width(BlSpace.sm)); val large = LocalDensity.current.fontScale > 1.05f // a long unit must not push the number out
                     BlText(suffix, BlTheme.type.monoSm, if (large) Modifier.weight(1f) else Modifier, color = c.onSurfaceSecondary, maxLines = if (large) 2 else 1, textAlign = if (large) androidx.compose.ui.text.style.TextAlign.End else null) }

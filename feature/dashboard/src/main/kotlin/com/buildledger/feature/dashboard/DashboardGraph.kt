@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -57,6 +58,7 @@ import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.DarkBlColors
 import com.buildledger.core.designsystem.BuildLedgerTheme
+import com.buildledger.core.designsystem.component.BlWindow
 import com.buildledger.core.designsystem.component.BlScrim
 import com.buildledger.core.designsystem.component.blConsumeTaps
 import com.buildledger.core.designsystem.component.BadgeTone
@@ -65,6 +67,7 @@ import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlButton
 import com.buildledger.core.designsystem.component.BlButtonStyle
 import com.buildledger.core.designsystem.component.BlCard
+import com.buildledger.core.designsystem.component.BlTwoPane
 import com.buildledger.core.designsystem.component.BlChipRow
 import com.buildledger.core.designsystem.component.BlDivider
 import com.buildledger.core.designsystem.component.BlEmptyState
@@ -218,7 +221,7 @@ fun HomeDashboard(nav: NavController, vm: DashboardViewModel = hiltViewModel()) 
             }
             BlDivider()
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = BlSpace.page, vertical = BlSpace.lg), verticalArrangement = Arrangement.spacedBy(BlSpace.lg)) {
+        Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) { Column(Modifier.widthIn(max = BlWindow.WIDE).fillMaxWidth().padding(horizontal = BlSpace.page, vertical = BlSpace.lg)) { BlTwoPane({
             FinancialSummaryCard(f.summary, f.activeWorkAccounts.size) { nav.navigate(com.buildledger.core.navigation.S015ProjectFinancialSummary(project.id)) }
             if (f.summary.unverifiedOverpayment.isPositive) {
                 val over = f.workAccounts.filter { it.second.status == BalanceStatus.OVERPAID_PENDING }
@@ -250,6 +253,7 @@ fun HomeDashboard(nav: NavController, vm: DashboardViewModel = hiltViewModel()) 
                     }
                 }
             }
+            }, {
             Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
                 val t = s.today
                 BlCard(Modifier.weight(1f).blClickable { nav.navigate(S056DailyAttendanceSheet()) }, padding = PaddingValues(BlSpace.md), verticalSpacing = 4.dp) {
@@ -296,7 +300,7 @@ fun HomeDashboard(nav: NavController, vm: DashboardViewModel = hiltViewModel()) 
                     if (s.photos.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-        }
+        }) } }
     }
 }
 
@@ -345,7 +349,7 @@ fun QuickAddMenu(nav: NavController, vm: DashboardViewModel = hiltViewModel()) {
     val c = BlTheme.colors
     Box(Modifier.fillMaxSize()) {
         BlScrim { nav.popBackStack() }
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = BlRadius.xl, topEnd = BlRadius.xl))
+        Column(Modifier.align(Alignment.BottomCenter).widthIn(max = BlWindow.READING).fillMaxWidth().clip(RoundedCornerShape(topStart = BlRadius.xl, topEnd = BlRadius.xl))
             .background(c.surfaceElevated).blConsumeTaps().windowInsetsPadding(WindowInsets.navigationBars).padding(BlSpace.page),
             verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

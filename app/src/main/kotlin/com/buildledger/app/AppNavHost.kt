@@ -8,6 +8,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -24,6 +30,8 @@ import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.LocalReduceMotion
 import com.buildledger.core.designsystem.component.BlBottomNav
 import com.buildledger.core.designsystem.component.BlNavItem
+import com.buildledger.core.designsystem.component.BlNavRail
+import com.buildledger.core.designsystem.component.BlWindow
 import com.buildledger.core.navigation.BOTTOM_NAV_SCREENS
 import com.buildledger.core.navigation.S001SplashScreen
 import com.buildledger.core.navigation.S006HomeDashboardDark
@@ -69,8 +77,15 @@ fun AppNavHost(startOnboarding: Boolean, simple: Boolean = false, debugRoute: An
             .onSuccess { DebugRoutes.log("navigated ${route::class.simpleName}") }
             .onFailure { DebugRoutes.log("failed ${route::class.simpleName}: ${it.message}", error = true) }
     }
-    Column(Modifier.fillMaxSize().background(BlTheme.colors.background)) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+    val simpleTab = if (simple) entry?.destination?.let { d -> SIMPLE_TABS.firstOrNull { d.hasRoute(it.second::class) } } else null
+    val tabs = if (simple) SIMPLE_TABS.map { it.first } else NAV_ITEMS; val selected = if (simple) simpleTab?.first?.key else top?.name
+    val open: (BlNavItem) -> Unit = { item -> if (simple) nav.navigate(SIMPLE_TABS.first { it.first.key == item.key }.second) { popUpTo(S006HomeDashboardDark) { inclusive = false }; launchSingleTop = true } else nav.navigateTopLevel(TopLevel.valueOf(item.key)) }
+    val side = BlWindow.sideNavigation
+    // Always the same tree, whatever the shape of the window: turning the phone must not throw away what is open or typed.
+    Row(Modifier.fillMaxSize().background(BlTheme.colors.background).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+        if (side && selected != null) BlNavRail(tabs, selected, open)
+        Column(Modifier.weight(1f)) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
             NavHost(
                 navController = nav,
                 startDestination = if (startOnboarding) S001SplashScreen else S006HomeDashboardDark,
@@ -94,9 +109,8 @@ fun AppNavHost(startOnboarding: Boolean, simple: Boolean = false, debugRoute: An
                 settingsGraph(nav)
                 planGraph(nav)
             }
+            }
+            if (!side && selected != null) BlBottomNav(tabs, selected, open)
         }
-        val simpleTab = if (simple) entry?.destination?.let { d -> SIMPLE_TABS.firstOrNull { d.hasRoute(it.second::class) } } else null
-        if (simple) { if (simpleTab != null) BlBottomNav(SIMPLE_TABS.map { it.first }, simpleTab.first.key, { item -> nav.navigate(SIMPLE_TABS.first { it.first.key == item.key }.second) { popUpTo(S006HomeDashboardDark) { inclusive = false }; launchSingleTop = true } }) }
-        else if (top != null) BlBottomNav(NAV_ITEMS, top.name, { item -> nav.navigateTopLevel(TopLevel.valueOf(item.key)) })
     }
 }

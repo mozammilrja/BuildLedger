@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -181,7 +182,7 @@ fun BlBottomActionBar(modifier: Modifier = Modifier, content: @Composable RowSco
     val c = BlTheme.colors
     Column(modifier.fillMaxWidth().background(c.background)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
-        Row(Modifier.fillMaxWidth().padding(horizontal = BlSpace.page, vertical = BlSpace.lg), horizontalArrangement = Arrangement.spacedBy(BlSpace.md), content = content)
+        Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = BlWindow.READING).fillMaxWidth().padding(horizontal = BlSpace.page, vertical = BlSpace.lg), horizontalArrangement = Arrangement.spacedBy(BlSpace.md), content = content)
     }
 }
 

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.SnackbarHostState
@@ -161,7 +162,7 @@ private fun CandidateCard(p: PaymentEntity, number: Int?, s: LedgerSnapshot, nav
     val c = BlTheme.colors
     val deleted = p.deletedAt != null
     val content: @Composable () -> Unit = {
-        Row(Modifier.blClickable { nav.navigate(S075PaymentDetail(p.id)) }, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 48.dp).blClickable { nav.navigate(S075PaymentDetail(p.id)) }, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 BlText(if (number != null) "Duplicate Candidate #$number" else "${s.accountShort(p)} — ${s.payee(p).ifBlank { s.accountLabel(p) }}", BlTheme.type.titleSm, maxLines = 1)
                 BlText(listOf(IndianFormat.date(p.epochDay), p.mode.label, s.accountShort(p), p.verification.label.takeIf { p.verification != VerificationStatus.VERIFIED })

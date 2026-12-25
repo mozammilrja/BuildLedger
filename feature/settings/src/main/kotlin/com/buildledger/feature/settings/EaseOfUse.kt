@@ -7,7 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.buildledger.core.ui.VoiceEngines
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -34,13 +37,14 @@ import javax.inject.Inject
 @HiltViewModel
 class EaseViewModel @Inject constructor(private val prefs: UserPreferencesRepository) : ViewModel() {
     val settings = prefs.preferences.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    fun voice(on: Boolean) = viewModelScope.launch { prefs.setVoiceEntry(on) }
     fun set(simple: Boolean? = null, textScale: Int? = null, highContrast: Boolean? = null, reduceMotion: Boolean? = null) = viewModelScope.launch { prefs.setEase(simple, textScale, highContrast, reduceMotion) }
 }
 
 /** 268 — Simple or Advanced Mode, text size, contrast, movement. */
 @Composable
 fun EaseOfUseScreen(nav: NavController, vm: EaseViewModel = hiltViewModel()) {
-    val settings by vm.settings.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle(); val context = LocalContext.current
     BlScreen(stringResource(R.string.ease_title), subtitle = stringResource(R.string.ease_subtitle), onBack = { nav.popBackStack() }) {
         val s = settings ?: return@BlScreen
         BlOverline(stringResource(R.string.ease_mode))
@@ -53,6 +57,10 @@ fun EaseOfUseScreen(nav: NavController, vm: EaseViewModel = hiltViewModel()) {
             BlText(stringResource(R.string.ease_text_hint), BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary)
         }
         listOf(100 to R.string.ease_text_normal, 115 to R.string.ease_text_large, 130 to R.string.ease_text_larger, 150 to R.string.ease_text_largest).forEach { (v, label) -> Choice(stringResource(label), null, s.textScale == v) { vm.set(textScale = v) } }
+        BlCard(Modifier.fillMaxWidth()) {
+            val works = remember { VoiceEngines.current.available(context) }
+            BlSwitchRow(stringResource(R.string.ease_voice), s.voiceEntry, { vm.voice(it) }, subtitle = stringResource(if (works) R.string.ease_voice_hint else R.string.ease_voice_missing), enabled = works || s.voiceEntry)
+        }
         BlCard(Modifier.fillMaxWidth()) {
             BlSwitchRow(stringResource(R.string.ease_contrast), s.highContrast, { vm.set(highContrast = it) }, subtitle = stringResource(R.string.ease_contrast_hint))
             BlSwitchRow(stringResource(R.string.ease_motion), s.reduceMotion, { vm.set(reduceMotion = it) }, subtitle = stringResource(R.string.ease_motion_hint))

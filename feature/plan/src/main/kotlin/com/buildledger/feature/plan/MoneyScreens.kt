@@ -29,6 +29,8 @@ import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlButton
 import com.buildledger.core.designsystem.component.BlButtonStyle
 import com.buildledger.core.designsystem.component.BlCard
+import com.buildledger.core.designsystem.component.BlCards
+import com.buildledger.core.designsystem.component.BlTwoPane
 import com.buildledger.core.designsystem.component.BlConfirmDialog
 import com.buildledger.core.designsystem.component.BlDateField
 import com.buildledger.core.designsystem.component.BlDropdown
@@ -71,8 +73,9 @@ internal fun BudgetNotice(p: PlanSnapshot, vm: PlanViewModel, nav: NavController
 
 /** 275 — Budget, reserve, forecast and where it goes over. */
 @Composable
-fun BudgetForecastScreen(nav: NavController, vm: PlanViewModel = hiltViewModel()) = PlanScreen(stringResource(R.string.plan_budget), nav, vm) { p ->
+fun BudgetForecastScreen(nav: NavController, vm: PlanViewModel = hiltViewModel()) = PlanScreen(stringResource(R.string.plan_budget), nav, vm, wide = true) { p ->
     val b = p.budget; val c = BlTheme.colors; var editing by rememberSaveable { mutableStateOf(false) }; var budget by rememberSaveable(b.overall.paise) { mutableStateOf(plain(b.overall.paise)) }; var reserve by rememberSaveable(b.contingencyBasisPoints) { mutableStateOf(if (b.contingencyBasisPoints > 0) percentText(b.contingencyBasisPoints) else "") }; var e by remember { mutableStateOf(emptyMap<String, String>()) }
+    BlTwoPane({
     BudgetNotice(p, vm, null)
     if (editing || !b.overall.isPositive) BlCard(Modifier.fillMaxWidth()) {
         BlTextField(budget, { budget = it }, label = stringResource(R.string.budget_overall), keyboardType = KeyboardType.Decimal, error = e["budget"]); BlTextField(reserve, { reserve = it }, label = stringResource(R.string.budget_reserve), keyboardType = KeyboardType.Decimal, error = e["contingency"])
@@ -88,6 +91,7 @@ fun BudgetForecastScreen(nav: NavController, vm: PlanViewModel = hiltViewModel()
     }
     b.alerts(p.categoryUse).forEach { a -> val label = a.label.ifEmpty { stringResource(R.string.budget_house) }
         BlAlertBanner(if (a.level == AlertLevel.OVER) stringResource(R.string.budget_alert_over, label, a.over.inr()) else stringResource(R.string.budget_alert_near, label, a.usedPercent), "", tone = if (a.level == AlertLevel.OVER) BadgeTone.ERROR else BadgeTone.WARNING) }
+    }, {
     val stages = b.stages.filter { it.stage.state != StageState.SKIPPED && (it.stage.budget.isPositive || it.cost.isPositive) }
     if (stages.isNotEmpty()) BlOverline(stringResource(R.string.budget_by_stage))
     stages.forEach { s -> Line(s.stage.name, s.cost, s.stage.budget) }
@@ -95,6 +99,7 @@ fun BudgetForecastScreen(nav: NavController, vm: PlanViewModel = hiltViewModel()
     if (b.stageBudgets.isPositive && b.overall.isPositive) BlText(if (b.notDivided.isNegative) stringResource(R.string.budget_divided_too_much, (-b.notDivided).inr()) else stringResource(R.string.budget_not_divided, b.notDivided.inr()), BlTheme.type.bodyMd, color = if (b.notDivided.isNegative) c.error else c.onSurfaceSecondary)
     BlOverline(stringResource(R.string.budget_by_category)); p.categoryUse.forEach { (name, used, planned) -> Line(name, used, planned) }
     BlButton(stringResource(R.string.budget_category_change), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY) { nav.navigate(S087BudgetVsActualComparison) }
+    })
 }
 
 @Composable
@@ -147,11 +152,12 @@ private fun SourceForm(projectId: Long, f: Funding?, vm: PlanViewModel, done: ()
 
 /** 277 — One source: money received; for a loan also what is owed, payments and the repayment plan. */
 @Composable
-fun FundingSourceScreen(nav: NavController, sourceId: Long, vm: PlanViewModel = hiltViewModel()) = PlanScreen(stringResource(R.string.plan_funding), nav, vm) { p ->
+fun FundingSourceScreen(nav: NavController, sourceId: Long, vm: PlanViewModel = hiltViewModel()) = PlanScreen(stringResource(R.string.plan_funding), nav, vm, wide = true) { p ->
     val f = p.funding.firstOrNull { it.source.id == sourceId } ?: return@PlanScreen; val c = BlTheme.colors
     var editing by rememberSaveable { mutableStateOf(false) }; var deleting by remember { mutableStateOf(false) }; var receiving by rememberSaveable { mutableStateOf(false) }; var paying by rememberSaveable { mutableStateOf(false) }; var all by rememberSaveable { mutableStateOf(false) }
     var gone by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
     if (editing) { SourceForm(p.projectId, f, vm) { editing = false }; return@PlanScreen }
+    BlTwoPane({
     BlCard(Modifier.fillMaxWidth()) {
         BlText(f.source.name, BlTheme.type.headlineMd); BlKeyValue(stringResource(R.string.funding_received), f.received.inr()); if (f.expected.isPositive) BlKeyValue(stringResource(if (f.loan != null) R.string.loan_not_drawn else R.string.funding_planned), f.expected.inr())
         f.account?.let { a ->
@@ -164,6 +170,7 @@ fun FundingSourceScreen(nav: NavController, sourceId: Long, vm: PlanViewModel = 
     if (receiving) ReceiptForm(sourceId, vm) { receiving = false } else BlButton(stringResource(R.string.funding_receive), Modifier.fillMaxWidth(), icon = "add") { receiving = true }
     if (f.receipts.isNotEmpty()) BlOverline(stringResource(R.string.funding_receipts))
     f.receipts.reversed().forEach { r -> Entry(Money(r.amountPaise).inr(), listOf(IndianFormat.date(r.epochDay), r.note).filter { it.isNotBlank() }.joinToString(" · ")) { gone = { vm.repo.deleteReceipt(r) } } }
+    }, {
     f.account?.let { a ->
         if (a.owed.isPositive || f.payments.isNotEmpty()) { if (paying) LoanPaymentForm(f, vm) { paying = false } else BlButton(stringResource(R.string.loan_pay), Modifier.fillMaxWidth(), icon = "add") { paying = true }; BlInfoNote(stringResource(R.string.loan_not_cost)) }
         if (f.payments.isNotEmpty()) BlOverline(stringResource(R.string.loan_payments))
@@ -173,6 +180,7 @@ fun FundingSourceScreen(nav: NavController, sourceId: Long, vm: PlanViewModel = 
             if (!all && rest.size > 6) BlButton(stringResource(R.string.loan_more, rest.size), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY) { all = true } }
     }
     BlButton(stringResource(R.string.delete), Modifier.fillMaxWidth(), style = BlButtonStyle.OUTLINED, icon = "delete") { deleting = true }
+    })
     if (deleting) BlConfirmDialog(stringResource(R.string.funding_delete_title), stringResource(R.string.funding_delete_body), stringResource(R.string.delete), onConfirm = { deleting = false; vm.run { vm.repo.deleteSource(sourceId); nav.popBackStack() } }, onDismiss = { deleting = false })
     gone?.let { g -> BlConfirmDialog(stringResource(R.string.funding_delete_entry), "", stringResource(R.string.delete), onConfirm = { gone = null; vm.run { g() } }, onDismiss = { gone = null }) }
 }
@@ -214,13 +222,13 @@ private fun LoanPaymentForm(f: Funding, vm: PlanViewModel, done: () -> Unit) {
 
 /** 278 — Month by month: will the money last? */
 @Composable
-fun CashFlowScreen(nav: NavController, vm: PlanViewModel = hiltViewModel()) = PlanScreen(stringResource(R.string.plan_cash), nav, vm) { p ->
+fun CashFlowScreen(nav: NavController, vm: PlanViewModel = hiltViewModel()) = PlanScreen(stringResource(R.string.plan_cash), nav, vm, wide = true) { p ->
     val c = BlTheme.colors
     if (p.funding.isEmpty()) { BlEmptyState("trending_up", stringResource(R.string.cash_empty), stringResource(R.string.cash_empty_body)); return@PlanScreen }
     val months = remember(p) { p.cashFlow(vm.today) }; val short = months.firstOrNull { it.after.isNegative }
     BlCard(Modifier.fillMaxWidth()) { BlOverline(stringResource(R.string.cash_now)); BlText(p.available.inr(), BlTheme.type.displayLgMobile, color = if (p.available.isNegative) c.error else c.onSurface) }
     if (short != null) BlAlertBanner(stringResource(R.string.plan_cash_line), stringResource(R.string.cash_short, short.month.format(MONTH), (-months.minOf { it.after }).inr()), tone = BadgeTone.ERROR, icon = "error") else BlAlertBanner(stringResource(R.string.plan_cash_line), stringResource(R.string.cash_fine), tone = BadgeTone.SUCCESS, icon = "check_circle")
-    months.take(36).forEach { m -> BlCard(Modifier.fillMaxWidth()) { BlText(m.month.format(MONTH), BlTheme.type.titleMd); if (m.moneyIn.isPositive) BlText(stringResource(R.string.cash_month_in, m.moneyIn.inr()), BlTheme.type.bodyMd, color = c.success); if (m.building.isPositive || m.loans.isPositive) BlText(stringResource(R.string.cash_month_out, m.building.inr(), m.loans.inr()), BlTheme.type.bodyMd, color = c.onSurfaceSecondary)
+    BlCards(months.take(36)) { m -> BlCard(Modifier.fillMaxWidth()) { BlText(m.month.format(MONTH), BlTheme.type.titleMd); if (m.moneyIn.isPositive) BlText(stringResource(R.string.cash_month_in, m.moneyIn.inr()), BlTheme.type.bodyMd, color = c.success); if (m.building.isPositive || m.loans.isPositive) BlText(stringResource(R.string.cash_month_out, m.building.inr(), m.loans.inr()), BlTheme.type.bodyMd, color = c.onSurfaceSecondary)
         BlKeyValue(stringResource(R.string.cash_after), m.after.inr(), valueColor = if (m.after.isNegative) c.error else c.onSurface) } }
     BlInfoNote(stringResource(R.string.cash_hint))
 }

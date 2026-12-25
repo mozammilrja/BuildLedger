@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -44,6 +45,7 @@ import com.buildledger.core.database.entity.WorkerEntity
 import com.buildledger.core.designsystem.BlRadius
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlWindow
 import com.buildledger.core.designsystem.component.BlScrim
 import com.buildledger.core.designsystem.component.blConsumeTaps
 import com.buildledger.core.designsystem.component.BadgeTone
@@ -300,7 +302,7 @@ internal fun SheetFrame(onDismiss: () -> Unit, content: @Composable ColumnScope.
     Box(Modifier.fillMaxSize()) {
         BlScrim(onDismiss)
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = BlRadius.xl, topEnd = BlRadius.xl))
+            Modifier.align(Alignment.BottomCenter).widthIn(max = BlWindow.READING).fillMaxWidth().clip(RoundedCornerShape(topStart = BlRadius.xl, topEnd = BlRadius.xl))
                 .background(c.surfaceElevated).blConsumeTaps().windowInsetsPadding(WindowInsets.navigationBars).padding(BlSpace.page),
             verticalArrangement = Arrangement.spacedBy(BlSpace.md),
         ) {
@@ -316,7 +318,7 @@ internal fun DialogFrame(onDismiss: () -> Unit, icon: String? = null, iconTint: 
     val c = BlTheme.colors
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         BlScrim(onDismiss)
-        BlCard(Modifier.padding(horizontal = BlSpace.page).fillMaxWidth().blConsumeTaps(), background = c.surface, radius = BlRadius.lg, padding = PaddingValues(BlSpace.xl)) {
+        BlCard(Modifier.padding(horizontal = BlSpace.page).widthIn(max = BlWindow.DIALOG).fillMaxWidth().blConsumeTaps(), background = c.surface, radius = BlRadius.lg, padding = PaddingValues(BlSpace.xl)) {
             if (icon != null) Box(Modifier.size(48.dp).clip(CircleShape).background(iconTint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                 BlIcon(icon, size = 24.dp, tint = iconTint)
             }

@@ -31,6 +31,8 @@ import com.buildledger.core.designsystem.component.BlBottomSheet
 import com.buildledger.core.designsystem.component.BlButton
 import com.buildledger.core.designsystem.component.BlButtonStyle
 import com.buildledger.core.designsystem.component.BlCard
+import com.buildledger.core.designsystem.component.BlCards
+import com.buildledger.core.designsystem.component.BlTwoPane
 import com.buildledger.core.designsystem.component.BlConfirmDialog
 import com.buildledger.core.designsystem.component.BlDateField
 import com.buildledger.core.designsystem.component.BlEmptyState
@@ -103,8 +105,9 @@ fun NavGraphBuilder.planGraph(nav: NavController) {
 
 /** 272 — Overview of the plan. */
 @Composable
-fun PlanHubScreen(nav: NavController, vm: PlanViewModel = hiltViewModel()) = PlanScreen(stringResource(R.string.plan_title), nav, vm) { p ->
+fun PlanHubScreen(nav: NavController, vm: PlanViewModel = hiltViewModel()) = PlanScreen(stringResource(R.string.plan_title), nav, vm, wide = true) { p ->
     val c = BlTheme.colors; val open = p.stages.filter { it.state != StageState.SKIPPED }; val overall = StagePlanner.overall(p.stages)
+    BlTwoPane({
     BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S273Journey) }) {
         BlOverline(stringResource(R.string.plan_overall))
         BlText("$overall%", BlTheme.type.displayLgMobile); BlProgressBar(overall / 100f)
@@ -118,6 +121,7 @@ fun PlanHubScreen(nav: NavController, vm: PlanViewModel = hiltViewModel()) = Pla
         BlNavRow(stringResource(R.string.plan_cash), icon = "trending_up", subtitle = stringResource(R.string.plan_cash_line)) { nav.navigate(S278CashFlow) }
         BlNavRow(stringResource(R.string.plan_emi), icon = "calculate", subtitle = stringResource(R.string.plan_emi_line)) { nav.navigate(S279EmiCalculator) }
     }
+    }, {
     BlOverline(stringResource(R.string.plan_before))
     BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
         BlNavRow(stringResource(R.string.quotes), icon = "description") { nav.navigate(S280Quotations) }; BlNavRow(stringResource(R.string.estimate), icon = "calculate") { nav.navigate(S283Estimate) }; BlNavRow(stringResource(R.string.rooms), icon = "meeting_room") { nav.navigate(S284RoomPlans) }
@@ -127,6 +131,7 @@ fun PlanHubScreen(nav: NavController, vm: PlanViewModel = hiltViewModel()) = Pla
     BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
         BlNavRow(stringResource(R.string.quality), icon = "fact_check") { nav.navigate(S286Quality) }; BlNavRow(stringResource(R.string.handover), icon = "handshake") { nav.navigate(S289Handover) }; BlNavRow(stringResource(R.string.warranty), icon = "shield") { nav.navigate(S288WarrantyMaintenance) }
     }
+    })
 }
 
 @Composable
@@ -140,11 +145,11 @@ private fun dates(a: Long?, b: Long?): String? = if (a == null && b == null) nul
 
 /** 273 — All stages from planning to handover. */
 @Composable
-fun JourneyScreen(nav: NavController, vm: PlanViewModel = hiltViewModel()) = PlanScreen(stringResource(R.string.plan_journey), nav, vm) { p ->
+fun JourneyScreen(nav: NavController, vm: PlanViewModel = hiltViewModel()) = PlanScreen(stringResource(R.string.plan_journey), nav, vm, wide = true) { p ->
     var adding by remember { mutableStateOf(false) }; var name by remember { mutableStateOf("") }; var error by remember { mutableStateOf<String?>(null) }; var ordering by remember { mutableStateOf(false) }; var planning by remember { mutableStateOf(false) }
     val c = BlTheme.colors; val today = vm.today.toEpochDay()
     if (p.stages.isEmpty()) BlEmptyState("timeline", stringResource(R.string.journey_empty), stringResource(R.string.journey_empty_body))
-    p.rows.forEachIndexed { i, row ->
+    BlCards(p.rows.indices.toList()) { i -> val row = p.rows[i]
         val s = p.stages[i]; val cost = p.budget.stages[i].cost
         BlCard(Modifier.fillMaxWidth(), onClick = if (ordering) null else ({ nav.navigate(S274Stage(row.id)) })) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
@@ -179,15 +184,18 @@ fun JourneyScreen(nav: NavController, vm: PlanViewModel = hiltViewModel()) = Pla
 
 /** 274 — One stage: progress, dates, budget, what it waits for, its costs, milestones, material and diary. */
 @Composable
-fun StageScreen(nav: NavController, stageId: Long, vm: PlanViewModel = hiltViewModel()) = PlanScreen(stringResource(R.string.plan_journey), nav, vm) { p ->
+fun StageScreen(nav: NavController, stageId: Long, vm: PlanViewModel = hiltViewModel()) = PlanScreen(stringResource(R.string.plan_journey), nav, vm, wide = true) { p ->
     val row = p.row(stageId) ?: return@PlanScreen; val stage = p.stage(stageId)!!; val c = BlTheme.colors
     var deleting by remember { mutableStateOf(false) }
+    BlTwoPane({
     BlCard(Modifier.fillMaxWidth()) { Row(verticalAlignment = Alignment.CenterVertically) { BlText(stage.name, BlTheme.type.headlineMd, Modifier.weight(1f)); StateBadge(stage) }; if (stage.state != StageState.SKIPPED) { BlProgressBar(stage.percent / 100f); BlText("${stage.percent}%", BlTheme.type.monoMd) } }
     StageForm(row, vm)
+    }, {
     Waits(p, stage, vm); Costs(p, stage, vm); Milestones(p, stageId, vm); Materials(p, stageId, vm)
     val diary = p.diary.filter { it.stage == stage.name }
     if (diary.isNotEmpty()) { BlOverline(stringResource(R.string.stage_diary)); diary.take(10).forEach { d -> BlListCard(IndianFormat.date(d.epochDay), subtitle = d.workDone.take(80), leadingIcon = "event_note", onClick = { nav.navigate(S200SiteDiaryDetail(d.id)) }) } }
     BlButton(stringResource(R.string.stage_delete), Modifier.fillMaxWidth(), style = BlButtonStyle.OUTLINED, icon = "delete") { deleting = true }
+    })
     if (deleting) BlConfirmDialog(stringResource(R.string.stage_delete_title), stringResource(R.string.stage_delete_body), stringResource(R.string.stage_delete), onConfirm = { deleting = false; vm.run { vm.repo.deleteStage(stageId); nav.popBackStack() } }, onDismiss = { deleting = false })
 }
 

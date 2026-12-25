@@ -26,6 +26,7 @@ import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlButton
 import com.buildledger.core.designsystem.component.BlCard
+import com.buildledger.core.designsystem.component.BlTwoPane
 import com.buildledger.core.designsystem.component.BlEmptyState
 import com.buildledger.core.designsystem.component.BlIcon
 import com.buildledger.core.designsystem.component.BlLoading
@@ -74,23 +75,26 @@ fun HomeOrSimple(nav: NavController, mode: ModeViewModel = hiltViewModel()) {
 private fun SimpleHome(nav: NavController, vm: DashboardViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle(); val c = BlTheme.colors
     val project = s.project; val f = s.finance
-    BlScreen(project?.name ?: "BuildLedger", subtitle = project?.location?.ifBlank { null }) {
+    BlScreen(project?.name ?: "BuildLedger", subtitle = project?.location?.ifBlank { null }, wide = true) {
         if (s.loading) { BlLoading(""); return@BlScreen }
         if (project == null || f == null) {
             BlEmptyState("home", stringResource(R.string.simple_no_project), stringResource(R.string.simple_no_project_body))
             BlButton(stringResource(R.string.simple_new_project), Modifier.fillMaxWidth(), icon = "add", height = 64.dp) { nav.navigate(S012CreateProject) }
             return@BlScreen
         }
+        BlTwoPane({
         BlCard(Modifier.fillMaxWidth()) {
             Figure(stringResource(R.string.simple_paid), f.summary.totalPaid); Figure(stringResource(R.string.simple_due), f.summary.grossDues, strong = f.summary.grossDues.isPositive)
         }
         Overpaid(f, nav)
+        }, {
         BlText(stringResource(R.string.simple_what), BlTheme.type.headlineMd)
         BigAction("payments", stringResource(R.string.simple_pay), stringResource(R.string.simple_pay_hint)) { nav.navigate(S269GuidedEntry("payment")) }
         BigAction("receipt_long", stringResource(R.string.simple_buy), stringResource(R.string.simple_buy_hint)) { nav.navigate(S269GuidedEntry("expense")) }
         BigAction("how_to_reg", stringResource(R.string.simple_attend), stringResource(R.string.simple_attend_hint)) { nav.navigate(S056DailyAttendanceSheet()) }
         BigAction("photo_camera", stringResource(R.string.simple_photo), stringResource(R.string.simple_photo_hint)) { nav.navigate(S207SitePhotosGallery) }
         BigAction("document_scanner", stringResource(R.string.simple_bill), stringResource(R.string.simple_bill_hint)) { nav.navigate(S222OfflineBillOcrScanner) }
+        })
     }
 }
 
@@ -121,12 +125,14 @@ internal fun BigAction(icon: String, title: String, hint: String?, trailing: Str
 @Composable
 fun SimpleMoneyScreen(nav: NavController, vm: DashboardViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle(); val c = BlTheme.colors
-    BlScreen(stringResource(R.string.simple_money), subtitle = s.project?.name) {
+    BlScreen(stringResource(R.string.simple_money), subtitle = s.project?.name, wide = true) {
         if (s.loading) { BlLoading(""); return@BlScreen }
         val f = s.finance
         if (f == null || (f.workAccounts.isEmpty() && f.ledger.expenses.isEmpty())) { BlEmptyState("account_balance_wallet", stringResource(R.string.simple_money_empty), stringResource(R.string.simple_money_empty_body)); return@BlScreen }
+        BlTwoPane({
         BlCard(Modifier.fillMaxWidth()) { Figure(stringResource(R.string.simple_cost), f.summary.totalCost); Figure(stringResource(R.string.simple_paid), f.summary.totalPaid); Figure(stringResource(R.string.simple_due), f.summary.grossDues, strong = f.summary.grossDues.isPositive) }
         Overpaid(f, nav)
+        }, {
         BlOverline(stringResource(R.string.simple_works))
         f.workAccounts.forEach { (a, sum) ->
             BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S082AccountLedgerDetail(a.id)) }) {
@@ -139,6 +145,7 @@ fun SimpleMoneyScreen(nav: NavController, vm: DashboardViewModel = hiltViewModel
         val other = f.ledger.expenses.filter { it.workAccountId == null }.fold(Money.ZERO) { sum, e -> sum + Money(e.amountPaise) }
         if (other.isPositive) BlCard(Modifier.fillMaxWidth()) { Figure(stringResource(R.string.simple_other), other) }
         BigAction("receipt_long", stringResource(R.string.simple_all), null) { nav.navigate(S072AllTransactionsList) }
+        })
     }
 }
 
