@@ -203,6 +203,13 @@ class SyncTest {
         }
     }
 
+    /** A change from the other phone uses a name that means something else here: it is asked about and can't get lost. */
+    @Test fun aChangeThatClashesWithAnotherRecord_staysAQuestion() {
+        val a = phone("a"); val b = phone("b"); a.on { add("suppliers", "name" to "Gupta"); add("suppliers", "name" to "Verma") }; settle(a, b)
+        a.on { exec("UPDATE suppliers SET name = 'Anand', phone = '77' WHERE name = 'Gupta'") }; a.sync(); b.on { exec("UPDATE suppliers SET name = 'Anand' WHERE name = 'Verma'") }; assertEquals(1, b.sync().conflicts); b.sync(); b.on { assertEquals("still open after another sync", 1, conflicts().size) }
+        b.on { assertTrue(sync.resolve(conflicts().first().substringBefore('|').toLong(), Decision.OTHER_PHONE)!!.contains("Rename it first")); exec("UPDATE suppliers SET name = 'Verma 2' WHERE name = 'Anand'") }; b.decide(Decision.OTHER_PHONE); settle(b, a); assertSame(a, b); a.on { assertEquals(listOf("Anand|77", "Verma 2|"), query("SELECT name, phone FROM suppliers ORDER BY name")) }
+    }
+
     @Test fun yearsOfRecords_areExchangedInOneGo() {
         val a = phone("a"); val b = phone("b"); val n = 20_000
         a.on { val h = house(); val w = account(h, "A"); db.openHelper.writableDatabase.run { beginTransaction(); repeat(n) { exec("INSERT INTO payments (projectId, workAccountId, type, amountPaise, epochDay, mode, reference, payeeName, verification, notes, createdAt, updatedAt, deleteReason) VALUES ($h, $w, 'PAYMENT', ${it + 1}, 20000, 'CASH', '', 'Ramesh $it', 'VERIFIED', '', 0, 0, '')") }; setTransactionSuccessful(); endTransaction() } }

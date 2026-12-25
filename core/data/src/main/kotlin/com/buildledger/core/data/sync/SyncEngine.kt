@@ -256,6 +256,7 @@ class SyncEngine(private val db: BuildLedgerDatabase, private val time: TimeSour
         }
     }
 
+    private enum class Wrote { DONE, LATER, HELD }
     private class Fixup(val table: String, val id: Long, val column: String, val target: String)
 
     /** Must run inside a transaction, with the triggers off. */
@@ -348,8 +349,8 @@ class SyncEngine(private val db: BuildLedgerDatabase, private val time: TimeSour
             }
             if (rec == null) return insertNew(r, t, cols, final)
             val clean = r.vector.compare(mine) == Order.NEWER && !isDirty(rec)
-            if (rec.deleted) { if (clean) { write(r, cols, rec, revive = true, final).also { if (it) closeConflicts(r.uuid, r.vector) } .let { return it } }; hold("DELETED_HERE", r, base(r.uuid)); return true }
-            if (clean) { if (!write(r, cols, rec, revive = false, final)) return false; closeConflicts(r.uuid, r.vector); return true }
+            if (rec.deleted) { if (clean) return write(r, cols, rec, revive = true, final) != Wrote.LATER; hold("DELETED_HERE", r, base(r.uuid)); return true }
+            if (clean) return write(r, cols, rec, revive = false, final) != Wrote.LATER
             return reconcile(r, cols, rec, final)
         }
 
@@ -360,7 +361,7 @@ class SyncEngine(private val db: BuildLedgerDatabase, private val time: TimeSour
             // The stored base is an ancestor of the other version only if that version contains everything exchanged so far.
             val merged = if (r.vector.compare(mine) == Order.NEWER) SyncRules.merge(r.table, base(r.uuid), local, cols) else null
             if (merged == null) { hold("EDIT", r, local); return true }
-            if (!write(r, merged, rec, revive = false, final)) return false
+            when (write(r, merged, rec, revive = false, final)) { Wrote.LATER -> return false; Wrote.HELD -> return true; Wrote.DONE -> Unit }
             setVersion(r.uuid, r.vector, cols); setDirty(rec.table, rec.rowId, true) // the merged record is news for the other phone
             return true
         }
@@ -395,9 +396,10 @@ class SyncEngine(private val db: BuildLedgerDatabase, private val time: TimeSour
             return true
         }
 
-        private fun write(r: In, cols: JsonObject, rec: Rec, revive: Boolean, final: Boolean): Boolean {
+        private fun write(r: In, cols: JsonObject, rec: Rec, revive: Boolean, final: Boolean): Wrote {
             val t = tables.getValue(r.table)
-            collision(t, cols, rec.rowId)?.let { other -> if (uuidOf(t.name, other) in waiting && !final) return false; hold("EDIT", r, if (revive) null else read(rec.table, rec.rowId)); return true }
+            // Its name or number is taken here by something else: a question for the owner. It must stay open, so only a real write closes questions.
+            collision(t, cols, rec.rowId)?.let { other -> if (uuidOf(t.name, other) in waiting && !final) return Wrote.LATER; if (revive) hold("DELETED_HERE", r, base(r.uuid)) else hold("EDIT", r, read(rec.table, rec.rowId)); return Wrote.HELD }
             noteAccount(t.name, rec.rowId); forgetLoose(t.name, rec.rowId)
             if (revive) insert(t, cols, rec.rowId) { c, target, id -> fixups += Fixup(t.name, id, c, target) }
             else {
@@ -405,8 +407,8 @@ class SyncEngine(private val db: BuildLedgerDatabase, private val time: TimeSour
                 run("UPDATE `${t.name}` SET ${values.keys.joinToString { "`$it` = ?" }} WHERE id = ?", *values.values.toTypedArray(), rec.rowId)
             }
             run("UPDATE sync_records SET deletedAt = NULL, updatedAt = ?, revision = revision + 1, deviceId = ? WHERE uuid = ?", r.at, r.by, r.uuid)
-            setVersion(r.uuid, r.vector, cols); writeSearch(t.name, rec.rowId, r.search); noteAccount(t.name, rec.rowId); report.written++
-            return true
+            setVersion(r.uuid, r.vector, cols); writeSearch(t.name, rec.rowId, r.search); noteAccount(t.name, rec.rowId); closeConflicts(r.uuid, r.vector); report.written++
+            return Wrote.DONE
         }
 
         /** Records kept back for something that has been settled meanwhile. */
