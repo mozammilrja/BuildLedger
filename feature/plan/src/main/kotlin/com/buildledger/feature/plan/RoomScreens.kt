@@ -42,7 +42,7 @@ fun RoomPlansScreen(nav: NavController, vm: HouseViewModel = hiltViewModel()) = 
 /** 285 — One room: areas, doors and windows, what it should get, and its estimate. */
 @Composable
 fun RoomPlanScreen(nav: NavController, roomId: Long, vm: HouseViewModel = hiltViewModel()) = HouseScreen(stringResource(R.string.room), nav, vm) { h ->
-    val r = h.rooms.firstOrNull { it.room.id == roomId } ?: return@HouseScreen; var editing by remember { mutableStateOf<EstimateItemEntity?>(null) }
+    val r = h.rooms.firstOrNull { it.room.id == roomId } ?: run { Gone(); return@HouseScreen }; var editing by remember { mutableStateOf<EstimateItemEntity?>(null) }
     editing?.let { EstimateForm(h, it, vm) { editing = null }; return@HouseScreen }
     BlText(r.room.name, BlTheme.type.headlineMd); val s = r.shape
     BlCard(Modifier.fillMaxWidth()) { if (s == null) BlText(stringResource(R.string.room_no_size), BlTheme.type.bodyMd) else {
@@ -69,3 +69,7 @@ private fun ItemForm(room: Long, vm: HouseViewModel) {
     BlCard(Modifier.fillMaxWidth()) { BlDropdown(RoomItemKind.entries, kind, { it.label }, { kind = it }, fieldLabel = stringResource(R.string.funding_kind)); Field(R.string.room_item_name, name, e["name"]) { name = it }; Field(R.string.room_item_place, place) { place = it }; Field(R.string.room_count, n, e["count"], true) { n = it.filter(Char::isDigit) }; Field(R.string.room_item_cost, cost, number = true) { cost = it }
         Primary(R.string.add) { vm.save({ e = it }, { _: Unit -> open = false }) { vm.repo.saveRoomItem(RoomItemEntity(roomId = room, kind = kind, name = name, place = place.trim(), count = n.toIntOrNull() ?: 0, estimatePaise = money(cost)?.paise ?: -1, createdAt = 0)) } }; Quiet(R.string.cancel) { open = false } }
 }
+
+/** The record of this screen isn't there (any more): deleted here or on another phone. */
+@Composable
+internal fun Gone() = BlEmptyState("info", stringResource(R.string.gone), stringResource(R.string.gone_hint))

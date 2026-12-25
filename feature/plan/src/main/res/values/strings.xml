@@ -339,4 +339,8 @@
     <string name="formula_result">Result</string>
     <string name="plan_after">After building</string>
     <string name="plan_before">Planning and prices</string>
+    <string name="gone">Not here any more</string>
+    <string name="gone_hint">This entry was deleted, here or on another phone. Go back to see what there is.</string>
+    <string name="quote_twice">Another offer for this is accepted</string>
+    <string name="quote_twice_hint">%1$s. If both are for the same work, the cost is counted twice.</string>
 </resources>

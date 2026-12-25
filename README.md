@@ -30,7 +30,7 @@ materials, bills, photos, measurements and reports.
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" alt="Plan and budget" width="30%" />
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/9.png" alt="Reports" width="30%" />
 
-<sub>Sample data. Screenshots show the 2.0.0 candidate; Plan and budget isn't in the 1.2.0 download.</sub>
+<sub>Sample data. Screenshots of 2.0.0.</sub>
 
 </div>
 
@@ -41,6 +41,8 @@ materials, bills, photos, measurements and reports.
 - Works completely offline. No account, no ads, no tracking, no subscription, **no internet permission** (offline build).
 - Optional, in a separate build: encrypted backup and sync between your phones through your own Google Drive.
 - Records, photos and documents are encrypted on your phone. Backups are encrypted with your own recovery password and key.
+- From the first plan to the handover: stages, budget, loans, quotations, rooms, inspections, warranties.
+- Phones and tablets, portrait and landscape. Simple Mode, large text, high contrast, optional voice entry that never leaves the phone.
 - 50 construction calculators, bill scanning on the phone, CSV import, PDF and Excel reports.
 - Money is exact to the paisa. An overpayment to one contractor is never quietly set against another's dues.
 
@@ -51,9 +53,9 @@ materials, bills, photos, measurements and reports.
 <h3>Android</h3>
 <p><sub>Android 12+ · ARM phones · English · about 30 MB</sub></p>
 
-<a href="https://github.com/mozammilrja/BuildLedger/releases/download/v1.2.0/buildledger-1.2.0-3.apk"><img src="https://img.shields.io/badge/Download_for_Android-APK_1.2.0-E32636?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Download BuildLedger 1.2.0 for Android (APK)" height="48" /></a>
+<a href="https://github.com/mozammilrja/BuildLedger/releases/download/v2.0.0/buildledger-2.0.0-5.apk"><img src="https://img.shields.io/badge/Download_for_Android-APK_2.0.0-E32636?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Download BuildLedger 2.0.0 for Android (APK)" height="48" /></a>
 
-<p><sub><a href="https://github.com/mozammilrja/BuildLedger/releases/tag/v1.2.0">Release notes and checksum</a> · <a href="https://github.com/mozammilrja/BuildLedger/releases">All versions</a></sub></p>
+<p><sub><a href="https://github.com/mozammilrja/BuildLedger/releases/tag/v2.0.0">Release notes and checksum</a> · <a href="https://github.com/mozammilrja/BuildLedger/releases">All versions</a></sub></p>
 
 </div>
 
@@ -61,6 +63,8 @@ materials, bills, photos, measurements and reports.
 1. Tap the button above on your phone, then open the downloaded file.
 2. If asked, allow **Install unknown apps** for your browser, then tap **Install**. Turn it off again afterwards.
 3. Play Protect may warn about an app it doesn't know.
+
+The app is called **BuildLedger 2** on the phone. It installs next to a 1.x version, which it can't update; `docs/DATA_MIGRATION.md` shows how to move your records.
 
 ## State
 In development. What works, what doesn't and what was tested: `docs/FEATURE_MATRIX.md`. Known limits: `docs/KNOWN_LIMITATIONS.md`. Plan: `docs/ROADMAP.md`.

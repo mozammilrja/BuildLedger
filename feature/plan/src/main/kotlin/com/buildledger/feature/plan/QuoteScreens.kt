@@ -75,7 +75,10 @@ private class Draft(name: String = "", quantity: String = "", unit: String = "",
 /** 281 — One offer: enter it, change it, accept or decline it. */
 @Composable
 fun QuotationScreen(nav: NavController, id: Long, subject: String, vm: HouseViewModel = hiltViewModel()) = HouseScreen(stringResource(R.string.quote), nav, vm) { h ->
-    val d = h.quotations.firstOrNull { it.q.id == id }; if (id > 0 && d == null) return@HouseScreen
+    val d = h.quotations.firstOrNull { it.q.id == id }; if (id > 0 && d == null) { Gone(); return@HouseScreen }
+    // Two offers for one job may be meant (half the walls each), but mostly it is a mistake that doubles the cost: said, not forbidden.
+    val others = h.quotations.filter { it.q.id != id && it.q.status == QuotationStatus.ACCEPTED && it.q.subject.trim().equals((d?.q?.subject ?: subject).trim(), ignoreCase = true) }
+    if (others.isNotEmpty() && (d != null || subject.isNotBlank())) BlAlertBanner(stringResource(R.string.quote_twice), stringResource(R.string.quote_twice_hint, others.joinToString { "${it.q.partyName} (${it.quote.total.inr()})" }), tone = BadgeTone.WARNING, icon = "warning")
     if (d != null && d.q.status == QuotationStatus.ACCEPTED) { Accepted(d, nav, vm); return@HouseScreen }
     val suppliers by vm.suppliers.collectAsStateWithLifecycle()
     var what by rememberSaveable { mutableStateOf(d?.q?.subject ?: subject) }; var party by rememberSaveable { mutableStateOf(d?.q?.partyName.orEmpty()) }; var supplier by rememberSaveable { mutableStateOf(d?.q?.supplierId) }; var goods by rememberSaveable { mutableStateOf(d?.q?.supplierId != null) }

@@ -1,6 +1,6 @@
 # Database migrations
 
-Room schema exports: `core/database/schemas/com.buildledger.core.database.BuildLedgerDatabase/{1..7}.json`.
+Room schema exports: `core/database/schemas/com.buildledger.core.database.BuildLedgerDatabase/{1..12}.json`.
 `BuildLedgerDatabase.MIGRATIONS` lists every step. Destructive fallback is never enabled.
 
 | Step | Change | Data handling | Test (`MigrationTest`) | On device |
@@ -27,4 +27,6 @@ same migrations after it is restored.
 - **v10:** stages get `skipped`, `startedEpochDay`, `budgetPaise`, `days`; projects get `contingencyBp`; tables for stage links, order, milestones, material needs, funding, receipts, loans, loan payments.
 - **v11:** snags get `correctiveAction` and `checkedBy`; tables for quotations, estimate, room openings and items, inspections, incidents, warranties, maintenance, handover, formulas.
 
-Only new tables and columns with defaults; no existing row changes. Tested step by step and from version 1 to 11.
+- **v12:** `sync_aliases.told` and the table `sync_loose`: merged records are told to all phones, references wait for a record that hasn't arrived yet.
+
+Only new tables and columns with defaults; no existing row changes. Tested step by step and from version 1 to 12. Backups written by the real 1.0.0, 1.1.0 and 1.2.0 were restored and compared cell by cell (`OldBackupsTest`).

@@ -13,6 +13,7 @@ password (PBKDF2-HMAC-SHA256, 600,000 rounds) and by a 160-bit recovery key. The
 or cut is noticed. On a new phone: install, choose the file, enter the password **or** the key. The new phone then continues with the same password and key. Changing them affects new
 backups only.
 
-**Planned:** Google Drive as an optional place for the same encrypted files (`SYNC_ARCHITECTURE.md`).
+**From 2.0.0:** after a restore the app compares what was counted in the backup with what it now has: records of every kind, sums, project totals, and the content of every file (Settings → Local Backup & Restore →
+*Restore check*). It restores backups of every earlier version. The google edition can keep the same encrypted files in your own Drive (`SYNC_ARCHITECTURE.md`); that has not run against Google yet.
 
 Without a backup, a lost phone means lost records.

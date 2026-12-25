@@ -1,7 +1,15 @@
 # Changelog
 
-## 2.0.0 (5), candidate, not signed yet
-Contains everything planned for 1.5.0 to 1.9.0. Database version 11.
+## 2.0.0 (5)
+Contains everything planned for 1.5.0 to 1.9.0. Database version 12.
+- **New signing key, new package `com.buildledger.home`, new name "BuildLedger 2".** The password of the first key is lost. 2.0.0 installs beside 1.x; records move once by backup (`DATA_MIGRATION.md`).
+- **Restore check:** after every restore, records, sums and files of the backup are compared with the app.
+- **Tablets and landscape:** menu at the side, two columns or several cards in a row where there is room; turning the phone keeps what is open and typed.
+- **Voice entry**, optional, in text fields, with Android's on-device recognition only; asks for the microphone at the first tap and says so when a phone can't do it offline.
+- **One accepted offer is one account or order**, also when two phones accept it before they sync. A second accepted offer for the same work is pointed out.
+- **Sync:** a reference to a record that hasn't arrived yet waits for it instead of being lost; all phones learn when two records were found to be one; a change that clashes with another record stays a question
+  until it is answered. All found with random histories of three phones.
+- An entry deleted on another phone shows "Not here any more" instead of an empty screen; payment rows in the audit are tall enough to tap.
 - **Construction journey:** 25 stages from planning to handover, which can be renamed, moved, skipped and added to; what waits for what; dates planned from it; milestones, material lists, diary per stage.
 - **Budget and forecast:** budget with reserve, by stage and by kind of work; warnings from 80 %. Work accounts, purchases and expenses belong to one stage at most, so the parts always add up to the total.
 - **Money and loans:** savings, family, bank loans, money received, instalments with interest and principal, extra payments, charges, repayment plan, cash flow month by month, EMI calculator. Loan

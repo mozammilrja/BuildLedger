@@ -1,28 +1,33 @@
-# Known limitations: BuildLedger 1.0.0
+# Known limitations: BuildLedger 2.0.0
 
-## Encryption
-| Data | Encrypted by BuildLedger? | Protection |
-|---|---|---|
-| Records (the database) | Yes, SQLCipher; key held by the Android Keystore | |
-| Backup files (`.blbak`), including photos and documents | Yes, AES-256-GCM with your recovery password | Only as strong as the password. It can't be recovered |
-| **Photos and documents on the phone** | **No in 1.0.0**, yes from 1.1.0 | Android's storage encryption and app sandbox. Someone with root access to an unlocked phone could read them |
-| Reports, CSV and JSON you export or share | No | None: they are plain copies |
+## Not proven yet
+- **Tested on an Android 16 emulator only, not on a phone.** `PHONE_CHECKLIST.md` lists what is left.
+- **Google edition: sign-in, Drive backup, restore and sync have only run against a stand-in for Google's servers.** Not for real records until tested with a real account.
 
-## Reminders
-- They can arrive some minutes late. The app doesn't ask for Android's exact-alarm permission.
-- **A one-time reminder that falls due while the phone is switched off is not shown afterwards.** Repeating ones continue with the next date.
-- Force-stopping the app stops reminders until it is opened again. Battery limits of the phone may delay them.
+## Moving from 1.x
+- 2.0.0 can't update an installed 1.x. Records move once, by backup (`DATA_MIGRATION.md`). App lock has to be set again.
+- 1.0.0 and 1.1.0 can't write a backup larger than about 130 MB.
+
+## Protection of your data
+- Records, photos, documents and backups are encrypted. **Reports, CSV and JSON you export or share are plain copies.**
+- A backup is only as safe as its password. Password and recovery key can't be recovered by anyone.
+- A file opened in another app is outside the app lock.
+- Restoring replaces everything in the app. It is tested against the app being killed at any moment, not against a sudden power loss.
+- One copy of the data exists: on this phone. Without backups, a lost phone means lost records. Automatic backups stay on the phone unless the folder is on an SD card or copied elsewhere.
+
+## Voice entry
+- Off until switched on. Needs a phone with on-device speech recognition; which languages it understands, and whether they have to be downloaded in Android's settings first, depends on the phone.
+- Not in fields for amounts, numbers and passwords, on purpose: a misheard figure would be worse than typing.
+- Real speech was not tested, only a stand-in. Check every text.
+
+## Sync between phones (Google edition)
+- The same record changed on two phones is a question for you, never decided silently.
+- If two phones enter a **different** offer for the same work and both are accepted, both count. The quotation screen warns about it.
+- A newly joined phone reads all sets of changes from the start.
 
 ## Other
-- A file opened in another app is outside the app lock.
-- **1.0.0 only: if the phone loses power within seconds of saving a photo or document, that file can be empty.** Fixed in 1.1.0.
-- **1.0.0 and 1.1.0: a backup larger than about 130 MB fails** ("Backup failed"), and after making any backup the app should be closed and opened again, because screens may
-  show old figures or the app may crash. Both fixed in 1.2.0.
-- Automatic backups stay on the phone unless the chosen folder is on an SD card or copied elsewhere. Android decides the exact time.
-- Restoring a backup replaces everything in the app. It is tested against the app being killed, not against a sudden power loss.
-- Bill scanning can misread, above all handwriting. Check every field before saving.
-- Calculators give estimates for planning, not structural approvals.
-- One copy of the data exists: on this phone. Without backups, a lost phone means lost records.
-
-## Not yet proven on a phone
-Tested on an Android 16 emulator only. `PHONE_CHECKLIST.md` lists what is left: Android 17, fingerprint, camera, speed, battery, reminders and Nothing OS.
+- Reminders can arrive some minutes late. **A one-time reminder that falls due while the phone is switched off is not shown afterwards.** Force-stopping the app stops reminders until it is opened again.
+- Bill scanning can misread, above all handwriting. Check every field.
+- Calculators, room quantities and the rough house cost are for planning, not structural approval.
+- Bill scanning uses Google's ML Kit, which is not open source. It works without Google services and without internet, but it rules out F-Droid.
+- English only.

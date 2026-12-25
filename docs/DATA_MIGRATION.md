@@ -1,39 +1,52 @@
-# Moving your records into the production app
+# Moving to BuildLedger 2.0.0
 
-Your current app is `com.buildledger.app.debug`. The production app is `com.buildledger.app`. Android treats them as two
-separate apps: they install side by side, can't read each other's data, and installing one never changes the other.
-**Don't uninstall the old app or clear its data** at any point in these steps.
+2.0.0 is signed with a **new key**, because the password of the old one is lost. Android never lets an app with another key update an installed one. So 2.0.0 is a separate app, with its own id
+and name: it installs **beside** your current app, and you carry your records over once, with an encrypted backup. Nothing in this guide changes or removes the old app.
 
-## 1. Back up in the old app
-1. Write down the five dashboard figures of each project (cost, paid, dues, unverified overpayment, net difference) and the
-   number of workers, payments and photos. These are what you compare at the end.
-2. Settings → Local Backup & Restore → Create Encrypted Local Backup. Use a recovery password you will not lose; it can't be recovered.
-3. Copy the `.blbak` file to a second place (computer or USB). Check that both copies are identical, on the computer:
-   `sha256sum first-copy.blbak second-copy.blbak`
+| App on the phone | Name | Package | Can make the backup? |
+|---|---|---|---|
+| Your first app (test build of 24/12/2026) | BuildLedger | `com.buildledger.app.debug` | Yes |
+| 1.0.0, 1.1.0, 1.2.0 | BuildLedger | `com.buildledger.app` | Yes |
+| **2.0.0 and later** | **BuildLedger 2** | `com.buildledger.home` | restores all of them |
 
-If the old app is older than this release candidate, don't update it first. Backups from older versions restore into newer ones: a backup made by the
-app as it was on 24/12/2026 (database version 3, commit `9c7a4ef`) was restored into the production app on the emulator with the exact Sharma figures. It held no photos.
+**Never uninstall the old app or clear its data during these steps.** Uninstalling deletes its records.
 
-> **Use this release candidate (code `cca9263`) or later for the restore.** Earlier builds, including your current app, can create
-> backups but could not restore them (`FUNCTIONAL_AUDIT.md`). Keep your current app installed until you have checked the restored data.
+## 1. In the old app
+1. For each project, write down the five figures on the home screen (cost, paid, dues, unverified overpayment, net difference).
+2. Settings → Local Backup & Restore → Create Encrypted Local Backup. Choose a password you will not lose. Nobody can recover it.
+3. Copy the `.blbak` file to a second place, such as a computer or USB drive.
+4. From now on enter nothing new in the old app until you have finished step 3 below.
 
-## 2. Restore in the production app
-1. Install the signed production APK (`RELEASE_SIGNING.md`) and finish the short onboarding.
-2. Settings → Local Backup & Restore → choose the `.blbak` file and enter the password.
-3. Before anything is imported, the app checks the whole file: the encryption's own integrity tag, a SHA-256 checksum for the
-   database, settings and every attachment, the database's structure and its links between records. If any check fails, it says
-   so and changes nothing.
-4. The app restarts and swaps everything in at once. If that can't be completed, records, files and settings all stay as they were, and the backup screen says why.
+1.0.0 and 1.1.0 can't write a backup larger than about 130 MB. If "Backup failed" appears, stop and ask; don't delete photos.
 
-App lock is not part of a backup. Turn it on again in the new app.
+## 2. In BuildLedger 2
+1. Install it (`release/INSTALL.md`). Both icons are there now.
+2. Skip the introduction → Restore Local Backup → choose the file → enter the password → Restart now.
+3. Nothing is replaced before the whole file was checked: encryption, a checksum of the database, settings and every photo, the database's structure and links. A wrong password or a damaged
+   file changes nothing.
 
-## 3. Check before you rely on it
-- The five figures of every project match what you wrote down, to the paisa.
-- The numbers of workers, payments and photos match; open a few photos, bills and one PDF report.
-- Reminders are listed, and the theme and units are as you had them.
-- Create a new backup in the production app.
+## 3. The restore check
+BuildLedger 2 then opens **Restore check** by itself. It shows, side by side, what was counted in the backup and what is in the app: projects, workers, contractors, attendance, payments, expenses,
+contracts, materials, measurements, documents, diary, all other records, and stored files; the sum of all payments, expenses and contracts; and the five figures of each project. It reads every photo and
+document back and compares its content.
 
-Enter new records only in the production app from here on, so the two don't drift apart.
+- **Everything arrived:** compare the five figures with the old app or your notes, open a few photos and one report, check theme and units.
+- **Something is different:** keep the old app and the backup, don't work in the new one, and report the marked line.
 
-## 4. The old app
-Keep it installed for at least a few weeks of normal use. Whether to remove it is your decision; nothing in this project does it for you.
+You find the screen again under Settings → Local Backup & Restore.
+
+App lock is not in a backup: switch it on again. Set up "Recovery password and key" and automatic backups in the new app, and make a first backup there.
+
+## 4. Afterwards
+Enter new records only in BuildLedger 2. Keep the old app for some weeks. Removing it is your decision, and only yours. All later versions use the new key and install over 2.0.0, keeping the data.
+
+## How this was tested (synthetic data only)
+| Test | Result |
+|---|---|
+| Backups written by the real code of 1.0.0, 1.1.0 and 1.2.0, with rows in every table, three files and changed settings, restored into 2.0.0 | every cell of every table, all totals per project and account, the content of the files and the settings the same (`OldBackupsTest`) |
+| The backup of 1.2.0 with the recovery key instead of the password | the same |
+| A backup of the app as it was on 24/12/2026 (database version 3) | all records, the exact Sharma figures |
+| Wrong password, one changed byte, cut-off file | refused, nothing changed |
+| **The signed 1.2.0 APK beside the 2.0.0 production app on the emulator, through the screens** | both run side by side; 271 records and 3 files the same; Sharma Residence ₹2,81,835 / ₹2,63,800 / ₹25,085 / ₹7,050 / ₹18,035 in both; the old app unchanged |
+
+Not done: anything with real records or on a phone. That needs the owner's approval.

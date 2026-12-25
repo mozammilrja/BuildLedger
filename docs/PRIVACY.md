@@ -9,6 +9,8 @@ There is no advertising, no analytics and no developer server, in either version
 - Files leave the app only when you export, share or back them up. Exported reports are plain files.
 - Bill scanning runs on the phone. The Google library it uses contains a usage logger; its sender is removed from the app.
 - Camera and notification permissions are asked for when needed and can be refused.
+- **Microphone:** used only if you switch on voice entry and tap a microphone in a text field. BuildLedger asks Android for the recognition that runs on the phone itself; if there is none, voice entry isn't
+  offered. It never uses the online one. The sound is not stored; you see the text before it is saved. The recognition itself is part of the phone (usually made by Google), not of BuildLedger.
 
 ## If you connect a Google account
 - Google tells the app your e-mail address. It is shown to you and stays on the phone. It is in no backup, and nobody else receives it.

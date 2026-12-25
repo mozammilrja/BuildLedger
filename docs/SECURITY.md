@@ -55,6 +55,18 @@ A file you choose to open or share in another app is shown by that app, outside 
 - Plaintext staging is removed at every start. Settings from a backup can't change this device's app lock, PIN or
   lockout state.
 
+## Permissions
+| Permission | Edition | For | Asked |
+|---|---|---|---|
+| Camera | both | Photos, bills | When first used |
+| Notifications | both | Reminders, notices | When first used |
+| Microphone (from 2.0.0) | both | Voice entry with `createOnDeviceSpeechRecognizer` only; off until switched on; not in amounts and passwords | At the first tap on a microphone |
+| Biometrics, start after reboot, wake lock, foreground service | both | App lock, reminders, backups | Not asked by Android |
+| Internet, network state | **google only** | The owner's own Drive | Not asked by Android |
+
+## Signing
+From 2.0.0 the app is signed with a new key and has its own package id (`RELEASE_SIGNING.md`, `SIGNING_KEY_BACKUP.md`). The password of the first key is lost; there is no sign that anybody else has it.
+
 ## Other measures
 - Cloud backup and device transfer are disabled (`data_extraction_rules.xml`).
 - Exported files are shared only through `FileProvider` URIs with temporary read grants.

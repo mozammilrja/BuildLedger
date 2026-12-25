@@ -185,7 +185,7 @@ fun JourneyScreen(nav: NavController, vm: PlanViewModel = hiltViewModel()) = Pla
 /** 274 — One stage: progress, dates, budget, what it waits for, its costs, milestones, material and diary. */
 @Composable
 fun StageScreen(nav: NavController, stageId: Long, vm: PlanViewModel = hiltViewModel()) = PlanScreen(stringResource(R.string.plan_journey), nav, vm, wide = true) { p ->
-    val row = p.row(stageId) ?: return@PlanScreen; val stage = p.stage(stageId)!!; val c = BlTheme.colors
+    val row = p.row(stageId) ?: run { Gone(); return@PlanScreen }; val stage = p.stage(stageId)!!; val c = BlTheme.colors
     var deleting by remember { mutableStateOf(false) }
     BlTwoPane({
     BlCard(Modifier.fillMaxWidth()) { Row(verticalAlignment = Alignment.CenterVertically) { BlText(stage.name, BlTheme.type.headlineMd, Modifier.weight(1f)); StateBadge(stage) }; if (stage.state != StageState.SKIPPED) { BlProgressBar(stage.percent / 100f); BlText("${stage.percent}%", BlTheme.type.monoMd) } }

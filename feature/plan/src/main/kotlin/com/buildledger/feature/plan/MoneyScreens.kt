@@ -153,7 +153,7 @@ private fun SourceForm(projectId: Long, f: Funding?, vm: PlanViewModel, done: ()
 /** 277 — One source: money received; for a loan also what is owed, payments and the repayment plan. */
 @Composable
 fun FundingSourceScreen(nav: NavController, sourceId: Long, vm: PlanViewModel = hiltViewModel()) = PlanScreen(stringResource(R.string.plan_funding), nav, vm, wide = true) { p ->
-    val f = p.funding.firstOrNull { it.source.id == sourceId } ?: return@PlanScreen; val c = BlTheme.colors
+    val f = p.funding.firstOrNull { it.source.id == sourceId } ?: run { Gone(); return@PlanScreen }; val c = BlTheme.colors
     var editing by rememberSaveable { mutableStateOf(false) }; var deleting by remember { mutableStateOf(false) }; var receiving by rememberSaveable { mutableStateOf(false) }; var paying by rememberSaveable { mutableStateOf(false) }; var all by rememberSaveable { mutableStateOf(false) }
     var gone by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
     if (editing) { SourceForm(p.projectId, f, vm) { editing = false }; return@PlanScreen }
