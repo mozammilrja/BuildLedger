@@ -49,6 +49,7 @@ fun NavGraphBuilder.settingsGraph(nav: NavController) {
     composable<S263CloudBackup> { CloudBackupScreen(nav) }
     composable<S264CloudBackups> { CloudBackupsScreen(nav) }
     composable<com.buildledger.core.navigation.S268EaseOfUse> { EaseOfUseScreen(nav) }
+    composable<com.buildledger.core.navigation.S292RestoreCheck> { RestoreCheckScreen(nav) }
     composable<S265Sync> { SyncScreen(nav) }
     composable<S266SyncQuestions> { SyncQuestionsScreen(nav) }
     composable<S267SyncDecision> { SyncDecisionScreen(nav, it.toRoute<S267SyncDecision>().conflictId) }

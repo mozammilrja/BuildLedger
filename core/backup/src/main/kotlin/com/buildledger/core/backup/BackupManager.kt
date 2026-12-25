@@ -187,6 +187,9 @@ class BackupManager @Inject constructor(
             requireSpace(source)
             val manifest = decryptAndVerify(source, external?.let { e -> ExternalFiles { n, s, t -> e(vault!!).fetch(n, s, t).also { check(it) { "A photo or document is missing" } } } }) { input, body -> BackupCrypto.decrypt(secret, input, { vault = it }, body) }
             val extracted = File(staging, "extracted")
+            // Counted now, from the backup itself, to be compared with the app's database after the swap and its migrations.
+            val counted = SQLiteDatabase.openDatabase(File(extracted, DB_ENTRY).path, "", null, SQLiteDatabase.OPEN_READONLY, null).use { d -> RestoreCheck.count { d.rawQuery(it, null) } }
+            RestoreCheck.save(context, RestoreCheck(manifest.createdAt, manifest.appVersion, (manifest.checksums.keys + manifest.external.keys).count { it.startsWith(FILES_PREFIX) }, counted))
             swap.prepareStaging(); stagingStarted = true
             val newEncrypted = swap.stagedDatabase
             reencrypt(File(extracted, DB_ENTRY), newEncrypted, manifest.schemaVersion)
@@ -241,6 +244,20 @@ class BackupManager @Inject constructor(
             db.openHelper.readableDatabase.query(SimpleSQLiteQuery("SELECT COUNT(*) FROM projects")).use { check(it.moveToFirst()) }
         }
         if (opened.isSuccess) swap.markDone() else swap.markRevert()
+        if (opened.isSuccess) runCatching {
+            RestoreCheck.load(context)?.let { c -> RestoreCheck.save(context, c.copy(restoredAt = time.nowMillis(), filesAfter = files.root.listFiles().orEmpty().count { it.isFile && !it.name.endsWith(SecureFiles.PARTIAL) },
+                after = RestoreCheck.count { db.openHelper.readableDatabase.query(SimpleSQLiteQuery(it)) })) }
+        }
+    }
+
+    /** The comparison of the last finished restore, or null. */
+    fun restoreCheck(): RestoreCheck? = RestoreCheck.load(context)?.takeIf { it.restoredAt > 0 }
+    fun restoreCheckSeen() { restoreCheck()?.takeIf { !it.seen }?.let { RestoreCheck.save(context, it.copy(seen = true)) } }
+
+    /** Reads every photo and document back and compares it with the fingerprint in its record. Returns the names of those that are missing or changed. */
+    suspend fun checkFiles(): List<String> = withContext(io) {
+        db.openHelper.readableDatabase.query(SimpleSQLiteQuery("SELECT originalName, relativePath, sha256 FROM attachments")).use { c -> buildList { while (c.moveToNext()) add(Triple(c.getString(0), c.getString(1), c.getString(2))) } }
+            .filter { (_, path, sum) -> runCatching { files.open(files.resolve(path)).use(::sha256) }.getOrNull() != sum }.map { it.first }
     }
 
     /** Thumbnails are derived data: rebuilt after a restore, also if that was interrupted earlier. */

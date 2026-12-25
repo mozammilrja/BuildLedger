@@ -39,9 +39,13 @@ class MainViewModel @Inject constructor(
     private val prefs: UserPreferencesRepository,
     private val projects: ProjectRepository,
     private val sync: com.buildledger.core.backup.CloudSync,
+    backup: com.buildledger.core.backup.BackupManager,
 ) : AndroidViewModel(application) {
     val preferences: StateFlow<AppPreferences?> = prefs.preferences.map<AppPreferences, AppPreferences?> { it }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** A restore has just finished: its comparison (screen 292) opens once. */
+    var showRestoreCheck = backup.restoreCheck()?.seen == false
 
     // Locked until the saved preference says otherwise; the gate in MainActivity also requires appLockEnabled.
     private val _locked = MutableStateFlow(true)

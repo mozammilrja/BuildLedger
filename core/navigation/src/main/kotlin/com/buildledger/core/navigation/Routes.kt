@@ -566,11 +566,12 @@ import kotlinx.serialization.Serializable
 @Serializable data object S289Handover
 @Serializable data object S290Formulas
 @Serializable data object S291HouseEstimate
+@Serializable data object S292RestoreCheck
 
 /** Screens added after 1.0.0, in the same visual style. */
 val ADDED_ROUTE_CLASSES: List<kotlin.reflect.KClass<*>> = listOf(S261RecoverySetup::class, S262AutomaticBackup::class, S263CloudBackup::class, S264CloudBackups::class, S265Sync::class, S266SyncQuestions::class, S267SyncDecision::class, S268EaseOfUse::class, S269GuidedEntry::class, S270SimpleMoney::class, S271SimpleMore::class,
     S272PlanHub::class, S273Journey::class, S274Stage::class, S275BudgetForecast::class, S276Funding::class, S277FundingSource::class, S278CashFlow::class, S279EmiCalculator::class,
-    S280Quotations::class, S281Quotation::class, S282CompareQuotations::class, S283Estimate::class, S284RoomPlans::class, S285RoomPlan::class, S286Quality::class, S287Inspection::class, S288WarrantyMaintenance::class, S289Handover::class, S290Formulas::class, S291HouseEstimate::class)
+    S280Quotations::class, S281Quotation::class, S282CompareQuotations::class, S283Estimate::class, S284RoomPlans::class, S285RoomPlan::class, S286Quality::class, S287Inspection::class, S288WarrantyMaintenance::class, S289Handover::class, S290Formulas::class, S291HouseEstimate::class, S292RestoreCheck::class)
 
 val ALL_ROUTE_CLASSES: List<kotlin.reflect.KClass<*>> = listOf(
     S001SplashScreen::class,

@@ -79,6 +79,8 @@ class BackupViewModel @Inject constructor(
     /** Why the last restore was rolled back at startup (written by RestoreJournal), shown until dismissed. */
     private val _restoreFailure = MutableStateFlow(backup.lastRestoreFailure())
     val restoreFailure = _restoreFailure.asStateFlow()
+    /** Whether a finished restore can be looked at (screen 292). */
+    val restoreCheck = backup.restoreCheck()
     fun recoveryReady() = com.buildledger.core.security.RecoveryVault.get(context).exists()
     fun dismissRestoreFailure() { backup.clearRestoreFailure(); _restoreFailure.value = null }
 
@@ -148,6 +150,7 @@ fun LocalBackupRestore(nav: NavController, vm: BackupViewModel = hiltViewModel()
         }
         BlCard(Modifier.fillMaxWidth()) {
             BlNavRow("Recovery password and key", icon = "key", subtitle = if (vm.recoveryReady()) "Set up" else "Not set up yet") { nav.navigate(com.buildledger.core.navigation.S261RecoverySetup) }
+            vm.restoreCheck?.let { BlNavRow(androidx.compose.ui.res.stringResource(R.string.rc_title), icon = "fact_check", subtitle = androidx.compose.ui.res.stringResource(if (it.same) R.string.rc_same else R.string.rc_different)) { nav.navigate(com.buildledger.core.navigation.S292RestoreCheck) } }
             BlNavRow("Automatic backup", icon = "schedule", subtitle = "Daily or weekly, into a folder you choose") { nav.navigate(com.buildledger.core.navigation.S262AutomaticBackup) }
             if (vm.hasCloud) BlNavRow(androidx.compose.ui.res.stringResource(R.string.cloud_title), icon = "cloud", subtitle = androidx.compose.ui.res.stringResource(R.string.cloud_nav_subtitle)) { nav.navigate(com.buildledger.core.navigation.S263CloudBackup) }
             if (vm.hasCloud) BlNavRow(androidx.compose.ui.res.stringResource(R.string.sync_title), icon = "compare", subtitle = androidx.compose.ui.res.stringResource(R.string.sync_nav_subtitle)) { nav.navigate(com.buildledger.core.navigation.S265Sync) }
