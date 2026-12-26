@@ -79,6 +79,8 @@ import com.buildledger.core.navigation.S100ContractMilestonesList
 import com.buildledger.core.navigation.S101ExtraWorkVariationOrder
 import com.buildledger.core.navigation.S104ContractTerminationDialog
 import com.buildledger.core.ui.BlDialogFrame
+import com.buildledger.core.ui.KeptForm
+import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -165,6 +167,8 @@ class ContractFormViewModel @Inject constructor(
     private val ledger: LedgerRepository,
     time: TimeSource,
 ) : ViewModel() {
+    private val storing = Storing()
+    private val kept = KeptForm(handle)
     private val presetAccount = runCatching { handle.toRoute<S097AddFixedContract>().accountId }.getOrDefault(0L)
     val contractId = runCatching { handle.toRoute<S099EditContract>().contractId }.getOrDefault(0L)
     val today: LocalDate = time.today()
@@ -174,9 +178,21 @@ class ContractFormViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            val s = snapshot.first { it.loaded }
+            val s = snapshot.first { it.loaded }; load(s)
+            kept.entries?.let { e ->
+                val rows = e.under("milestone.").entries.groupBy({ it.key.substringBefore('.').toInt() }, { it.key.substringAfter('.') to it.value }).toSortedMap().values.map { row -> val m = row.toMap(); MilestoneDraft(m["id"]?.toLongOrNull() ?: 0, m["title"].orEmpty(), m["amount"].orEmpty(), m["due"]?.toLongOrNull(), m["done"]?.toLongOrNull()) }
+                val gone = e["removed"].orEmpty().split(',').mapNotNull { it.toLongOrNull() }.toSet()
+                _s.update { it.copy(title = e.text("title", it.title), contractor = s.contractor(e.id("contractor")), type = e.choice("type", it.type), value = e.text("value", it.value), holdback = e.text("holdback", it.holdback), account = s.account(e.id("account")), start = e.date("start"), end = e.date("end"), scope = e.text("scope", it.scope), terms = e.text("terms", it.terms),
+                    coversLabour = e.yes("coversLabour", it.coversLabour), status = e.choice("status", it.status), milestones = rows, removed = s.milestones(contractId).filter { m -> m.id in gone }) }
+            }
+            kept.keep(viewModelScope, _s) { f -> mapOf("title" to f.title, "contractor" to f.contractor?.id, "type" to f.type.name, "value" to f.value, "holdback" to f.holdback, "account" to f.account?.id, "start" to f.start, "end" to f.end, "scope" to f.scope, "terms" to f.terms, "coversLabour" to f.coversLabour, "status" to f.status.name, "removed" to f.removed.joinToString(",") { it.id.toString() }) +
+                f.milestones.flatMapIndexed { i, m -> listOf("milestone.$i.id" to m.id, "milestone.$i.title" to m.title, "milestone.$i.amount" to m.amount, "milestone.$i.due" to m.dueEpochDay, "milestone.$i.done" to m.completedEpochDay) } }
+        }
+    }
+
+    private fun load(s: ExpensesSnapshot) {
             if (contractId > 0) {
-                val ct = s.contract(contractId) ?: return@launch
+                val ct = s.contract(contractId) ?: return
                 _s.value = ContractFormState(ct.title, s.contractor(ct.contractorId), ct.type, IndianFormat.rupees(Money(ct.amountPaise), symbol = false),
                     bpToPercent(ct.retentionPercentBp).takeIf { ct.retentionPercentBp > 0 } ?: "", s.account(ct.workAccountId),
                     ct.startEpochDay?.let(LocalDate::ofEpochDay), ct.endEpochDay?.let(LocalDate::ofEpochDay), ct.scope, ct.terms, ct.coversLabourAttendance, ct.status,
@@ -187,7 +203,6 @@ class ContractFormViewModel @Inject constructor(
                 _s.update { it.copy(account = a, contractor = s.contractor(a?.contractorId), type = if (a?.pricing == PricingMethod.MILESTONE) ContractType.MILESTONE else ContractType.FIXED,
                     value = a?.contractAmountPaise?.takeIf { v -> v > 0 }?.let { v -> IndianFormat.rupees(Money(v), symbol = false) } ?: "") }
             }
-        }
     }
 
     fun edit(f: (ContractFormState) -> ContractFormState) = _s.update(f)
@@ -199,7 +214,7 @@ class ContractFormViewModel @Inject constructor(
     }
     fun editMilestone(i: Int, f: (MilestoneDraft) -> MilestoneDraft) = _s.update { st -> st.copy(milestones = st.milestones.mapIndexed { j, d -> if (j == i) f(d) else d }, errors = st.errors - "m${i}_title" - "m${i}_amount" - "milestones") }
 
-    fun save(onSaved: (Long) -> Unit) = viewModelScope.launch {
+    fun save(onSaved: (Long) -> Unit) = viewModelScope.launch { storing.once("save") {
         val f = _s.value
         val value = Money.parse(f.value)
         val bp = percentToBp(f.holdback)
@@ -227,7 +242,7 @@ class ContractFormViewModel @Inject constructor(
             is Outcome.Invalid -> _s.update { it.copy(errors = r.errors, saving = false) }
             is Outcome.Failure -> _s.update { it.copy(errors = mapOf("title" to r.message), saving = false) }
         }
-    }
+    } }
 }
 
 /** 097 — New contract / 099 — Edit contract: title, contractor, FIXED or MILESTONE, value, holdback, work account, dates, scope; milestones must sum to the value. */
@@ -414,7 +429,7 @@ fun MilestonesScreen(nav: NavController, contractId: Long, vm: ExpensesViewModel
     val sum = s.summary(ct?.workAccountId)
     val locked = ct?.status == ContractStatus.TERMINATED
     var open by remember { mutableStateOf<ContractMilestoneEntity?>(null) }
-    var adding by remember { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     val total = ms.sumOfMoney { Money(it.amountPaise) }
     BlListScreen(
         "Milestones", subtitle = ct?.let { "${s.account(it.workAccountId)?.let { a -> "Account ${a.code}" } ?: it.title} — ${Money(it.amountPaise).inr()}" },
@@ -472,8 +487,8 @@ fun MilestonesScreen(nav: NavController, contractId: Long, vm: ExpensesViewModel
             onConfirm = { vm.deleteMilestone(m) { confirmRemove = false; open = null } }, onDismiss = { confirmRemove = false })
     }
     if (adding && ct != null) {
-        var title by remember { mutableStateOf("") }
-        var amount by remember { mutableStateOf(IndianFormat.rupees((Money(ct.amountPaise) - total).coerceAtLeastZero(), symbol = false).takeIf { Money(ct.amountPaise) > total } ?: "") }
+        var title by rememberSaveable { mutableStateOf("") }
+        var amount by rememberSaveable { mutableStateOf(IndianFormat.rupees((Money(ct.amountPaise) - total).coerceAtLeastZero(), symbol = false).takeIf { Money(ct.amountPaise) > total } ?: "") }
         var due by rememberSaveable { mutableStateOf<LocalDate?>(null) }
         BlBottomSheet("Add milestone", { adding = false }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
@@ -499,7 +514,7 @@ fun ContractTerminationDialog(nav: NavController, contractId: Long, vm: Expenses
     val c = BlTheme.colors
     val ct = s.contract(contractId)
     val sum = s.summary(ct?.workAccountId)
-    var reason by remember { mutableStateOf("") }
+    var reason by rememberSaveable { mutableStateOf("") }
     BlDialogFrame(onDismiss = { nav.popBackStack() }, icon = "gavel", iconTint = c.warning) {
         if (ct == null) {
             BlText(if (s.loaded) "Contract not found" else "Loading…", BlTheme.type.headlineSm)

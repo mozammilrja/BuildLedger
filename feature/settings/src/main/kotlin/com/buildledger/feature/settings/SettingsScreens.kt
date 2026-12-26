@@ -111,6 +111,7 @@ import com.buildledger.core.navigation.S257OnDeviceStorage
 import com.buildledger.core.navigation.S258AboutBuildledger
 import com.buildledger.core.navigation.S259ResetLocalDataDialog
 import com.buildledger.core.security.PinHasher
+import com.buildledger.core.ui.Storing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -135,6 +136,7 @@ class SettingsViewModel @Inject constructor(
     private val reset: LocalDataReset,
     private val time: TimeSource,
 ) : ViewModel() {
+    private val storing = Storing()
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val today: LocalDate get() = time.today()
     val preferences = prefs.preferences.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppPreferences())
@@ -168,9 +170,9 @@ class SettingsViewModel @Inject constructor(
         if (reminders != null) this@SettingsViewModel.reminders.rescheduleAll()
     }
 
-    fun saveReminder(r: ReminderEntity, done: () -> Unit) = viewModelScope.launch {
+    fun saveReminder(r: ReminderEntity, done: () -> Unit) = viewModelScope.launch { storing.once("saveReminder") {
         when (val o = reminders.save(r)) { is Outcome.Success -> done(); is Outcome.Invalid -> messages.tryEmit(o.errors.values.first()); is Outcome.Failure -> messages.tryEmit(o.message) }
-    }
+    } }
     fun setDone(r: ReminderEntity, done: Boolean) = viewModelScope.launch { reminders.setDone(r, done) }
     fun deleteReminder(r: ReminderEntity, then: () -> Unit) = viewModelScope.launch { reminders.delete(r); then() }
     suspend fun reminder(id: Long) = reminders.reminder(id)
@@ -434,7 +436,7 @@ fun ThemeScreen(nav: NavController, vm: SettingsViewModel = hiltViewModel()) {
     BlScreen("Theme & appearance", subtitle = "Display", onBack = { nav.popBackStack() }) {
         listOf(Triple(ThemePreference.DARK, "AMOLED Dark (#0B0B0B)", "Default battery-saving dark mode"), Triple(ThemePreference.LIGHT, "Daylight Paper (#F5F5F3)", "High-contrast outdoor site view"),
             Triple(ThemePreference.SYSTEM, "Follow phone setting", "Switches with Android's dark theme")).forEach { (t, title, sub) ->
-            BlCard(Modifier.fillMaxWidth(), onClick = { vm.setTheme(t) }, borderColor = if (p.theme == t) c.primary else c.border) {
+            BlCard(Modifier.fillMaxWidth(), onClick = { vm.setTheme(t) }, selected = p.theme == t, borderColor = if (p.theme == t) c.primary else c.border) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { BlText(title, BlTheme.type.titleMd); BlText(sub, BlTheme.type.bodySm, color = c.onSurfaceSecondary) }
                     if (p.theme == t) BlIcon("check_circle", size = 22.dp, tint = c.primary, filled = true)
@@ -486,7 +488,7 @@ fun AboutScreen(nav: NavController) {
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0.0" }
     val online = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions }.getOrNull().orEmpty().contains(Manifest.permission.INTERNET) }
     val licences = remember { runCatching { context.assets.list("licenses")?.sorted() }.getOrNull().orEmpty() }
-    var open by remember { mutableStateOf<String?>(null) }
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
     BlScreen("About BuildLedger", subtitle = "Every work. Every rupee.", onBack = { nav.popBackStack() }) {
         BlCard(Modifier.fillMaxWidth()) {
             BlText("BuildLedger v$version", BlTheme.type.titleMd)

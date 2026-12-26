@@ -61,6 +61,7 @@ import com.buildledger.core.navigation.S083SettleAccountBalance
 import com.buildledger.core.navigation.S088RetentionHoldbackList
 import com.buildledger.core.navigation.S090PaymentSuccessState
 import com.buildledger.core.navigation.S091ExpensesList
+import com.buildledger.core.ui.KeptForm
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -253,15 +254,19 @@ class SettleViewModel @Inject constructor(
     time: TimeSource,
 ) : ViewModel() {
     /** One per form: a second tap or a retry can't record the money twice. */
-    private val operationId = com.buildledger.core.data.sync.newOperationId()
+    private val kept = KeptForm(handle); private val operationId = kept.operationId
     val accountId = handle.toRoute<S083SettleAccountBalance>().accountId
     val today: LocalDate = time.today()
     val state = data.snapshot().stateIn(viewModelScope, SharingStarted.Eagerly, LedgerSnapshot(today = today))
-    val mode = MutableStateFlow(PaymentMode.UPI)
-    val date = MutableStateFlow(today)
-    val reference = MutableStateFlow("")
+    val mode = MutableStateFlow(kept.entries?.choice("mode", PaymentMode.UPI) ?: PaymentMode.UPI)
+    val date = MutableStateFlow(kept.entries?.date("date") ?: today)
+    val reference = MutableStateFlow(kept.entries?.get("reference").orEmpty())
+    init { kept.keep(viewModelScope, kotlinx.coroutines.flow.combine(mode, date, reference) { m, d, r -> mapOf("mode" to m.name, "date" to d, "reference" to r) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap<String, Any?>())) { it } }
     val error = MutableStateFlow<String?>(null)
     val saving = MutableStateFlow(false)
+    /** The payment this form had just recorded when Android closed the app. */
+    val recorded = MutableStateFlow<Long?>(null)
+    init { viewModelScope.launch { recorded.value = kept.recorded(ledger::recorded) } }
 
     /** Records a payment of exactly the engine's outstanding amount, read at the moment of saving. */
     fun settle(onSaved: (Long) -> Unit) = viewModelScope.launch {
@@ -291,6 +296,9 @@ fun SettleBalanceScreen(nav: NavController, vm: SettleViewModel = hiltViewModel(
     val ref by vm.reference.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
     val saving by vm.saving.collectAsStateWithLifecycle()
+    val onSaved: (Long) -> Unit = { id -> nav.navigate(S090PaymentSuccessState(id)) { popUpTo<S083SettleAccountBalance> { inclusive = true } } }
+    val recorded by vm.recorded.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(recorded) { recorded?.let(onSaved) }
     val a = s.account(vm.accountId)
     val sum = s.summary(vm.accountId)
     val c = BlTheme.colors
@@ -300,7 +308,7 @@ fun SettleBalanceScreen(nav: NavController, vm: SettleViewModel = hiltViewModel(
         title = "Settle balance", onBack = { nav.popBackStack() },
         bottomBar = if (!due) null else ({
             BlButton(if (saving) "Saving…" else "Confirm & Settle ${sum!!.outstanding.inr()}", Modifier.fillMaxWidth(), enabled = !saving) {
-                vm.settle { id -> nav.navigate(S090PaymentSuccessState(id)) { popUpTo<S083SettleAccountBalance> { inclusive = true } } }
+                vm.settle(onSaved)
             }
         }),
     ) {

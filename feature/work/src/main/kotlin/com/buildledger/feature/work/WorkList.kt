@@ -68,6 +68,7 @@ import com.buildledger.core.navigation.S027WorkCategoryGrid
 import com.buildledger.core.navigation.S028CustomWorkCategory
 import com.buildledger.core.navigation.S029CreateWorkAccount
 import com.buildledger.core.navigation.S031WorkOverview
+import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -219,19 +220,20 @@ private fun ArchivedWorkCard(r: WorkRow, onRestore: () -> Unit) {
 
 @HiltViewModel
 class CategoryViewModel @Inject constructor(private val projects: ProjectRepository) : ViewModel() {
+    private val storing = Storing()
     val categories: StateFlow<List<WorkCategoryEntity>?> = projects.observeCategories().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val errors = MutableStateFlow<Map<String, String>>(emptyMap())
 
     init { viewModelScope.launch { projects.ensureDefaultCategories() } }
 
-    fun add(name: String, group: String, unit: UnitChoice, onSaved: (Long) -> Unit) = viewModelScope.launch {
+    fun add(name: String, group: String, unit: UnitChoice, onSaved: (Long) -> Unit) = viewModelScope.launch { storing.once("add") {
         val icon = when (group) { "Civil & structural" -> "foundation"; "Finishing work" -> "format_paint"; "Electrical, plumbing & interior" -> "bolt"; else -> "handyman" }
         when (val r = projects.addCategory(name, icon, unit.pricing, unit.unit, group)) {
             is Outcome.Success -> onSaved(r.value)
             is Outcome.Invalid -> errors.value = r.errors
             is Outcome.Failure -> errors.value = mapOf("name" to r.message)
         }
-    }
+    } }
 }
 
 /** Default pricing offered on 028 ("Default unit"). */
@@ -278,9 +280,9 @@ private fun CategoryCell(cat: WorkCategoryEntity, modifier: Modifier, onClick: (
 @Composable
 fun CustomWorkCategoryScreen(nav: NavController, vm: CategoryViewModel = hiltViewModel()) {
     val errors by vm.errors.collectAsStateWithLifecycle()
-    var name by remember { mutableStateOf("") }
-    var group by remember { mutableStateOf("Other work") }
-    var unit by remember { mutableStateOf(UnitChoice.FIXED) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var group by rememberSaveable { mutableStateOf("Other work") }
+    var unit by rememberSaveable { mutableStateOf(UnitChoice.FIXED) }
     LaunchedEffect(name) { if (errors.isNotEmpty()) vm.errors.value = emptyMap() }
     BlScreen("Custom work category", onBack = { nav.popBackStack() },
         bottomBar = { BlButton("Save Category", Modifier.fillMaxWidth()) { vm.add(name, group, unit) { nav.popBackStack() } } }) {

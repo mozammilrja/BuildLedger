@@ -7,8 +7,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -46,6 +48,7 @@ import com.buildledger.core.navigation.S281Quotation
 import com.buildledger.core.navigation.S282CompareQuotations
 import com.buildledger.core.navigation.navigateReplacing
 import com.buildledger.core.ui.inr
+import com.buildledger.core.ui.rememberOpen
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -85,7 +88,7 @@ fun QuotationScreen(nav: NavController, id: Long, subject: String, vm: HouseView
     var day by rememberSaveable { mutableStateOf(d?.q?.epochDay ?: vm.today.toEpochDay()) }; var valid by rememberSaveable { mutableStateOf(d?.q?.validUntilEpochDay) }
     fun m(v: Long?) = if (v == null || v == 0L) "" else IndianFormat.rupees(Money(v), symbol = false)
     var discount by rememberSaveable { mutableStateOf(m(d?.q?.discountPaise)) }; var transport by rememberSaveable { mutableStateOf(m(d?.q?.transportPaise)) }; var tax by rememberSaveable { mutableStateOf(d?.q?.taxBp?.takeIf { it > 0 }?.let(::percentText).orEmpty()) }; var notes by rememberSaveable { mutableStateOf(d?.q?.notes.orEmpty()) }
-    val rows = remember { mutableStateListOf<Draft>().apply { d?.items?.forEach { add(Draft(it.description, it.quantity.stripTrailingZeros().toPlainString(), it.unit, m(it.ratePaise))) }; if (isEmpty()) add(Draft()) } }; var e by remember { mutableStateOf(emptyMap<String, String>()) }; var gone by remember { mutableStateOf(false) }
+    val rows = rememberSaveable(saver = listSaver(save = { l -> l.flatMap { listOf(it.name, it.quantity, it.unit, it.rate) } }, restore = { l -> l.chunked(4).map { Draft(it[0], it[1], it[2], it[3]) }.toMutableStateList() })) { mutableStateListOf<Draft>().apply { d?.items?.forEach { add(Draft(it.description, it.quantity.stripTrailingZeros().toPlainString(), it.unit, m(it.ratePaise))) }; if (isEmpty()) add(Draft()) } }; var e by remember { mutableStateOf(emptyMap<String, String>()) }; var gone by remember { mutableStateOf(false) }
     fun entity() = (d?.q ?: QuotationEntity(projectId = h.projectId, subject = "", partyName = "", epochDay = 0, createdAt = 0, updatedAt = 0)).copy(subject = what, partyName = party, supplierId = if (goods) supplier else null, epochDay = day, validUntilEpochDay = valid, discountPaise = money(discount)?.paise ?: -1, transportPaise = money(transport)?.paise ?: -1, taxBp = basisPoints(tax) ?: -1, notes = notes.trim())
     fun items() = rows.filter { !it.empty }.map { QuotationItemEntity(quotationId = 0, description = it.name, quantity = decimal(it.quantity), unit = it.unit, ratePaise = Money.parse(it.rate)?.paise ?: 0) }
     BlCard(Modifier.fillMaxWidth()) {
@@ -139,7 +142,7 @@ fun CompareScreen(nav: NavController, subject: String, vm: HouseViewModel = hilt
 /** 283 — Estimate (bill of quantities): planned quantity, rate and amount, and what was really used. */
 @Composable
 fun EstimateScreen(nav: NavController, vm: HouseViewModel = hiltViewModel()) = HouseScreen(stringResource(R.string.estimate), nav, vm) { h ->
-    var editing by remember { mutableStateOf<EstimateItemEntity?>(null) }
+    var editing by rememberOpen(h.estimate.map { it.item }, { EstimateItemEntity(projectId = h.projectId, kind = EstimateType.MATERIAL, description = "", quantity = BigDecimal.ZERO, unit = "", createdAt = 0, updatedAt = 0) }) { it.id }
     editing?.let { e -> EstimateForm(h, e, vm) { editing = null }; return@HouseScreen }
     BlCard(Modifier.fillMaxWidth()) { BlOverline(stringResource(R.string.estimate_total)); BlText(h.estimated.inr(), BlTheme.type.displayLgMobile); EstimateType.entries.forEach { k -> val s = h.estimate.filter { it.item.kind == k }.fold(Money.ZERO) { a, x -> a + x.amount }; if (s.isPositive) BlKeyValue(k.label, s.inr()) }
         val open = h.estimate.count { it.item.ratePaise == 0L }; if (open > 0) BlText(stringResource(R.string.estimate_unpriced, open), BlTheme.type.bodySm, color = BlTheme.colors.warning) }
@@ -156,7 +159,7 @@ internal fun EstimateLine(d: com.buildledger.core.data.repo.EstimateDetail, open
 
 @Composable
 internal fun EstimateForm(h: HouseSnapshot, e0: EstimateItemEntity, vm: HouseViewModel, done: () -> Unit) {
-    val materials by vm.materialList.collectAsStateWithLifecycle(); val stages by vm.stages.collectAsStateWithLifecycle(); var x by remember { mutableStateOf(e0) }; var quantity by rememberSaveable { mutableStateOf(if (e0.quantity.signum() > 0) e0.quantity.stripTrailingZeros().toPlainString() else "") }; var rate by rememberSaveable { mutableStateOf(if (e0.ratePaise > 0) IndianFormat.rupees(Money(e0.ratePaise), symbol = false) else "") }; var e by remember { mutableStateOf(emptyMap<String, String>()) }
+    val materials by vm.materialList.collectAsStateWithLifecycle(); val stages by vm.stages.collectAsStateWithLifecycle(); var x by rememberSaveable(stateSaver = listSaver<EstimateItemEntity, Any?>(save = { listOf(it.kind, it.description, it.unit, it.roomId, it.stageId, it.materialId, it.workAccountId) }, restore = { e0.copy(kind = it[0] as EstimateType, description = it[1] as String, unit = it[2] as String, roomId = it[3] as Long?, stageId = it[4] as Long?, materialId = it[5] as Long?, workAccountId = it[6] as Long?) })) { mutableStateOf(e0) }; var quantity by rememberSaveable { mutableStateOf(if (e0.quantity.signum() > 0) e0.quantity.stripTrailingZeros().toPlainString() else "") }; var rate by rememberSaveable { mutableStateOf(if (e0.ratePaise > 0) IndianFormat.rupees(Money(e0.ratePaise), symbol = false) else "") }; var e by remember { mutableStateOf(emptyMap<String, String>()) }
     BlCard(Modifier.fillMaxWidth()) {
         BlSegmented(EstimateType.entries.map { it to it.label }, x.kind, { x = x.copy(kind = it) }); Field(R.string.quote_item, x.description, e["description"]) { x = x.copy(description = it) }; Field(R.string.stage_quantity, quantity, e["quantity"], true) { quantity = it }; Field(R.string.stage_unit, x.unit, e["unit"]) { x = x.copy(unit = it) }; Field(R.string.quote_rate, rate, e["rate"], true) { rate = it }
         if (h.rooms.isNotEmpty()) BlDropdown(listOf(null) + h.rooms, h.rooms.firstOrNull { it.room.id == x.roomId }, { it?.let { r -> "${r.room.name}, ${r.place.floorName}" } ?: vm.text(R.string.none) }, { x = x.copy(roomId = it?.room?.id) }, fieldLabel = stringResource(R.string.estimate_room))

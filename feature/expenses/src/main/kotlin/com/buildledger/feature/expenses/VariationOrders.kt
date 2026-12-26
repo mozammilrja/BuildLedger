@@ -48,6 +48,7 @@ import com.buildledger.core.navigation.S102AddVariationOrder
 import com.buildledger.core.ui.inr
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.buildledger.core.ui.rememberOpen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -110,7 +111,6 @@ class VariationFormViewModel @Inject constructor(private val ledger: LedgerRepos
 @Composable
 fun AddVariationOrderScreen(nav: NavController, accountId: Long, vm: ExpensesViewModel = hiltViewModel(), form: VariationFormViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
-    var account by remember { mutableStateOf<WorkAccountEntity?>(null) }
     var title by rememberSaveable { mutableStateOf("") }
     var amount by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
@@ -119,6 +119,7 @@ fun AddVariationOrderScreen(nav: NavController, accountId: Long, vm: ExpensesVie
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var saving by remember { mutableStateOf(false) }
     val accounts = s.finance.activeWorkAccounts.map { it.first }
+    var account by rememberOpen(accounts) { it.id }
     LaunchedEffect(accounts) { if (account == null) account = accounts.firstOrNull { it.id == accountId } }
     BlScreen("Add extra work", onBack = { nav.popBackStack() }, bottomBar = {
         BlButton(if (saving) "Saving…" else if (approved) "Approve & Add to Contract" else "Save as pending", Modifier.fillMaxWidth(), enabled = !saving) {

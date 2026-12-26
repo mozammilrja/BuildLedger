@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,7 +68,7 @@ fun UnverifiedAuditScreen(nav: NavController, vm: LedgerViewModel = hiltViewMode
     val closed = issues.filter { it.status != ReconciliationStatus.OPEN }.sortedByDescending { it.resolvedAt ?: it.detectedAt }.take(10)
     val inIssues = open.flatMap { ids(it) }.toSet()
     val unverified = s.payments.filter { it.verification != VerificationStatus.VERIFIED && it.deletedAt == null && it.id !in s.reversed && it.id !in inIssues }
-    var decision by remember { mutableStateOf<Decision?>(null) }
+    var deciding by rememberSaveable { mutableStateOf<Pair<Long, ReconciliationStatus>?>(null) }; val decision = deciding?.let { (id, to) -> issues.firstOrNull { it.id == id }?.let { Decision(it, to) } }
     val pending = s.finance.workAccounts.filter { it.second.status == BalanceStatus.OVERPAID_PENDING }
     BlListScreen(
         title = "Unverified audit", onBack = { nav.popBackStack() }, snackbar = snack,
@@ -85,7 +86,7 @@ fun UnverifiedAuditScreen(nav: NavController, vm: LedgerViewModel = hiltViewMode
             BlEmptyState("verified", "Nothing to audit", "No open findings and no unverified payments. New findings appear here when payments look duplicated or exceed an account's cost.")
         }
         if (open.isNotEmpty()) item { BlSectionHeader("Open findings (${open.size})") }
-        items(open, key = { "i${it.id}" }) { i -> IssueCard(i, s, nav, vm) { st -> decision = Decision(i, st) } }
+        items(open, key = { "i${it.id}" }) { i -> IssueCard(i, s, nav, vm) { st -> deciding = i.id to st } }
         if (unverified.isNotEmpty()) item { BlSectionHeader("Unverified payments (${unverified.size})", Modifier.padding(top = BlSpace.sm)) }
         items(unverified, key = { "p${it.id}" }) { p -> CandidateCard(p, null, s, nav, vm) }
         if (closed.isNotEmpty()) {
@@ -104,7 +105,7 @@ fun UnverifiedAuditScreen(nav: NavController, vm: LedgerViewModel = hiltViewMode
         item { BlInfoNote("Nothing here is corrected automatically. Each decision needs a note and is kept in the history.", icon = "info") }
     }
     decision?.let { d ->
-        var note by remember(d) { mutableStateOf("") }
+        var note by rememberSaveable(d.issue.id) { mutableStateOf("") }
         val (title, body, action) = when (d.status) {
             ReconciliationStatus.VERIFIED -> Triple("Verify as correct?", if (d.issue.type == ReconciliationType.OVERPAYMENT)
                 "The ${Money(d.issue.amountPaise).inr()} stays on ${accountName(s, d.issue)} as a verified credit. It is never used to pay another account."
@@ -112,7 +113,7 @@ fun UnverifiedAuditScreen(nav: NavController, vm: LedgerViewModel = hiltViewMode
             ReconciliationStatus.RESOLVED -> Triple("Mark resolved?", "Use this after you have fixed the records (for example, deleted a duplicate or added missing work).", "Resolve")
             else -> Triple("Dismiss finding?", "The finding is closed without a change. Explain why it is not a problem.", "Dismiss")
         }
-        BlConfirmDialog(title, body, action, onConfirm = { vm.resolveIssue(d.issue.id, d.status, note) { decision = null } }, onDismiss = { decision = null },
+        BlConfirmDialog(title, body, action, onConfirm = { vm.resolveIssue(d.issue.id, d.status, note) { deciding = null } }, onDismiss = { deciding = null },
             icon = if (d.status == ReconciliationStatus.VERIFIED) "verified" else "fact_check", destructive = false, confirmEnabled = note.isNotBlank(),
             extraContent = { BlTextField(note, { note = it }, label = "Note", required = true, placeholder = "What did you check?", singleLine = false) })
     }

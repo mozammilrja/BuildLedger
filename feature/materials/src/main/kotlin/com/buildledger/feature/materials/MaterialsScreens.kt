@@ -157,8 +157,8 @@ fun MaterialFilterScreen(nav: NavController, vm: MaterialsViewModel = hiltViewMo
     val s by vm.state.collectAsStateWithLifecycle()
     val prev = nav.previousBackStackEntry?.savedStateHandle
     val cur = (prev?.get<String>(MATERIAL_FILTER) ?: "").split("|")
-    var status by remember { mutableStateOf(cur.getOrNull(0) ?: "") }
-    var category by remember { mutableStateOf(cur.getOrNull(1) ?: "") }
+    var status by rememberSaveable { mutableStateOf(cur.getOrNull(0) ?: "") }
+    var category by rememberSaveable { mutableStateOf(cur.getOrNull(1) ?: "") }
     BlScreen("Filter materials", subtitle = "Stock & category", onBack = { nav.popBackStack() }, bottomBar = {
         BlButton("Reset", Modifier.weight(1f), style = BlButtonStyle.SECONDARY) { prev?.set(MATERIAL_FILTER, ""); nav.popBackStack() }
         BlButton("Apply", Modifier.weight(1.4f)) { prev?.set(MATERIAL_FILTER, if (status.isBlank() && category.isBlank()) "" else "$status|$category"); nav.popBackStack() }
@@ -178,7 +178,7 @@ fun MaterialDetailScreen(nav: NavController, materialId: Long, vm: MaterialsView
     val c = BlTheme.colors
     val m = s.material(materialId)
     val st = s.stockOf(materialId)
-    var editMin by remember { mutableStateOf(false) }
+    var editMin by rememberSaveable { mutableStateOf(false) }
     BlScreen(m?.name ?: "Material", subtitle = m?.let { listOf(it.category, it.notes).filter(String::isNotBlank).joinToString(" • ").ifBlank { it.unit } }, onBack = { nav.popBackStack() },
         snackbar = snack, actions = { if (m != null && m.archivedAt == null) BlIconButton("delete_outline", "Archive material") { nav.navigate(S194DeleteMaterialDialog(materialId)) } }) {
         if (m == null) { if (s.loaded) BlEmptyState("search_off", "Material not found", "It may belong to another project."); return@BlScreen }
@@ -210,7 +210,7 @@ fun MaterialDetailScreen(nav: NavController, materialId: Long, vm: MaterialsView
         BlText("Cost is counted once, when a purchase is delivered (supplier account). Site usage only moves stock.", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
     }
     if (editMin && m != null) {
-        var v by remember { mutableStateOf(if (m.minimumStock.signum() > 0) m.minimumStock.stripTrailingZeros().toPlainString() else "") }
+        var v by rememberSaveable { mutableStateOf(if (m.minimumStock.signum() > 0) m.minimumStock.stripTrailingZeros().toPlainString() else "") }
         BlBottomSheet("Low-stock alert level", onDismiss = { editMin = false }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
                 BlTextField(v, { v = it }, label = "Alert when stock is at or below", suffix = m.unit, style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal, placeholder = "0 = off")

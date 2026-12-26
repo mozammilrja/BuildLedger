@@ -64,6 +64,7 @@ import com.buildledger.core.designsystem.component.BlText
 import com.buildledger.core.designsystem.component.BlTextField
 import com.buildledger.core.designsystem.component.FieldStyle
 import com.buildledger.core.designsystem.component.blClickable
+import com.buildledger.core.designsystem.component.blToggleable
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.IssueSeverity
 import com.buildledger.core.model.IssueStatus
@@ -76,6 +77,8 @@ import com.buildledger.core.navigation.S201CuringScheduleTracker
 import com.buildledger.core.navigation.S202QualityInspection
 import com.buildledger.core.navigation.S203OpenSnagList
 import com.buildledger.core.navigation.S204ReportSnagIssue
+import com.buildledger.core.ui.Storing
+import com.buildledger.core.ui.rememberOpen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -141,6 +144,7 @@ class SiteViewModel @Inject constructor(
     finance: FinanceRepository,
     private val time: TimeSource,
 ) : ViewModel() {
+    private val storing = Storing()
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val today: LocalDate get() = time.today()
 
@@ -166,15 +170,15 @@ class SiteViewModel @Inject constructor(
     fun ensureStages() = viewModelScope.launch { state.value.projectId.takeIf { it > 0 }?.let { site.ensureStages(it) } }
     fun ensureQuality() = viewModelScope.launch { state.value.projectId.takeIf { it > 0 }?.let { if (state.value.quality.isEmpty()) site.ensureChecklist(it, "quality", QUALITY_CHECKS) } }
     fun setProgress(p: WorkProgressEntity, percent: Int) = viewModelScope.launch { report(site.setProgress(p, percent), null) {} }
-    fun addStage(name: String) = viewModelScope.launch { report(site.addStage(state.value.projectId, name, state.value.stages.size), "Stage added") {} }
-    fun saveLog(l: SiteLogEntity, done: (Long) -> Unit) = viewModelScope.launch {
+    fun addStage(name: String) = viewModelScope.launch { storing.once("addStage") { report(site.addStage(state.value.projectId, name, state.value.stages.size), "Stage added") {} } }
+    fun saveLog(l: SiteLogEntity, done: (Long) -> Unit) = viewModelScope.launch { storing.once("saveLog") {
         when (val r = site.saveLog(l.copy(projectId = state.value.projectId))) { is Outcome.Success -> done(r.value); else -> report(r, null) {} }
-    }
+    } }
     fun deleteLog(l: SiteLogEntity, done: () -> Unit) = viewModelScope.launch { site.deleteLog(l); done() }
-    fun saveIssue(i: SiteIssueEntity, done: () -> Unit) = viewModelScope.launch { report(site.saveIssue(i.copy(projectId = state.value.projectId)), "Snag saved", done) }
+    fun saveIssue(i: SiteIssueEntity, done: () -> Unit) = viewModelScope.launch { storing.once("saveIssue") { report(site.saveIssue(i.copy(projectId = state.value.projectId)), "Snag saved", done) } }
     fun toggle(i: ChecklistItemEntity, checked: Boolean) = viewModelScope.launch { site.toggleChecklist(i, checked) }
-    fun addCheck(text: String) = viewModelScope.launch { if (text.isNotBlank()) site.addChecklistItem(state.value.projectId, "quality", text, state.value.quality.size) }
-    fun saveCuring(c: CuringScheduleEntity, done: () -> Unit) = viewModelScope.launch { report(site.saveCuring(c.copy(projectId = state.value.projectId)), "Curing schedule added", done) }
+    fun addCheck(text: String) = viewModelScope.launch { storing.once("addCheck") { if (text.isNotBlank()) site.addChecklistItem(state.value.projectId, "quality", text, state.value.quality.size) } }
+    fun saveCuring(c: CuringScheduleEntity, done: () -> Unit) = viewModelScope.launch { storing.once("saveCuring") { report(site.saveCuring(c.copy(projectId = state.value.projectId)), "Curing schedule added", done) } }
     fun water(c: CuringScheduleEntity) = viewModelScope.launch { site.markCured(c, time.today().toEpochDay()) }
 }
 
@@ -229,8 +233,8 @@ fun StageProgressScreen(nav: NavController, vm: SiteViewModel = hiltViewModel())
     val snack = remember { SnackbarHostState() }; Messages(vm, snack)
     val c = BlTheme.colors
     LaunchedEffect(s.projectId) { if (s.projectId > 0) vm.ensureStages() }
-    var editing by remember { mutableStateOf<WorkProgressEntity?>(null) }
-    var adding by remember { mutableStateOf(false) }
+    var editing by rememberOpen(s.stages) { it.id }
+    var adding by rememberSaveable { mutableStateOf(false) }
     BlListScreen("Stage progress", subtitle = "Overall ${s.overall}%", onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { BlIconButton("add", "Add stage") { adding = true } }) {
         items(s.stages, key = { it.id }) { st ->
@@ -248,7 +252,7 @@ fun StageProgressScreen(nav: NavController, vm: SiteViewModel = hiltViewModel())
         item { BlText("Overall completion is the average of the stages. Tap a stage to update its progress.", BlTheme.type.bodySm, color = c.onSurfaceMuted) }
     }
     editing?.let { st ->
-        var v by remember(st.id) { mutableStateOf(st.percent.toString()) }
+        var v by rememberSaveable(st.id) { mutableStateOf(st.percent.toString()) }
         BlBottomSheet(st.stage, onDismiss = { editing = null }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
@@ -263,7 +267,7 @@ fun StageProgressScreen(nav: NavController, vm: SiteViewModel = hiltViewModel())
         }
     }
     if (adding) {
-        var name by remember { mutableStateOf("") }
+        var name by rememberSaveable { mutableStateOf("") }
         BlBottomSheet("Add stage", onDismiss = { adding = false }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
                 BlTextField(name, { name = it }, label = "Stage name", required = true, placeholder = "e.g. Boundary wall & gate")
@@ -388,7 +392,7 @@ fun CuringTrackerScreen(nav: NavController, vm: SiteViewModel = hiltViewModel())
     val snack = remember { SnackbarHostState() }; Messages(vm, snack)
     val c = BlTheme.colors
     val today = s.today.toEpochDay()
-    var adding by remember { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     val sorted = s.curing.sortedWith(compareBy({ CuringMath.state(it, today) == CuringMath.State.DONE }, { -it.castEpochDay }))
     BlListScreen("Curing tracker", subtitle = "Watering reminders", onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { BlIconButton("add", "Add curing schedule", primary = true) { adding = true } }) {
@@ -415,7 +419,7 @@ fun CuringTrackerScreen(nav: NavController, vm: SiteViewModel = hiltViewModel())
         }
     }
     if (adding) {
-        var element by remember { mutableStateOf("") }; var cast by rememberSaveable { mutableStateOf(vm.today) }; var days by remember { mutableStateOf("7") }; var notes by remember { mutableStateOf("Morning + Evening") }
+        var element by rememberSaveable { mutableStateOf("") }; var cast by rememberSaveable { mutableStateOf(vm.today) }; var days by rememberSaveable { mutableStateOf("7") }; var notes by rememberSaveable { mutableStateOf("Morning + Evening") }
         BlBottomSheet("Add curing schedule", onDismiss = { adding = false }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
                 BlTextField(element, { element = it }, label = "Element", required = true, placeholder = "e.g. North Corridor Plaster")
@@ -444,7 +448,7 @@ fun QualityChecklistScreen(nav: NavController, vm: SiteViewModel = hiltViewModel
     var newItem by rememberSaveable { mutableStateOf("") }
     BlListScreen("Quality checklist", subtitle = "Plastering Stage • ${s.quality.count { it.checked }}/${s.quality.size} checked", onBack = { nav.popBackStack() }) {
         items(s.quality, key = { it.id }) { item ->
-            BlCard(Modifier.fillMaxWidth().blClickable { vm.toggle(item, !item.checked) }, padding = PaddingValues(BlSpace.md)) {
+            BlCard(Modifier.fillMaxWidth().blToggleable(item.checked) { vm.toggle(item, it) }, padding = PaddingValues(BlSpace.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BlIcon(if (item.checked) "check_box" else "check_box_outline_blank", size = 22.dp, tint = if (item.checked) c.success else c.onSurfaceSecondary, filled = item.checked)
                     Spacer(Modifier.width(BlSpace.md))

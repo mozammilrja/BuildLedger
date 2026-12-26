@@ -36,6 +36,7 @@ import com.buildledger.core.designsystem.component.BlTextField
 import com.buildledger.core.designsystem.component.FieldStyle
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.PurchaseStatus
+import com.buildledger.core.ui.KeptForm
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -57,12 +58,15 @@ data class PurchaseFormState(
 
 @HiltViewModel
 class RecordPurchaseViewModel @Inject constructor(
+    handle: androidx.lifecycle.SavedStateHandle,
     projects: ProjectRepository,
     private val repo: MaterialRepository,
     private val time: TimeSource,
 ) : ViewModel() {
     /** One per form: a second tap or a retry can't record the money twice. */
-    private val operationId = com.buildledger.core.data.sync.newOperationId()
+    private val kept = KeptForm(handle); private val operationId = kept.operationId
+    /** Whether this form had just recorded its purchase when Android closed the app. */
+    suspend fun recorded(): Boolean = kept.recorded(repo::recorded) != null
     @OptIn(ExperimentalCoroutinesApi::class)
     val state = projects.observeActiveProject().flatMapLatest { p ->
         if (p == null) flowOf(PurchaseFormState(loaded = true))
@@ -109,6 +113,7 @@ fun RecordPurchaseScreen(nav: NavController, materialId: Long, vm: RecordPurchas
     var newCategory by rememberSaveable { mutableStateOf("") }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var saving by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (vm.recorded()) nav.popBackStack() }
     LaunchedEffect(s.loaded, s.materials.size) { if (s.loaded && s.materials.isEmpty()) material = NEW_MATERIAL }
     val isNew = material == NEW_MATERIAL
     val m = s.materials.firstOrNull { it.id == material }

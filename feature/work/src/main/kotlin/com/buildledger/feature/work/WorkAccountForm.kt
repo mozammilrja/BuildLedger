@@ -56,6 +56,8 @@ import com.buildledger.core.navigation.S029CreateWorkAccount
 import com.buildledger.core.navigation.S030PricingMethodSelection
 import com.buildledger.core.navigation.S031WorkOverview
 import com.buildledger.core.navigation.S040EditWorkAccount
+import com.buildledger.core.ui.KeptForm
+import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -129,6 +131,8 @@ class WorkAccountFormViewModel @Inject constructor(
     private val finance: FinanceRepository,
     workforce: WorkforceRepository,
 ) : ViewModel() {
+    private val storing = Storing()
+    private val kept = KeptForm(handle)
     private val editId: Long = handle.get<Long>("accountId") ?: 0L
     private val presetCategory: Long = handle.get<Long>("categoryId") ?: 0L
     val editing = editId > 0
@@ -184,6 +188,13 @@ class WorkAccountFormViewModel @Inject constructor(
                 _s.value = AccountFormState(loaded = true, projectId = projectId, code = projects.nextAccountCode(projectId), scope = options.first())
                 cat?.let(::setCategory)
             }
+            kept.entries?.let { e ->
+                val category = e.id("category")?.let { projects.category(it) }
+                _s.update { it.copy(name = e.text("name", it.name), category = category, pricing = e.choice("pricing", it.pricing), pricingChosen = e.yes("pricingChosen", it.pricingChosen), rate = e.text("rate", it.rate), unit = e.text("unit", it.unit), amount = e.text("amount", it.amount), quantity = e.text("quantity", it.quantity),
+                    scope = allOptions.firstOrNull { o -> o.buildingId == e.id("building") && o.floorId == e.id("floor") && o.label == e["scope"] } ?: it.scope, contractor = e.id("contractor")?.let { id -> contractorList.firstOrNull { c -> c.id == id } }, status = e.choice("status", it.status), progress = e.text("progress", it.progress), notes = e.text("notes", it.notes)) }
+            }
+            kept.keep(viewModelScope, _s) { mapOf("name" to it.name, "category" to it.category?.id, "pricing" to it.pricing.name, "pricingChosen" to it.pricingChosen, "rate" to it.rate, "unit" to it.unit, "amount" to it.amount, "quantity" to it.quantity, "building" to it.scope?.buildingId, "floor" to it.scope?.floorId, "scope" to it.scope?.label,
+                "contractor" to it.contractor?.id, "status" to it.status.name, "progress" to it.progress, "notes" to it.notes) }
         }
     }
 
@@ -203,7 +214,7 @@ class WorkAccountFormViewModel @Inject constructor(
         s.copy(pricing = p, pricingChosen = true, unit = defaultUnit(p, s.unit), errors = s.errors - "rate" - "amount")
     }
 
-    fun save(onSaved: (Long) -> Unit) = viewModelScope.launch {
+    fun save(onSaved: (Long) -> Unit) = viewModelScope.launch { storing.once("save") {
         val s = _s.value
         val errs = mutableMapOf<String, String>()
         if (s.name.isBlank()) errs["name"] = "Enter a work name, e.g. Plastering"
@@ -230,7 +241,7 @@ class WorkAccountFormViewModel @Inject constructor(
             is Outcome.Invalid -> _s.update { it.copy(errors = r.errors, saving = false) }
             is Outcome.Failure -> _s.update { it.copy(errors = mapOf("name" to r.message), saving = false) }
         }
-    }
+    } }
 
     fun archive(onDone: () -> Unit) = viewModelScope.launch { projects.setAccountStatus(editId, WorkAccountStatus.ARCHIVED); onDone() }
 }
@@ -332,7 +343,7 @@ fun PricingMethodSelectionScreen(nav: NavController, vm: WorkAccountFormViewMode
         Column(verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
             PricingChoice.entries.forEach { choice ->
                 val sel = choice == selected
-                BlCard(Modifier.fillMaxWidth(), onClick = { vm.setPricing(choice); nav.popBackStack() }, borderColor = if (sel) c.primary else c.border,
+                BlCard(Modifier.fillMaxWidth(), onClick = { vm.setPricing(choice); nav.popBackStack() }, selected = sel, borderColor = if (sel) c.primary else c.border,
                     padding = PaddingValues(BlSpace.md)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {

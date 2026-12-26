@@ -16,6 +16,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +78,7 @@ import com.buildledger.core.navigation.S095ExpenseCategoriesBreakdown
 import com.buildledger.core.navigation.S103ExpenseFilterSheet
 import com.buildledger.core.navigation.S105ExpenseEmptyState
 import com.buildledger.core.ui.BlSheetFrame
+import com.buildledger.core.ui.KeptForm
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -178,7 +181,7 @@ fun ExpenseEmptyScreen(nav: NavController, vm: ExpensesViewModel = hiltViewModel
 fun ExpenseFilterSheet(nav: NavController, vm: ExpensesViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val list = remember { runCatching { nav.getBackStackEntry<S091ExpensesList>() }.getOrNull() }
-    var f by remember { mutableStateOf(ExpenseFilter.decode(list?.savedStateHandle?.get<String>(ExpenseFilter.KEY))) }
+    var f by rememberSaveable(stateSaver = Saver({ it.encode() }, ExpenseFilter::decode)) { mutableStateOf(ExpenseFilter.decode(list?.savedStateHandle?.get<String>(ExpenseFilter.KEY))) }
     val c = BlTheme.colors
     val accounts: List<Pair<Long, String>> = listOf(0L to "All accounts", -1L to "General site overhead") + s.finance.workAccounts.map { it.first.id to it.first.label() }
     fun apply() {
@@ -240,21 +243,31 @@ class ExpenseFormViewModel @Inject constructor(
     time: TimeSource,
 ) : ViewModel() {
     /** One per form: a second tap or a retry can't record the money twice. */
-    private val operationId = com.buildledger.core.data.sync.newOperationId()
+    private val kept = KeptForm(handle); private val operationId = kept.operationId
     val expenseId = runCatching { handle.toRoute<S093EditExpense>().expenseId }.getOrDefault(0L)
     val today: LocalDate = time.today()
     val snapshot = data.snapshot().stateIn(viewModelScope, SharingStarted.Eagerly, ExpensesSnapshot(today = today))
     private val _s = MutableStateFlow(ExpenseFormState(date = today))
     val state = _s.asStateFlow()
+    /** The expense this form had just recorded when Android closed the app. */
+    val recorded = MutableStateFlow<Long?>(null)
 
     init {
-        if (expenseId > 0) viewModelScope.launch {
+        viewModelScope.launch {
+            kept.recorded(ledger::recorded)?.let { recorded.value = it; return@launch }
+            val e = kept.entries; if (expenseId > 0 || e != null) load()
+            if (e != null) snapshot.value.let { s -> _s.update { it.copy(title = e.text("title", it.title), category = e["category"]?.let { n -> ExpenseCategory.entries.firstOrNull { c -> c.name == n } }, amount = e.text("amount", it.amount), fullyPaid = e.yes("fullyPaid", it.fullyPaid), paid = e.text("paid", it.paid), mode = e.choice("mode", it.mode),
+                account = s.account(e.id("account")), purchase = s.purchase(e.id("purchase")), date = e.date("date") ?: it.date, vendor = e.text("vendor", it.vendor), bill = e.text("bill", it.bill), notes = e.text("notes", it.notes)) } }
+            kept.keep(viewModelScope, _s) { mapOf("title" to it.title, "category" to it.category?.name, "amount" to it.amount, "fullyPaid" to it.fullyPaid, "paid" to it.paid, "mode" to it.mode.name, "account" to it.account?.id, "purchase" to it.purchase?.id, "date" to it.date, "vendor" to it.vendor, "bill" to it.bill, "notes" to it.notes) }
+        }
+    }
+
+    private suspend fun load() {
             val s = snapshot.first { it.loaded }
-            val e = s.expense(expenseId) ?: return@launch
+            val e = s.expense(expenseId) ?: return
             _s.value = ExpenseFormState(e.title, e.category, IndianFormat.rupees(Money(e.amountPaise), symbol = false), e.paidPaise == e.amountPaise,
                 IndianFormat.rupees(Money(e.paidPaise), symbol = false), e.mode, s.account(e.workAccountId), s.purchase(e.linkedPurchaseId),
                 LocalDate.ofEpochDay(e.epochDay), e.vendor, e.billNumber, e.notes, original = e)
-        }
     }
 
     fun edit(f: (ExpenseFormState) -> ExpenseFormState) = _s.update(f)
@@ -299,6 +312,8 @@ fun ExpenseFormScreen(nav: NavController, editing: Boolean, vm: ExpenseFormViewM
         if (editing) nav.popBackStack()
         else nav.navigate(S094ExpenseDetail(id)) { popUpTo<S092AddExpense> { inclusive = true } }
     }
+    val recorded by vm.recorded.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(recorded) { recorded?.let(onSaved) }
     val accounts: List<WorkAccountEntity?> = listOf<WorkAccountEntity?>(null) + (s.finance.activeWorkAccounts.map { it.first } + listOfNotNull(f.account)).distinctBy { it.id }
     val purchases: List<PurchaseEntity?> = listOf<PurchaseEntity?>(null) + s.finance.ledger.purchases.filter { it.status != PurchaseStatus.CANCELLED && !it.isPurchaseOrder }
     BlScreen(

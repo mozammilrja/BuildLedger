@@ -1,16 +1,15 @@
 # Runbook: moving your real records to BuildLedger 2
 
-**Status: waiting for your approval ("Start the migration").** Your current BuildLedger is not changed, stopped or removed at any point. Background and test results: `DATA_MIGRATION.md`.
+A list to print or tick off. Your current BuildLedger is not changed, stopped or removed at any point. Background and test results: `DATA_MIGRATION.md`.
 
-You do the steps on the phone, because they show your records and need your password. Claude doesn't look at your records, doesn't take pictures and never asks for the password.
+You do the steps yourself on the phone, because they show your records and need your password. Nobody who helps you needs to see either.
 
 ## Before
-- [ ] Parts A and B of `DEVICE_TEST_CHECKLIST.md` passed.
-- [ ] BuildLedger 2 is installed. "Phone test" and everything in it may be replaced.
+- [ ] BuildLedger 2 is installed (2.0.1 or later) and you have tried it with a test house. **Everything in it is replaced** by your records.
 - [ ] A computer or a USB drive for a second copy of the backup.
 
 ## 1. Note what is there (old app)
-Which one holds your records? Open it, More → App Settings: the first line shows the version.
+Which app holds your records? Open it, More → App Settings: the first line shows the version. Any version can be moved, from the first test build on.
 
 | | Project 1 | Project 2 | Project 3 |
 |---|---|---|---|
@@ -51,10 +50,10 @@ A wrong password or a damaged file says so and changes nothing.
 - [ ] App lock on.
 
 ## 6. Afterwards
-Both apps stay installed. Use only BuildLedger 2. When you are sure, say **"The migration is confirmed"**. Even then, removing the old app is something you do yourself; no script here can.
+Both apps stay installed. Use only BuildLedger 2. Removing the old app is your decision, weeks later, when you have worked with the new one and have a backup made by it. No script here does it for you.
 
 | | |
 |---|---|
 | Date | |
 | Restore check | |
-| Confirmed by the owner | |
+| Confirmed | |

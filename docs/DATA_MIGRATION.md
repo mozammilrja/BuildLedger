@@ -1,13 +1,13 @@
-# Moving to BuildLedger 2.0.0
+# Moving to BuildLedger 2
 
 A list to tick off, with a table for your figures: `MIGRATION_RUNBOOK.md`.
 
-2.0.0 is signed with a **new key**, because the password of the old one is lost. Android never lets an app with another key update an installed one. So 2.0.0 is a separate app, with its own id
+BuildLedger 2 (from 2.0.0; the first public version is 2.0.1) is signed with a **new key**, because the password of the old one is lost. Android never lets an app with another key update an installed one. So it is a separate app, with its own id
 and name: it installs **beside** your current app, and you carry your records over once, with an encrypted backup. Nothing in this guide changes or removes the old app.
 
 | App on the phone | Name | Package | Can make the backup? |
 |---|---|---|---|
-| Your first app (test build of 24/12/2026) | BuildLedger | `com.buildledger.app.debug` | Yes |
+| A test build made from the source | BuildLedger | `com.buildledger.app.debug` | Yes, also the earliest ones |
 | 1.0.0, 1.1.0, 1.2.0 | BuildLedger | `com.buildledger.app` | Yes |
 | **2.0.0 and later** | **BuildLedger 2** | `com.buildledger.home` | restores all of them |
 
@@ -40,15 +40,15 @@ You find the screen again under Settings → Local Backup & Restore.
 App lock is not in a backup: switch it on again. Set up "Recovery password and key" and automatic backups in the new app, and make a first backup there.
 
 ## 4. Afterwards
-Enter new records only in BuildLedger 2. Keep the old app for some weeks. Removing it is your decision, and only yours. All later versions use the new key and install over 2.0.0, keeping the data.
+Enter new records only in BuildLedger 2. Keep the old app for some weeks. Removing it is your decision, and only yours. All later versions use the new key and install over this one, keeping the data.
 
 ## How this was tested (synthetic data only)
 | Test | Result |
 |---|---|
 | Backups written by the real code of 1.0.0, 1.1.0 and 1.2.0, with rows in every table, three files and changed settings, restored into 2.0.0 | every cell of every table, all totals per project and account, the content of the files and the settings the same (`OldBackupsTest`) |
 | The backup of 1.2.0 with the recovery key instead of the password | the same |
-| A backup of the app as it was on 24/12/2026 (database version 3) | all records, the exact Sharma figures |
+| Backups of two builds from before 1.0.0 (database versions 3 and 4), made by those builds | all records, files and totals, the exact Sharma figures |
 | Wrong password, one changed byte, cut-off file | refused, nothing changed |
 | **The signed 1.2.0 APK beside the signed 2.0.0 APK on the emulator, through the screens** | both run side by side; 271 records and 3 files the same; Sharma Residence ₹2,81,835 / ₹2,63,800 / ₹25,085 / ₹7,050 / ₹18,035 in both; the old app unchanged |
 
-Not done: anything with real records or on a phone. That needs the owner's approval.
+Not done yet: a move with real records on a phone.

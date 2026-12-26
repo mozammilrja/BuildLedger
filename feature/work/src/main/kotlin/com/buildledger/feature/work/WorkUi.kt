@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -166,7 +167,7 @@ internal fun AccountScaffold(
  */
 @Composable
 internal fun PercentSheet(title: String, initial: Int, onDismiss: () -> Unit, onSave: (value: Int, onError: (String) -> Unit) -> Unit) {
-    var text by remember { mutableStateOf(initial.toString()) }
+    var text by rememberSaveable { mutableStateOf(initial.toString()) }
     var error by remember { mutableStateOf<String?>(null) }
     BlBottomSheet(title, onDismiss) {
         Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {

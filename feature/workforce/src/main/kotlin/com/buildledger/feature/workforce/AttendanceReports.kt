@@ -102,7 +102,7 @@ fun AttendanceCalendarScreen(nav: NavController, workerId: Long, vm: WorkforceVi
             BlCalendarGrid(monthCells(month) { d ->
                 val mark = WorkforceMath.mark(byDay[d.toEpochDay()].orEmpty())
                 CalendarDay(d.dayOfMonth, mark.symbol, when (mark) { DayMark.FULL -> BadgeTone.SUCCESS; DayMark.PARTIAL -> BadgeTone.WARNING; DayMark.ABSENT -> BadgeTone.ERROR; DayMark.NONE -> BadgeTone.NEUTRAL },
-                    isToday = d.toEpochDay() == selected)
+                    isToday = d.toEpochDay() == selected, says = IndianFormat.date(d.toEpochDay()) + when (mark) { DayMark.FULL -> ", full day"; DayMark.PARTIAL -> ", part of the day"; DayMark.ABSENT -> ", absent"; DayMark.NONE -> "" })
             }, onDay = { dom -> month.atDay(dom).takeIf { !it.isAfter(vm.today) }?.let { selected = it.toEpochDay() } })
             Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.md)) {
                 BlLegend(c.success, "P Full"); BlLegend(c.warning, "½ Part / hourly"); BlLegend(c.primary, "A Absent")
@@ -238,7 +238,7 @@ fun OvertimeHalfDayScreen(nav: NavController, vm: WorkforceViewModel = hiltViewM
 fun WeeklyRollUpScreen(nav: NavController, epochDay: Long, vm: WorkforceViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
-    var end by remember { mutableLongStateOf(if (epochDay < 0) vm.today.toEpochDay() else epochDay) }
+    var end by rememberSaveable { mutableLongStateOf(if (epochDay < 0) vm.today.toEpochDay() else epochDay) }
     val week = WorkforceMath.week(s.facts, end)
     BlListScreen(
         "Weekly roll-up", subtitle = "${LocalDate.ofEpochDay(week.from).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM"))} — ${IndianFormat.date(week.to)}",
@@ -352,7 +352,7 @@ private fun Finding(d: AttendanceDiscrepancy, s: WorkforceSnapshot, nav: NavCont
 fun SiteHeadcountScreen(nav: NavController, epochDay: Long, vm: WorkforceViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
-    var day by remember { mutableLongStateOf(if (epochDay < 0) vm.today.toEpochDay() else epochDay) }
+    var day by rememberSaveable { mutableLongStateOf(if (epochDay < 0) vm.today.toEpochDay() else epochDay) }
     val dayFacts = s.facts.filter { it.epochDay == day }
     val roster = s.activeWorkers.associate { it.id to it.role }
     val rows = WorkforceMath.headcount(dayFacts, roster)

@@ -52,6 +52,7 @@ import com.buildledger.core.model.ContractStatus
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.OwnerType
 import com.buildledger.core.navigation.S208PhotoDetailViewer
+import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.viewFile
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -129,6 +130,7 @@ class ExpensesViewModel @Inject constructor(
     private val ledger: LedgerRepository,
     time: TimeSource,
 ) : ViewModel() {
+    private val storing = Storing()
     val today: LocalDate = time.today()
     val state: StateFlow<ExpensesSnapshot> = data.snapshot().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExpensesSnapshot(today = today))
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -150,7 +152,7 @@ class ExpensesViewModel @Inject constructor(
         messages.tryEmit(if (done) "Marked complete" else "Marked not complete")
     }
 
-    fun addMilestone(m: ContractMilestoneEntity, then: () -> Unit) = viewModelScope.launch { report(ledger.addMilestone(m), "Milestone added", then) }
+    fun addMilestone(m: ContractMilestoneEntity, then: () -> Unit) = viewModelScope.launch { storing.once("addMilestone") { report(ledger.addMilestone(m), "Milestone added", then) } }
     fun deleteMilestone(m: ContractMilestoneEntity, then: () -> Unit) = viewModelScope.launch { ledger.deleteMilestone(m); messages.tryEmit("Milestone removed"); then() }
 
     fun setExtraApproved(e: AdditionalWorkEntity, approved: Boolean, then: () -> Unit) = viewModelScope.launch {
@@ -181,16 +183,17 @@ fun HeroCard(overline: String, value: String, caption: String? = null, modifier:
 
 @HiltViewModel
 class ExpenseAttachmentsViewModel @Inject constructor(private val vault: VaultRepository) : ViewModel() {
+    private val storing = Storing()
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 2)
     fun owned(type: OwnerType, id: Long): Flow<List<AttachmentEntity>> = vault.observeOwned(type, id)
     fun file(a: AttachmentEntity): File = vault.file(a)
-    fun attach(uri: Uri, projectId: Long, owner: Pair<OwnerType, Long>, caption: String) = viewModelScope.launch {
+    fun attach(uri: Uri, projectId: Long, owner: Pair<OwnerType, Long>, caption: String) = viewModelScope.launch { storing.once("attach") {
         when (val r = vault.importUri(uri, projectId, AttachmentKind.BILL, caption, owner)) {
             is Outcome.Success -> messages.tryEmit("Attached")
             is Outcome.Invalid -> messages.tryEmit(r.errors.values.firstOrNull() ?: "Couldn't attach the file")
             is Outcome.Failure -> messages.tryEmit(r.message)
         }
-    }
+    } }
 }
 
 /** Bills and photos attached to an expense or contract: tap opens an image in 208 or a document in a viewer app. */

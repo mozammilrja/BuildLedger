@@ -41,6 +41,7 @@ import com.buildledger.core.navigation.S073AddPayment
 import com.buildledger.core.navigation.S074EditPayment
 import com.buildledger.core.navigation.S089PaymentValidationErrorState
 import com.buildledger.core.navigation.S090PaymentSuccessState
+import com.buildledger.core.ui.KeptForm
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -86,11 +87,13 @@ class PaymentFormViewModel @Inject constructor(
     private val time: TimeSource,
 ) : ViewModel() {
     /** One per form: a second tap or a retry can't record the money twice. */
-    private val operationId = com.buildledger.core.data.sync.newOperationId()
+    private val kept = KeptForm(handle); private val operationId = kept.operationId
     private val add = runCatching { handle.toRoute<S073AddPayment>() }.getOrNull()
     private val editId = runCatching { handle.toRoute<S074EditPayment>().paymentId }.getOrDefault(0L)
     private val _s = MutableStateFlow(PaymentFormState(date = time.today()))
     val state = _s.asStateFlow()
+    /** The payment this form had just recorded when Android closed the app. */
+    val recorded = MutableStateFlow<Long?>(null)
     val today: LocalDate = time.today()
     private var projectId = 0L
 
@@ -105,8 +108,14 @@ class PaymentFormViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             projectId = projects.observeActiveProject().first()?.id ?: 0
+            kept.recorded(ledger::recorded)?.let { recorded.value = it; return@launch }
+            load(); keep()
+        }
+    }
+
+    private suspend fun load() {
             if (editId > 0) {
-                val p = ledger.payment(editId) ?: return@launch
+                val p = ledger.payment(editId) ?: return
                 val t = targets.first { it.isNotEmpty() }.firstOrNull { it.workAccountId == p.workAccountId && it.supplierId == p.supplierId }
                 _s.value = PaymentFormState(t, p.type, IndianFormat.rupees(Money(p.amountPaise), symbol = false), p.mode, LocalDate.ofEpochDay(p.epochDay),
                     p.reference, p.payeeName, p.verification == VerificationStatus.VERIFIED, original = p)
@@ -114,7 +123,15 @@ class PaymentFormViewModel @Inject constructor(
                 val t = targets.first { it.isNotEmpty() }.firstOrNull { (add.accountId > 0 && it.workAccountId == add.accountId) || (add.supplierId > 0 && it.supplierId == add.supplierId) }
                 _s.update { it.copy(target = t, amount = t?.balance?.takeIf { b -> b.isPositive }?.let { b -> IndianFormat.rupees(b, symbol = false) } ?: "") }
             }
+    }
+
+    private suspend fun keep() {
+        kept.entries?.let { e ->
+            val account = e.id("account"); val supplier = e.id("supplier")
+            val t = if (account != null || supplier != null) targets.first { it.isNotEmpty() }.firstOrNull { it.workAccountId == account && it.supplierId == supplier } else null
+            _s.update { it.copy(target = t, type = e.choice("type", it.type), amount = e.text("amount", it.amount), mode = e.choice("mode", it.mode), date = e.date("date") ?: it.date, reference = e.text("reference", it.reference), payee = e.text("payee", it.payee), verified = e.yes("verified", it.verified)) }
         }
+        kept.keep(viewModelScope, _s) { mapOf("account" to it.target?.workAccountId, "supplier" to it.target?.supplierId, "type" to it.type.name, "amount" to it.amount, "mode" to it.mode.name, "date" to it.date, "reference" to it.reference, "payee" to it.payee, "verified" to it.verified) }
     }
 
     /** Emits (accountId, supplierId, amountPaise) when the amount exceeds the balance: the screen shows state 089. */
@@ -229,6 +246,8 @@ fun PaymentFormScreen(nav: NavController, editing: Boolean, vm: PaymentFormViewM
     val targets by vm.targets.collectAsStateWithLifecycle()
     val onSaved: (Long) -> Unit = { id -> nav.navigate(S090PaymentSuccessState(id)) { popUpTo<S073AddPayment> { inclusive = true }; if (editing) popUpTo<S074EditPayment> { inclusive = true } } }
     val onInvalid: () -> Unit = {}
+    val recorded by vm.recorded.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(recorded) { recorded?.let(onSaved) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         vm.overpay.collect { (a, sup, amt) ->
             // 089 shows the edit-adjusted maximum (the route carries only account and amount).

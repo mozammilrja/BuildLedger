@@ -61,6 +61,9 @@ class LedgerRepository @Inject constructor(
     suspend fun similarPayments(p: PaymentEntity): List<PaymentEntity> =
         dao.similarPayments(p.workAccountId, p.supplierId, p.amountPaise, p.epochDay, ReconciliationDetector.DUPLICATE_WINDOW_DAYS, p.id)
 
+    /** What the operation with this number recorded, if it was carried out. */
+    suspend fun recorded(operationId: String): Long? = db.syncDao().operation(operationId)?.resultId
+
     /**
      * Records or edits a payment. Never changes any account's cost; re-runs discrepancy detection for the account.
      *

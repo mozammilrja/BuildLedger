@@ -147,7 +147,8 @@ fun BlAttendanceToggle(selected: AttendanceStatus?, onSelect: (AttendanceStatus)
     }
 }
 
-data class CalendarDay(val day: Int, val mark: String = "", val tone: BadgeTone = BadgeTone.NEUTRAL, val inMonth: Boolean = true, val isToday: Boolean = false)
+/** [isToday] draws the frame around the chosen day; [says] is what a screen reader reads in place of the number and its mark. */
+data class CalendarDay(val day: Int, val mark: String = "", val tone: BadgeTone = BadgeTone.NEUTRAL, val inMonth: Boolean = true, val isToday: Boolean = false, val says: String? = null)
 
 /** Monthly attendance calendar grid with P / ½ / A indicators (screen 059). Weeks start Monday. */
 @Composable
@@ -166,7 +167,8 @@ fun BlCalendarGrid(days: List<CalendarDay>, modifier: Modifier = Modifier, onDay
                         Modifier.weight(1f).aspectRatio(0.9f).clip(shape)
                             .background(if (d.mark.isNotEmpty() && d.inMonth) accent.copy(alpha = 0.14f) else c.surface, shape)
                             .then(if (d.isToday) Modifier.border(1.dp, c.primary, shape) else Modifier)
-                            .then(if (onDay != null && d.inMonth) Modifier.blClickable { onDay(d.day) } else Modifier),
+                            .then(if (onDay != null && d.inMonth) Modifier.blClickable(selected = d.isToday) { onDay(d.day) } else Modifier)
+                            .then(if (d.says != null) Modifier.semantics { contentDescription = d.says } else Modifier),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
                         if (d.inMonth) {

@@ -74,7 +74,7 @@ class EveryButtonTest {
     @Test fun everythingThatCanBePressed_doesSomething() {
         val range = InstrumentationRegistry.getArguments().getString("buttons"); assumeTrue("only when asked for", range != null)
         val from = range!!.substringBefore('-'); val to = range.substringAfter('-'); val routes = SampleHouse.ROUTES.filter { it.simpleName!!.take(4) in from..to }
-        hilt.inject(); val out = File(inst.targetContext.filesDir, "buttons.txt").apply { delete() }; var pressed = 0; val nothing = ArrayList<String>(); val empty = ArrayList<String>(); val gone = ArrayList<String>(); val outside = sortedSetOf<String>(); var leaving: String? = null
+        hilt.inject(); val out = File(inst.targetContext.filesDir, "buttons.txt").apply { delete() }; var pressed = 0; var alike = 0; val nothing = ArrayList<String>(); val empty = ArrayList<String>(); val gone = ArrayList<String>(); val outside = sortedSetOf<String>(); var leaving: String? = null
         val ctx = ApplicationProvider.getApplicationContext<Context>(); fun intent(r: KClass<*>) = Intent(ctx, MainActivity::class.java).putExtra("bl_route", r.simpleName).putExtra("bl_args", sample.args(r))
         val guard = object : Instrumentation.ActivityMonitor() { override fun onStartActivity(i: Intent): Instrumentation.ActivityResult? = if (i.component?.className == MainActivity::class.java.name) null else { leaving = i.action ?: i.component?.className ?: "?"; Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null) } }
         inst.addMonitor(guard)
@@ -91,21 +91,24 @@ class EveryButtonTest {
                 fun go(r: KClass<*>, path: List<Button>): Pair<View, View>? { var v = open(r); var old = v; for (b in path) { old = v; leaving = null; if (!press(v, b)) return null
                     val end = System.currentTimeMillis() + 3_000; do { Thread.sleep(40); v = runCatching { view() }.getOrDefault(old) } while (v.look == old.look && leaving == null && System.currentTimeMillis() < end); v = settled() }; return old to v }
                 for (r in routes) {
-                    val screen = r.simpleName!!.take(4); val first = open(r); val todo = ArrayDeque(first.buttons.map { listOf(it.first) }.filter { it.single().name !in TABS || screen in TAB_SCREENS }.take(MOST))
+                    val screen = r.simpleName!!.take(4); val first = open(r); val kinds = first.buttons.associate { (b, n) -> b to "${n.parent?.id}|${n.size.width}|${n.config.getOrNull(SemanticsProperties.Role)}|" }; val same = HashMap<Pair<String, String>, Int>(); val todo = ArrayDeque(first.buttons.map { listOf(it.first) }.filter { it.single().name !in TABS || screen in TAB_SCREENS }.take(MOST))
                     while (todo.isNotEmpty()) {
-                        val path = todo.removeFirst(); val what = "$screen " + path.joinToString(" > ") { "'${it.name}'${if (it.number > 0) "#${it.number + 1}" else ""}" }; if (path.any { SKIP.any { s -> s in it.name } }) continue
+                        val path = todo.removeFirst(); val kind = kinds[path.first()].orEmpty() + path.size
+                        // The tenth row of a list that opens the same kind of screen as the first three isn't opened.
+                        if (same.any { (k, n) -> k.first == kind && n >= 3 }) { alike++; continue }
+                        val what = "$screen " + path.joinToString(" > ") { "'${it.name}'${if (it.number > 0) "#${it.number + 1}" else ""}" }; if (path.any { SKIP.any { s -> s in it.name } }) continue
                         Log.i("BLButtons", what); val seen = go(r, path); pressed++
                         if (seen == null) { gone += what; continue }
                         val (old, now) = seen; val left = leaving
                         val result = when { left != null -> { outside += left; "asks Android: $left" }; now.look == old.look && sample.changes() == written -> { nothing += what; "NOTHING" }; now.words.count { it.isNotBlank() } < 3 -> { empty += "$what: ${now.words}"; "EMPTY ${now.words}" }; now.layers > old.layers -> "opens a dialog"; now.look == old.look -> "stored"; else -> "-> ${now.words.firstOrNull { it.length > 2 && it != "Back" }.orEmpty().take(40)}" }
-                        out.appendText("$what | $result\n")
+                        out.appendText("$what | $result\n"); if (result.startsWith("->")) same.merge(kind to result, 1, Int::plus)
                         // What a dialog or sheet offers, one level deep.
                         if (path.size == 1 && now.layers > old.layers) now.buttons.map { it.first }.filter { it.layer == now.layers }.take(12).forEach { todo.addFirst(path + it) }
                     }
                 }
             }
         } finally { inst.removeMonitor(guard); runBlocking { runCatching { sample.remove() }; prefs.setEase(simple = false, textScale = 100, highContrast = false, reduceMotion = false) } }
-        val summary = "$pressed pressed on ${routes.size} screens. Asked Android for: $outside\nNOTHING HAPPENS (${nothing.size}):\n${nothing.joinToString("\n")}\nEMPTY SCREEN (${empty.size}):\n${empty.joinToString("\n")}\nNOT FOUND AGAIN (${gone.size}):\n${gone.joinToString("\n")}"
+        val summary = "$pressed pressed on ${routes.size} screens, $alike more like others in the same list. Asked Android for: $outside\nNOTHING HAPPENS (${nothing.size}):\n${nothing.joinToString("\n")}\nEMPTY SCREEN (${empty.size}):\n${empty.joinToString("\n")}\nNOT FOUND AGAIN (${gone.size}):\n${gone.joinToString("\n")}"
         out.appendText("== $summary\n"); assertTrue(summary, nothing.isEmpty() && empty.isEmpty())
     }
 

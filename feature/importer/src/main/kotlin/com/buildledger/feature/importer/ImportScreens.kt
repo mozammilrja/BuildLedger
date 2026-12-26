@@ -98,6 +98,7 @@ import com.buildledger.core.parsing.ImportKind
 import com.buildledger.core.parsing.ParsedEntry
 import com.buildledger.core.parsing.TextImportParser
 import com.buildledger.core.ui.CameraCapture
+import com.buildledger.core.ui.Storing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -179,6 +180,7 @@ class ImportViewModel @Inject constructor(
     private val ocr: OcrService,
     private val time: TimeSource,
 ) : ViewModel() {
+    private val storing = Storing()
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val today: LocalDate get() = time.today()
     val busy = MutableStateFlow(false)
@@ -223,12 +225,12 @@ class ImportViewModel @Inject constructor(
     }
 
     /** 223: one expense from the reviewed bill; the photo is attached to it and its details saved as a document. */
-    fun saveBillExpense(attachmentId: Long, e: ExpenseEntity, done: (Long) -> Unit) = viewModelScope.launch {
+    fun saveBillExpense(attachmentId: Long, e: ExpenseEntity, done: (Long) -> Unit) = viewModelScope.launch { storing.once("saveBillExpense") {
         // Claimed synchronously (Main.immediate) before any suspension: ignores double taps and blocks leaving mid-save.
         if (savingBill.value) return@launch
         savingBill.value = true
         try { saveBill(attachmentId, e, done) } finally { savingBill.value = false }
-    }
+    } }
 
     private suspend fun saveBill(attachmentId: Long, e: ExpenseEntity, done: (Long) -> Unit) {
         val pid = projectId()

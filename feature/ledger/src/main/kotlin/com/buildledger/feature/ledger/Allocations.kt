@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -82,8 +83,8 @@ fun PaymentAllocationCard(p: PaymentEntity, s: LedgerSnapshot, vm: AllocationVie
     val allocated = current.values.fold(Money.ZERO) { a, m -> a + m }
     val counts = p.deletedAt == null && p.id !in s.reversed
     val c = BlTheme.colors
-    var editing by remember { mutableStateOf(false) }
-    var showHistory by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
     fun name(r: Recipient) = when (r.kind) {
         RecipientKind.WORKER -> s.worker(r.id)?.name ?: "Worker #${r.id}"
         RecipientKind.CONTRACTOR -> s.contractor(r.id)?.name?.let { "$it (contractor)" } ?: "Contractor #${r.id}"
@@ -91,7 +92,7 @@ fun PaymentAllocationCard(p: PaymentEntity, s: LedgerSnapshot, vm: AllocationVie
     if (p.type == PaymentType.REVERSAL) return
     Column(verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
         BlSectionHeader(if (p.type == PaymentType.REFUND) "Returned by" else "Received by",
-            action = if (counts) (if (current.isEmpty()) "Allocate" else "Change") else null, onAction = { vm.loadEligible(p); editing = true })
+            action = if (counts) (if (current.isEmpty()) "Allocate" else "Change") else null, onAction = { editing = true })
         BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
             current.forEach { (r, m) -> BlKeyValue(name(r), m.inr()) }
             BlKeyValue("Unallocated", (amount - allocated).inr(), emphasis = (amount - allocated).isPositive,
@@ -109,14 +110,14 @@ fun PaymentAllocationCard(p: PaymentEntity, s: LedgerSnapshot, vm: AllocationVie
             }
         }
     }
-    if (editing) AllocationSheet(p, current, vm, ::name) { editing = false }
+    if (editing) { LaunchedEffect(p.id) { vm.loadEligible(p) }; AllocationSheet(p, current, vm, ::name) { editing = false } }
 }
 
 @Composable
 private fun AllocationSheet(p: PaymentEntity, current: Map<Recipient, Money>, vm: AllocationViewModel, name: (Recipient) -> String, onDone: () -> Unit) {
     val eligible by vm.eligible.collectAsStateWithLifecycle()
     val recipients = (eligible + current.keys).sortedWith(compareBy({ it.kind }, { name(it) }))
-    val values = remember { mutableStateMapOf<String, String>().apply { current.forEach { (r, m) -> put(r.key, plain(m)) } } }
+    val values = rememberSaveable(saver = mapSaver(save = { it.toMap() }, restore = { m -> mutableStateMapOf<String, String>().apply { m.forEach { (k, v) -> put(k, v as String) } } })) { mutableStateMapOf<String, String>().apply { current.forEach { (r, m) -> put(r.key, plain(m)) } } }
     var reason by rememberSaveable { mutableStateOf("") }
     // One operation id per opened sheet: a double tap or retry can't apply the same allocation twice.
     val operationId = rememberSaveable { vm.newOperationId() }

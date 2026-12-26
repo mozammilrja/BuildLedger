@@ -67,6 +67,7 @@ import com.buildledger.core.navigation.S172AddTileRoomEntry
 import com.buildledger.core.reporting.ExportFormat
 import com.buildledger.core.reporting.ReportExporter
 import com.buildledger.core.ui.CalculatorForm
+import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
 import com.buildledger.core.ui.shareFile
 import com.buildledger.core.ui.shareText
@@ -129,6 +130,7 @@ class CalculatorViewModel @AssistedInject constructor(
     private val time: TimeSource,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
+    private val storing = Storing()
     @AssistedFactory interface Factory { fun create(calculatorKey: String, calculationId: Long): CalculatorViewModel }
 
     val calculator: Calculator = CalculatorRegistry.byKey(calculatorKey) ?: CalculatorRegistry.all.first()
@@ -198,7 +200,7 @@ class CalculatorViewModel @AssistedInject constructor(
     fun defaultTitle(s: CalcScreenState): String = listOfNotNull(calculator.title, s.roomName, s.result?.let(::primaryText)).joinToString(" — ")
 
     /** Saves (or updates the same row). [copy] writes a new row titled "… (copy)" and switches the screen to it. */
-    fun save(title: String, copy: Boolean = false, onSaved: (Long) -> Unit = {}) = viewModelScope.launch {
+    fun save(title: String, copy: Boolean = false, onSaved: (Long) -> Unit = {}) = viewModelScope.launch { storing.once("save") {
         val s = state.value
         val r = s.result ?: run { events.tryEmit(CalcEvent.Message("Fix the highlighted values before saving")); return@launch }
         val ref = savedRef.value
@@ -214,7 +216,7 @@ class CalculatorViewModel @AssistedInject constructor(
         handle[SAVED_ID] = id
         events.tryEmit(CalcEvent.Message(if (copy) "Copied as “$name”" else if (ref.id == 0L) "Calculation saved" else "Calculation updated"))
         onSaved(id)
-    }
+    } }
 
     /** Saves silently when needed (keeping the title) and returns the row id, for "Save to work account". */
     fun ensureSaved(onSaved: (Long) -> Unit) = save(savedRef.value.title, copy = false, onSaved = onSaved)

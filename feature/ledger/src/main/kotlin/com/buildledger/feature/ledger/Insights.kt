@@ -197,9 +197,11 @@ fun BudgetVsActualScreen(nav: NavController, vm: BudgetViewModel = hiltViewModel
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { actions.messages.collect { snack.showSnackbar(it) } }
     val sum = s.finance.summary
-    var editing by remember { mutableStateOf<Pair<WorkCategoryEntity?, Money>?>(null) }
+    // The category whose budget is being set; 0 = still to be chosen.
+    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val editing = editingId?.let { id -> s.categories.firstOrNull { it.id == id }.let { cat -> if (cat == null && id > 0) null else cat to (st.lines.firstOrNull { it.categoryId == id }?.budget ?: Money.ZERO) } }
     BlScreen("Budget vs actual", onBack = { nav.popBackStack() }, snackbar = snack,
-        actions = { BlIconButton("add", "Set a category budget", primary = true) { editing = null to Money.ZERO } }) {
+        actions = { BlIconButton("add", "Set a category budget", primary = true) { editingId = 0 } }) {
         if (sum.budget.isPositive) {
             HeroCard("Budget utilized", percent1(sum.totalCost, sum.budget)) {
                 BlProgressBar(sum.budgetUsedPercent / 100f, color = if (sum.totalCost > sum.budget) c.warning else c.primary)
@@ -216,7 +218,7 @@ fun BudgetVsActualScreen(nav: NavController, vm: BudgetViewModel = hiltViewModel
         if (st.lines.isEmpty()) BlText("No work accounts or category budgets yet.", BlTheme.type.bodyMd, color = c.onSurfaceSecondary)
         st.lines.sortedByDescending { it.actual }.forEach { l ->
             val cat = s.categories.firstOrNull { it.id == l.categoryId }
-            BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), verticalSpacing = BlSpace.sm, onClick = { editing = cat to l.budget }) {
+            BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), verticalSpacing = BlSpace.sm, onClick = { editingId = l.categoryId }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         BlText(l.label, BlTheme.type.titleSm)
@@ -233,22 +235,22 @@ fun BudgetVsActualScreen(nav: NavController, vm: BudgetViewModel = hiltViewModel
         if (suppliers.isPositive || expenses.isPositive) BlInfoNote("Categories cover work accounts. Supplier bills (${suppliers.inr()}) and site expenses (${expenses.inr()}) count in the project total above.", icon = "info")
     }
     editing?.let { (cat, current) ->
-        var category by remember(cat) { mutableStateOf(cat) }
-        var amount by remember(cat) { mutableStateOf(if (current.isPositive) IndianFormat.rupees(current, symbol = false) else "") }
+        var chosen by rememberSaveable(cat?.id) { mutableStateOf(cat?.id) }; val category = s.categories.firstOrNull { it.id == chosen }
+        var amount by rememberSaveable(cat?.id) { mutableStateOf(if (current.isPositive) IndianFormat.rupees(current, symbol = false) else "") }
         var error by remember { mutableStateOf<String?>(null) }
-        BlBottomSheet(if (cat != null) "Budget — ${cat.name}" else "Set category budget", { editing = null }) {
+        BlBottomSheet(if (cat != null) "Budget — ${cat.name}" else "Set category budget", { editingId = null }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
-                if (cat == null) BlDropdown(s.categories, category, { it.name }, { category = it; error = null }, fieldLabel = "Category", required = true, placeholder = "Choose category")
+                if (cat == null) BlDropdown(s.categories, category, { it.name }, { chosen = it.id; error = null }, fieldLabel = "Category", required = true, placeholder = "Choose category")
                 BlTextField(amount, { amount = it; error = null }, label = "Budget (₹)", style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal, error = error, placeholder = "0")
                 BlButton("Save budget", Modifier.fillMaxWidth()) {
                     val m = if (amount.isBlank()) Money.ZERO else Money.parse(amount)
                     when {
                         category == null -> error = "Choose a category"
                         m == null || m.isNegative -> error = "Enter a valid amount"
-                        else -> actions.setBudget(category!!.id, m) { editing = null }
+                        else -> actions.setBudget(category.id, m) { editingId = null }
                     }
                 }
-                if (cat != null && current.isPositive) BlButton("Clear budget", Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY) { actions.setBudget(cat.id, Money.ZERO) { editing = null } }
+                if (cat != null && current.isPositive) BlButton("Clear budget", Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY) { actions.setBudget(cat.id, Money.ZERO) { editingId = null } }
             }
         }
     }

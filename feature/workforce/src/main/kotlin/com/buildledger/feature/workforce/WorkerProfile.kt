@@ -71,6 +71,7 @@ import com.buildledger.core.navigation.S073AddPayment
 import com.buildledger.core.navigation.S074EditPayment
 import com.buildledger.core.navigation.S075PaymentDetail
 import com.buildledger.core.navigation.S077AddAdvancePayment
+import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
 import com.buildledger.core.ui.statusAmount
 import com.buildledger.core.ui.statusColor
@@ -268,9 +269,10 @@ fun WorkerPaymentHistoryScreen(nav: NavController, workerId: Long, vm: Workforce
 
 @HiltViewModel
 class RateViewModel @Inject constructor(private val repo: WorkforceRepository, time: TimeSource) : ViewModel() {
+    private val storing = Storing()
     val today: LocalDate = time.today()
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
-    fun change(workerId: Long, daily: String, hourly: String, ot: String, from: LocalDate, reason: String, done: () -> Unit) = viewModelScope.launch {
+    fun change(workerId: Long, daily: String, hourly: String, ot: String, from: LocalDate, reason: String, done: () -> Unit) = viewModelScope.launch { storing.once("change") {
         val d = Money.parse(daily); val h = if (hourly.isBlank()) Money.ZERO else Money.parse(hourly); val o = if (ot.isBlank()) null else Money.parse(ot)
         if (d == null || !d.isPositive) { messages.tryEmit("Enter a daily wage greater than ₹0"); return@launch }
         if (h == null || h.isNegative || (ot.isNotBlank() && (o == null || o.isNegative))) { messages.tryEmit("Enter valid hourly and overtime rates"); return@launch }
@@ -279,7 +281,7 @@ class RateViewModel @Inject constructor(private val repo: WorkforceRepository, t
             is Outcome.Invalid -> messages.tryEmit(r.errors.values.first())
             is Outcome.Failure -> messages.tryEmit(r.message)
         }
-    }
+    } }
 }
 
 /** 053 — Wage rate history: every rate with its effective period; add a new rate from a date. */
@@ -291,7 +293,7 @@ fun WorkerRateHistoryScreen(nav: NavController, workerId: Long, vm: WorkforceVie
     LaunchedEffect(Unit) { rvm.messages.collect { snack.showSnackbar(it) } }
     val rates = s.rates.filter { it.workerId == workerId }.sortedByDescending { it.effectiveFromEpochDay }
     val current = s.rateOn(workerId)
-    var sheet by remember { mutableStateOf(false) }
+    var sheet by rememberSaveable { mutableStateOf(false) }
     BlListScreen(
         title = "Wage rate history", subtitle = s.worker(workerId)?.name, onBack = { nav.popBackStack() }, snackbar = snack,
         bottomBar = { BlButton("Update Daily Rate", Modifier.fillMaxWidth()) { sheet = true } },
@@ -321,11 +323,11 @@ fun WorkerRateHistoryScreen(nav: NavController, workerId: Long, vm: WorkforceVie
         if (rates.isNotEmpty()) item { BlInfoNote("Attendance keeps the rate it captured when it was marked. A new rate applies to days marked from its effective date.", icon = "info") }
     }
     if (sheet) {
-        var daily by remember { mutableStateOf(current?.let { IndianFormat.rupees(Money(it.dailyRatePaise), symbol = false) } ?: "") }
-        var hourly by remember { mutableStateOf(current?.hourlyRatePaise?.takeIf { it > 0 }?.let { IndianFormat.rupees(Money(it), symbol = false) } ?: "") }
-        var ot by remember { mutableStateOf(current?.overtimeRatePerHourPaise?.takeIf { it > 0 }?.let { IndianFormat.rupees(Money(it), symbol = false) } ?: "") }
+        var daily by rememberSaveable { mutableStateOf(current?.let { IndianFormat.rupees(Money(it.dailyRatePaise), symbol = false) } ?: "") }
+        var hourly by rememberSaveable { mutableStateOf(current?.hourlyRatePaise?.takeIf { it > 0 }?.let { IndianFormat.rupees(Money(it), symbol = false) } ?: "") }
+        var ot by rememberSaveable { mutableStateOf(current?.overtimeRatePerHourPaise?.takeIf { it > 0 }?.let { IndianFormat.rupees(Money(it), symbol = false) } ?: "") }
         var from by rememberSaveable { mutableStateOf(rvm.today) }
-        var reason by remember { mutableStateOf("") }
+        var reason by rememberSaveable { mutableStateOf("") }
         BlBottomSheet("New daily rate", onDismiss = { sheet = false }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {

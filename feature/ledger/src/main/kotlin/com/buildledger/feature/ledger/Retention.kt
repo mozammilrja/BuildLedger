@@ -56,7 +56,9 @@ import com.buildledger.core.finance.Holdback
 import com.buildledger.core.finance.RetentionMath
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
+import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
+import com.buildledger.core.ui.rememberOpen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -83,6 +85,7 @@ class RetentionViewModel @Inject constructor(
     private val repo: RetentionRepository,
     private val time: TimeSource,
 ) : ViewModel() {
+    private val storing = Storing()
     val today: LocalDate = time.today()
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
@@ -96,9 +99,9 @@ class RetentionViewModel @Inject constructor(
 
     fun newOperationId() = repo.newOperationId()
 
-    fun hold(accountId: Long, contractId: Long?, amount: Money, reason: String, date: LocalDate, done: (Outcome<Long>) -> Unit) = viewModelScope.launch {
+    fun hold(accountId: Long, contractId: Long?, amount: Money, reason: String, date: LocalDate, done: (Outcome<Long>) -> Unit) = viewModelScope.launch { storing.once("hold") {
         done(repo.addHoldback(state.value.projectId, accountId, amount.paise, reason, date.toEpochDay(), contractId))
-    }
+    } }
 
     fun release(row: HoldbackRow, amount: Money, date: LocalDate, note: String, operationId: String, done: (Outcome<Long>) -> Unit) = viewModelScope.launch {
         done(repo.release(state.value.projectId, row.holdback.id, amount.paise, date.toEpochDay(), note, operationId, row.holdback.contractId))
@@ -224,7 +227,7 @@ private fun ReleaseSheet(vm: RetentionViewModel, row: HoldbackRow, onDone: () ->
 @Composable
 private fun HoldSheet(vm: RetentionViewModel, s: RetentionState, onDone: () -> Unit) {
     val accounts = s.finance?.workAccounts?.map { it.first }.orEmpty()
-    var account by remember { mutableStateOf<WorkAccountEntity?>(null) }
+    var account by rememberOpen(accounts) { it.id }
     var amount by rememberSaveable { mutableStateOf("") }
     var reason by rememberSaveable { mutableStateOf("") }
     var date by rememberSaveable { mutableStateOf(vm.today) }

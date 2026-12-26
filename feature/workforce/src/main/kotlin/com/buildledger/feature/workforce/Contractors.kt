@@ -73,6 +73,8 @@ import com.buildledger.core.navigation.S052ContractorSettlementSummary
 import com.buildledger.core.navigation.S073AddPayment
 import com.buildledger.core.navigation.S083SettleAccountBalance
 import com.buildledger.core.navigation.navigateReplacing
+import com.buildledger.core.ui.KeptForm
+import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
 import com.buildledger.core.ui.statusColor
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -162,19 +164,23 @@ data class ContractorFormState(
 
 @HiltViewModel
 class ContractorFormViewModel @Inject constructor(handle: SavedStateHandle, private val repo: WorkforceRepository) : ViewModel() {
+    private val storing = Storing()
+    private val kept = KeptForm(handle)
     private val editId = runCatching { handle.toRoute<S049EditContractor>().contractorId }.getOrDefault(0L)
     private val _s = MutableStateFlow(ContractorFormState())
     val state = _s.asStateFlow()
 
     init {
-        if (editId > 0) viewModelScope.launch {
-            repo.contractor(editId)?.let { k -> _s.value = ContractorFormState(k.name, k.trade, k.contactPerson, k.phone, k.defaultPricing, original = k) }
+        viewModelScope.launch {
+            if (editId > 0) repo.contractor(editId)?.let { k -> _s.value = ContractorFormState(k.name, k.trade, k.contactPerson, k.phone, k.defaultPricing, original = k) }
+            kept.entries?.let { e -> _s.update { it.copy(name = e.text("name", it.name), trade = e.text("trade", it.trade), contact = e.text("contact", it.contact), phone = e.text("phone", it.phone), basis = e["basis"]?.let { n -> PricingMethod.entries.firstOrNull { b -> b.name == n } }) } }
+            kept.keep(viewModelScope, _s) { mapOf("name" to it.name, "trade" to it.trade, "contact" to it.contact, "phone" to it.phone, "basis" to it.basis?.name) }
         }
     }
 
     fun edit(f: (ContractorFormState) -> ContractorFormState) = _s.update(f)
 
-    fun save(onSaved: (Long) -> Unit) = viewModelScope.launch {
+    fun save(onSaved: (Long) -> Unit) = viewModelScope.launch { storing.once("save") {
         val s = _s.value
         val adding = s.original == null
         val errors = buildMap {
@@ -190,7 +196,7 @@ class ContractorFormViewModel @Inject constructor(handle: SavedStateHandle, priv
             is Outcome.Invalid -> _s.update { it.copy(errors = r.errors, saving = false) }
             is Outcome.Failure -> _s.update { it.copy(errors = mapOf("name" to r.message), saving = false) }
         }
-    }
+    } }
 }
 
 /** 048 — Add contractor / 049 — Edit contractor. */

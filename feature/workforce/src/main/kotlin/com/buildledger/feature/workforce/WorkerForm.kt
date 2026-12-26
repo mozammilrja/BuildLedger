@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -49,6 +50,8 @@ import com.buildledger.core.navigation.S041AllWorkersContractors
 import com.buildledger.core.navigation.S044WorkerProfile
 import com.buildledger.core.navigation.S055WorkerDeactivateDialog
 import com.buildledger.core.navigation.navigateReplacing
+import com.buildledger.core.ui.KeptForm
+import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -80,9 +83,11 @@ data class WorkerFormState(
 class WorkerFormViewModel @Inject constructor(
     handle: SavedStateHandle,
     private val repo: WorkforceRepository,
-    projects: ProjectRepository,
+    private val projects: ProjectRepository,
     private val time: TimeSource,
 ) : ViewModel() {
+    private val storing = Storing()
+    private val kept = KeptForm(handle)
     private val editId = runCatching { handle.toRoute<S043EditWorker>().workerId }.getOrDefault(0L)
     private val presetContractor = runCatching { handle.toRoute<S042AddWorker>().contractorId }.getOrDefault(0L)
     private val _s = MutableStateFlow(WorkerFormState(contractorId = presetContractor.takeIf { it > 0 }))
@@ -93,15 +98,22 @@ class WorkerFormViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList<WorkAccountEntity>())
     val contractors = repo.observeContractors().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList<ContractorEntity>())
     val today: LocalDate = time.today()
-    init {
+    init { viewModelScope.launch {
+        load()
+        kept.entries?.let { e -> _s.update { it.copy(name = e.text("name", it.name), role = e.choice("role", it.role), basis = e.choice("basis", it.basis), dailyRate = e.text("dailyRate", it.dailyRate), hourlyRate = e.text("hourlyRate", it.hourlyRate), overtimeRate = e.text("overtimeRate", it.overtimeRate), phone = e.text("phone", it.phone),
+            accountId = e.id("account"), contractorId = e.id("contractor"), notes = e.text("notes", it.notes), rateFrom = e.date("rateFrom") ?: it.rateFrom) } }
+        kept.keep(viewModelScope, _s) { mapOf("name" to it.name, "role" to it.role.name, "basis" to it.basis.name, "dailyRate" to it.dailyRate, "hourlyRate" to it.hourlyRate, "overtimeRate" to it.overtimeRate, "phone" to it.phone, "account" to it.accountId, "contractor" to it.contractorId, "notes" to it.notes, "rateFrom" to it.rateFrom) }
+    } }
+
+    private suspend fun load() {
         // New worker: the first rate defaults to the active project's start date (never in the future), else today.
-        if (editId == 0L) viewModelScope.launch {
+        if (editId == 0L) {
             val start = projects.observeActiveProject().first()?.startEpochDay?.let(LocalDate::ofEpochDay)
             val from = start?.takeIf { !it.isAfter(today) } ?: today
             _s.update { if (it.rateFrom == null) it.copy(rateFrom = from) else it }
         }
-        if (editId > 0) viewModelScope.launch {
-            val w = repo.worker(editId) ?: return@launch
+        if (editId > 0) {
+            val w = repo.worker(editId) ?: return
             val r = repo.rateOn(editId, time.today().toEpochDay())
             fun m(p: Long?) = if (p == null || p == 0L) "" else IndianFormat.rupees(Money(p), symbol = false)
             val today = time.today().toEpochDay()
@@ -114,7 +126,7 @@ class WorkerFormViewModel @Inject constructor(
 
     fun edit(f: (WorkerFormState) -> WorkerFormState) = _s.update(f)
 
-    fun save(onSaved: (Long) -> Unit) = viewModelScope.launch {
+    fun save(onSaved: (Long) -> Unit) = viewModelScope.launch { storing.once("save") {
         val s = _s.value
         val daily = Money.parse(s.dailyRate); val hourly = if (s.hourlyRate.isBlank()) Money.ZERO else Money.parse(s.hourlyRate)
         val ot = if (s.overtimeRate.isBlank()) null else Money.parse(s.overtimeRate)
@@ -154,7 +166,7 @@ class WorkerFormViewModel @Inject constructor(
             is Outcome.Invalid -> _s.update { it.copy(errors = result.errors, saving = false) }
             is Outcome.Failure -> _s.update { it.copy(errors = mapOf("name" to result.message), saving = false) }
         }
-    }
+    } }
 }
 
 /** 042 — Add worker / 043 — Edit worker. */
@@ -208,7 +220,7 @@ fun WorkerFormScreen(nav: NavController, editing: Boolean, vm: WorkerFormViewMod
 fun WorkerDeactivateDialog(nav: NavController, workerId: Long, vm: WorkforceViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val w = s.worker(workerId)
-    var reason by remember { mutableStateOf("") }
+    var reason by rememberSaveable { mutableStateOf("") }
     val c = BlTheme.colors
     DialogFrame(onDismiss = { nav.popBackStack() }, icon = if (w?.isActive == false) "person_add" else "person_off") {
         if (w == null) { BlText(if (s.loaded) "Worker not found" else "Loading…", BlTheme.type.headlineSm); return@DialogFrame }

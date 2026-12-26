@@ -74,6 +74,8 @@ import com.buildledger.core.navigation.S004OnboardingOfflinePrivacy
 import com.buildledger.core.navigation.S005FirstProjectSetup
 import com.buildledger.core.navigation.S006HomeDashboardDark
 import com.buildledger.core.navigation.S007EmptyDashboard
+import com.buildledger.core.ui.KeptForm
+import com.buildledger.core.ui.Storing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,10 +95,12 @@ fun NavGraphBuilder.onboardingGraph(nav: NavController) {
 
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
+    handle: androidx.lifecycle.SavedStateHandle,
     private val prefs: UserPreferencesRepository,
     private val projects: ProjectRepository,
     private val time: TimeSource,
 ) : ViewModel() {
+    private val storing = Storing()
     suspend fun onboardingDone(): Boolean = prefs.current().onboardingComplete
     fun complete(then: () -> Unit) = viewModelScope.launch { prefs.setOnboardingComplete(); then() }
 
@@ -104,11 +108,13 @@ class OnboardingViewModel @Inject constructor(
         val name: String = "", val location: String = "", val renovation: Boolean = false, val budget: String = "",
         val start: LocalDate? = null, val floors: String = "", val errors: Map<String, String> = emptyMap(), val saving: Boolean = false,
     )
-    private val _form = MutableStateFlow(Form(start = time.today()))
+    private val kept = KeptForm(handle)
+    private val _form = MutableStateFlow(Form(start = time.today()).let { f -> kept.entries?.let { e -> f.copy(name = e.text("name", ""), location = e.text("location", ""), renovation = e.yes("renovation", false), budget = e.text("budget", ""), start = e.date("start") ?: f.start, floors = e.text("floors", "")) } ?: f })
     val form = _form.asStateFlow()
+    init { kept.keep(viewModelScope, _form) { mapOf("name" to it.name, "location" to it.location, "renovation" to it.renovation, "budget" to it.budget, "start" to it.start, "floors" to it.floors) } }
     fun edit(f: (Form) -> Form) = _form.update(f)
 
-    fun create(onDone: () -> Unit) = viewModelScope.launch {
+    fun create(onDone: () -> Unit) = viewModelScope.launch { storing.once("create") {
         val f = _form.value
         val budget = if (f.budget.isBlank()) Money.ZERO else Money.parse(f.budget)
         if (budget == null) { _form.update { it.copy(errors = mapOf("budget" to "Enter a valid amount, e.g. 4,50,000")) }; return@launch }
@@ -125,7 +131,7 @@ class OnboardingViewModel @Inject constructor(
             is Outcome.Invalid -> _form.update { it.copy(errors = result.errors, saving = false) }
             is Outcome.Failure -> _form.update { it.copy(errors = mapOf("name" to result.message), saving = false) }
         }
-    }
+    } }
 }
 
 private fun NavController.finishOnboarding(route: Any) = navigate(route) { popUpTo(0) { inclusive = true } }

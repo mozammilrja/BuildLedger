@@ -122,6 +122,9 @@ class MaterialRepository @Inject constructor(
         return Outcome.Success(Unit)
     }
 
+    /** What the operation with this number recorded, if it was carried out. */
+    suspend fun recorded(operationId: String): Long? = db.syncDao().operation(operationId)?.resultId
+
     /**
      * Records a supplier bill / purchase order. Delivered quantities enter stock as IN_PURCHASE movements,
      * damaged-on-delivery quantities as OUT_DAMAGED. The bill counts as cost once (purchase), never again on consumption.

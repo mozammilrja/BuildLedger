@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -67,6 +68,7 @@ import com.buildledger.core.navigation.S209TagSaveSitePhoto
 import com.buildledger.core.navigation.S217FilterPhotosDocs
 import com.buildledger.core.ui.CameraCapture
 import com.buildledger.core.ui.LocalImage
+import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.shareFile
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -90,6 +92,7 @@ class PhotosViewModel @Inject constructor(
     private val vault: VaultRepository,
     private val time: TimeSource,
 ) : ViewModel() {
+    private val storing = Storing()
     val today: LocalDate = time.today()
     /** Shared tag filter (set from 217). Empty = all. */
     val tagFilter = MutableStateFlow("")
@@ -110,7 +113,7 @@ class PhotosViewModel @Inject constructor(
         .onEach { detailLoaded.value = true }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     fun file(a: AttachmentEntity): File = vault.file(a)
 
-    fun save(file: File?, uri: Uri?, caption: String, account: WorkAccountEntity?, stage: String, onDone: (Outcome<Long>) -> Unit) = viewModelScope.launch {
+    fun save(file: File?, uri: Uri?, caption: String, account: WorkAccountEntity?, stage: String, onDone: (Outcome<Long>) -> Unit) = viewModelScope.launch { storing.once("save") {
         val p = projects.observeActiveProject().first() ?: return@launch onDone(Outcome.Failure("Create a project first"))
         val tags = listOfNotNull(stage.takeIf { it.isNotBlank() }, account?.let { "Account ${it.code}" }).joinToString(",")
         val owner = account?.let { OwnerType.WORK_ACCOUNT to it.id }
@@ -120,7 +123,7 @@ class PhotosViewModel @Inject constructor(
             else -> Outcome.Invalid("photo", "Take or choose a photo first")
         }
         onDone(r)
-    }
+    } }
 
     fun delete(a: AttachmentEntity, then: () -> Unit) = viewModelScope.launch { vault.delete(a); then() }
 }
@@ -200,12 +203,12 @@ internal val PHOTO_STAGES = listOf("Excavation", "Foundation", "Brickwork", "Pla
 @Composable
 fun TagSaveSitePhoto(nav: NavController, vm: PhotosViewModel = hiltViewModel()) {
     val accounts by vm.accounts.collectAsStateWithLifecycle()
-    var file by remember { mutableStateOf<File?>(null) }
-    var uri by remember { mutableStateOf<Uri?>(null) }
+    var file by rememberSaveable { mutableStateOf<File?>(null) }
+    var uri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var camera by remember { mutableStateOf(false) }
-    var caption by remember { mutableStateOf("") }
-    var stage by remember { mutableStateOf("") }
-    var account by remember { mutableStateOf<WorkAccountEntity?>(null) }
+    var caption by rememberSaveable { mutableStateOf("") }
+    var stage by rememberSaveable { mutableStateOf("") }
+    var accountId by rememberSaveable { mutableStateOf<Long?>(null) }; val account = accounts.firstOrNull { it.id == accountId }
     var error by remember { mutableStateOf<String?>(null) }
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -242,7 +245,7 @@ fun TagSaveSitePhoto(nav: NavController, vm: PhotosViewModel = hiltViewModel()) 
             }
         }
         BlDropdown(PHOTO_STAGES, stage.ifBlank { null }, { it }, { stage = it }, fieldLabel = "Stage Tag", placeholder = "Choose stage")
-        BlDropdown(listOf<WorkAccountEntity?>(null) + accounts, account, { it?.let { a -> "Account ${a.code} — ${a.name}" } ?: "Not linked" }, { account = it },
+        BlDropdown(listOf<WorkAccountEntity?>(null) + accounts, account, { it?.let { a -> "Account ${a.code} — ${a.name}" } ?: "Not linked" }, { accountId = it?.id },
             fieldLabel = "Link to work account", placeholder = "Not linked")
         BlTextField(caption, { caption = it }, label = "Caption", placeholder = "e.g. Ground floor plaster, north wall")
         error?.let { BlText(it, BlTheme.type.bodySm, color = BlTheme.colors.error) }

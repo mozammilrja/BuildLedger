@@ -32,6 +32,7 @@ import com.buildledger.core.model.PaymentType
 import com.buildledger.core.model.PurchaseStatus
 import com.buildledger.core.model.StockMovementType
 import com.buildledger.core.model.sumOfMoney
+import com.buildledger.core.ui.Storing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -100,6 +101,7 @@ class MaterialsViewModel @Inject constructor(
     site: SiteRepository,
     private val time: TimeSource,
 ) : ViewModel() {
+    private val storing = Storing()
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val today: LocalDate get() = time.today()
 
@@ -127,13 +129,17 @@ class MaterialsViewModel @Inject constructor(
         }
     }
 
-    fun saveMaterial(m: MaterialEntity, done: (Long) -> Unit) = viewModelScope.launch {
+    fun saveMaterial(m: MaterialEntity, done: (Long) -> Unit) = viewModelScope.launch { storing.once("saveMaterial") {
         when (val r = repo.saveMaterial(m.copy(projectId = state.value.projectId))) { is Outcome.Success -> done(r.value); else -> report(r, null) {} }
-    }
+    } }
     fun setArchived(m: MaterialEntity, archived: Boolean, done: () -> Unit) = viewModelScope.launch { report(repo.setArchived(m, archived), if (archived) "${m.name} archived" else "${m.name} restored", done) }
 
-    /** The current entry's id. This ViewModel can record several entries in a row, so a new id starts after each success. */
-    private var operationId = com.buildledger.core.data.sync.newOperationId()
+    /** The current entry's id, the same after Android closed the app. This ViewModel can record several entries in a row, so a new id starts after each success. */
+    private var operationId: String
+        get() = handle.get<String>("operation") ?: com.buildledger.core.data.sync.newOperationId().also { handle["operation"] = it }
+        set(v) { handle["operation"] = v }
+    /** Whether this screen had just recorded its entry when Android closed the app. */
+    suspend fun recorded(): Boolean = handle.get<String>("operation")?.let { repo.recorded(it) } != null
     private fun <T> Outcome<T>.finished() = also { if (it is Outcome.Success) operationId = com.buildledger.core.data.sync.newOperationId() }
 
     /** 180: site consumption (stock only — the purchase already counted as cost). */
@@ -142,9 +148,9 @@ class MaterialsViewModel @Inject constructor(
             workAccountId = accountId, notes = note.trim(), createdAt = 0), state.value.projectId, operationId).finished(), "Stock deducted", done)
     }
 
-    fun saveSupplier(s: SupplierEntity, done: (Long) -> Unit) = viewModelScope.launch {
+    fun saveSupplier(s: SupplierEntity, done: (Long) -> Unit) = viewModelScope.launch { storing.once("saveSupplier") {
         when (val r = repo.saveSupplier(s)) { is Outcome.Success -> done(r.value); else -> report(r, null) {} }
-    }
+    } }
 
     /** 188: a purchase order — no stock and no cost until it is verified as delivered (189). */
     fun saveOrder(supplierId: Long, materialId: Long, qty: BigDecimal, rate: Money, expected: Long?, number: String, done: () -> Unit) = viewModelScope.launch {

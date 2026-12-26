@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,6 +78,7 @@ import com.buildledger.core.navigation.S086PaymentDeleteConfirmDialog
 import com.buildledger.core.navigation.S208PhotoDetailViewer
 import com.buildledger.core.ui.BlDialogFrame
 import com.buildledger.core.ui.BlSheetFrame
+import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
 import com.buildledger.core.ui.viewFile
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -140,7 +142,7 @@ private data class SupplierChoice(val id: Long, override val label: String) : Ac
 fun LedgerFilterSheet(nav: NavController, vm: LedgerViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val target = remember { runCatching { nav.getBackStackEntry<S072AllTransactionsList>() }.getOrNull() }
-    var f by remember { mutableStateOf(LedgerFilter.decode(target?.savedStateHandle?.get<String>(LedgerFilter.KEY))) }
+    var f by rememberSaveable(stateSaver = Saver({ it.encode() }, LedgerFilter::decode)) { mutableStateOf(LedgerFilter.decode(target?.savedStateHandle?.get<String>(LedgerFilter.KEY))) }
     val c = BlTheme.colors
     val choices: List<AccountChoice> = listOf(AllAccounts) +
         s.finance.workAccounts.map { (a, _) -> WorkChoice(a.id, a.label() + if (a.archivedAt != null) " [archived]" else "") } +
@@ -197,16 +199,17 @@ private fun ChipLine(content: @Composable () -> Unit) =
 
 @HiltViewModel
 class AttachmentsViewModel @Inject constructor(private val vault: VaultRepository) : ViewModel() {
+    private val storing = Storing()
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 2)
     fun owned(type: OwnerType, id: Long): Flow<List<AttachmentEntity>> = vault.observeOwned(type, id)
     fun file(a: AttachmentEntity): File = vault.file(a)
-    fun attach(uri: Uri, projectId: Long, kind: AttachmentKind, owner: Pair<OwnerType, Long>, caption: String) = viewModelScope.launch {
+    fun attach(uri: Uri, projectId: Long, kind: AttachmentKind, owner: Pair<OwnerType, Long>, caption: String) = viewModelScope.launch { storing.once("attach") {
         when (val r = vault.importUri(uri, projectId, kind, caption, owner)) {
             is Outcome.Success -> messages.tryEmit("Attached")
             is Outcome.Invalid -> messages.tryEmit(r.errors.values.firstOrNull() ?: "Couldn't attach the file")
             is Outcome.Failure -> messages.tryEmit(r.message)
         }
-    }
+    } }
 }
 
 /** Files attached to a record: tap opens an image in 208 or a document in a viewer app; "Attach" uses the system picker. */
@@ -244,7 +247,7 @@ fun PaymentDetailScreen(nav: NavController, paymentId: Long, vm: LedgerViewModel
     LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
     val p = s.payment(paymentId)
     val c = BlTheme.colors
-    var reversing by remember { mutableStateOf(false) }
+    var reversing by rememberSaveable { mutableStateOf(false) }
     val editable = p != null && p.deletedAt == null && p.type != PaymentType.REVERSAL && p.id !in s.reversed
     BlScreen(
         title = "Payment detail", onBack = { nav.popBackStack() }, snackbar = snack,
@@ -321,7 +324,7 @@ fun PaymentDetailScreen(nav: NavController, paymentId: Long, vm: LedgerViewModel
         }
     }
     if (reversing && p != null) {
-        var reason by remember { mutableStateOf("") }
+        var reason by rememberSaveable { mutableStateOf("") }
         BlConfirmDialog("Reverse ${Money(p.amountPaise).inr()} payment?",
             "A reversal entry dated today cancels this payment. Both stay in the history and the account's paid total drops by ${Money(p.amountPaise).inr()}.",
             "Reverse", onConfirm = { vm.reverse(p.id, reason) { reversing = false } }, onDismiss = { reversing = false }, icon = "undo",
@@ -338,7 +341,7 @@ fun PaymentDeleteDialog(nav: NavController, paymentId: Long, vm: LedgerViewModel
     val s by vm.state.collectAsStateWithLifecycle()
     val p = s.payment(paymentId)
     val c = BlTheme.colors
-    var reason by remember { mutableStateOf("") }
+    var reason by rememberSaveable { mutableStateOf("") }
     val after = remember(s.finance, paymentId) { if (p != null) vm.projectedWithout(paymentId) else null }
     BlDialogFrame(onDismiss = { nav.popBackStack() }, icon = "delete_forever", iconTint = c.primary) {
         if (p == null || after == null) {

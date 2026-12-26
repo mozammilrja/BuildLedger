@@ -171,7 +171,7 @@ fun AttendanceExportScreen(nav: NavController, vm: AttendanceExportViewModel = h
         }
         ATTENDANCE_FORMATS.forEach { (f, icon) ->
             val sel = f.first == format
-            BlCard(Modifier.fillMaxWidth(), onClick = { vm.setFormat(f.first) }, borderColor = if (sel) c.onSurfaceSecondary else c.border, padding = PaddingValues(BlSpace.md)) {
+            BlCard(Modifier.fillMaxWidth(), onClick = { vm.setFormat(f.first) }, selected = sel, borderColor = if (sel) c.onSurfaceSecondary else c.border, padding = PaddingValues(BlSpace.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BlIcon(icon, size = 22.dp)
                     Spacer(Modifier.width(BlSpace.md))

@@ -40,6 +40,7 @@ import com.buildledger.core.model.Money
 import com.buildledger.core.model.PaymentType
 import com.buildledger.core.model.ReconciliationStatus
 import com.buildledger.core.model.VerificationStatus
+import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -137,6 +138,7 @@ class LedgerViewModel @Inject constructor(
     private val finance: FinanceRepository,
     time: TimeSource,
 ) : ViewModel() {
+    private val storing = Storing()
     val today: LocalDate = time.today()
     val state: StateFlow<LedgerSnapshot> = data.snapshot().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LedgerSnapshot(today = today))
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -160,7 +162,7 @@ class LedgerViewModel @Inject constructor(
         viewModelScope.launch { report(ledger.resolveIssue(id, status, note.trim()), "Marked ${status.label.lowercase()}", then) }
 
     fun recordRecovery(advanceId: Long, amount: Money, epochDay: Long, note: String, then: () -> Unit) =
-        viewModelScope.launch { report(ledger.recordRecovery(advanceId, amount.paise, epochDay, note.trim()), "Recovery recorded", then) }
+        viewModelScope.launch { storing.once("recordRecovery") { report(ledger.recordRecovery(advanceId, amount.paise, epochDay, note.trim()), "Recovery recorded", then) } }
 
     fun setBudget(categoryId: Long, amount: Money, then: () -> Unit) = viewModelScope.launch {
         // 087 shows its figures from another ViewModel, so nothing may be collecting [state]: wait for real data, not its initial value.

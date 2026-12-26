@@ -71,7 +71,7 @@ fun EaseOfUseScreen(nav: NavController, vm: EaseViewModel = hiltViewModel()) {
 @Composable
 private fun Choice(title: String, hint: String?, on: Boolean, choose: () -> Unit) {
     val c = BlTheme.colors
-    BlCard(Modifier.fillMaxWidth().semantics { selected = on }, onClick = choose, borderColor = if (on) c.primary else c.border) {
+    BlCard(Modifier.fillMaxWidth(), onClick = choose, selected = on, borderColor = if (on) c.primary else c.border) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { BlText(title, BlTheme.type.titleMd); if (hint != null) BlText(hint, BlTheme.type.bodySm, color = c.onSurfaceSecondary) }
             if (on) BlIcon("check_circle", size = 22.dp, tint = c.primary, filled = true)

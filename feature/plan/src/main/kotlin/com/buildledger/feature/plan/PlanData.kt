@@ -24,6 +24,7 @@ import com.buildledger.core.designsystem.component.BlEmptyState
 import com.buildledger.core.designsystem.component.BlLoading
 import com.buildledger.core.designsystem.component.BlScreen
 import com.buildledger.core.model.Money
+import com.buildledger.core.ui.Storing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,6 +44,7 @@ data class PlanState(val loaded: Boolean = false, val plan: PlanSnapshot? = null
 /** Shared by all planning screens: the active project's plan, kept up to date, and what can be done with it. */
 @HiltViewModel
 class PlanViewModel @Inject constructor(@ApplicationContext private val context: Context, projects: ProjectRepository, val repo: PlanRepository, time: TimeSource) : ViewModel() {
+    private val storing = Storing()
     val today: LocalDate = time.today()
     @OptIn(ExperimentalCoroutinesApi::class)
     val state = projects.observeActiveProject().map { it?.id }.flatMapLatest { id -> if (id == null) flowOf(PlanState(true)) else repo.observe(id).map { PlanState(true, it) } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanState())
@@ -51,9 +53,9 @@ class PlanViewModel @Inject constructor(@ApplicationContext private val context:
     fun text(id: Int, vararg a: Any) = context.getString(id, *a)
     fun run(block: suspend () -> Unit) = viewModelScope.launch { block() }
     /** Errors by field; done only when it worked. */
-    fun <T> save(errors: (Map<String, String>) -> Unit, done: (T) -> Unit, block: suspend () -> Outcome<T>) = viewModelScope.launch {
+    fun <T> save(errors: (Map<String, String>) -> Unit, done: (T) -> Unit, block: suspend () -> Outcome<T>) = viewModelScope.launch { storing.once("save") {
         when (val r = block()) { is Outcome.Success -> { errors(emptyMap()); done(r.value) }; is Outcome.Invalid -> errors(r.errors); is Outcome.Failure -> messages.tryEmit(r.message) }
-    }
+    } }
 }
 
 /** Frame of every planning screen: loading, no project, messages. */

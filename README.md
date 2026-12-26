@@ -30,7 +30,7 @@ materials, bills, photos, measurements and reports.
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" alt="Plan and budget" width="30%" />
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/9.png" alt="Reports" width="30%" />
 
-<sub>Sample data. Screenshots of 2.0.0.</sub>
+<sub>Sample data. Screenshots of BuildLedger 2.</sub>
 
 </div>
 
@@ -53,9 +53,9 @@ materials, bills, photos, measurements and reports.
 <h3>Android</h3>
 <p><sub>Android 12+ · ARM phones · English · about 30 MB</sub></p>
 
-<a href="https://github.com/mozammilrja/BuildLedger/releases/download/v2.0.0/buildledger-2.0.0-5.apk"><img src="https://img.shields.io/badge/Download_for_Android-APK_2.0.0-E32636?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Download BuildLedger 2.0.0 for Android (APK)" height="48" /></a>
+<a href="https://github.com/mozammilrja/BuildLedger/releases/download/v2.0.1/buildledger-2.0.1-6.apk"><img src="https://img.shields.io/badge/Download_for_Android-APK_2.0.1-E32636?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Download BuildLedger 2.0.1 for Android (APK)" height="48" /></a>
 
-<p><sub><a href="https://github.com/mozammilrja/BuildLedger/releases/tag/v2.0.0">Release notes and checksum</a> · <a href="https://github.com/mozammilrja/BuildLedger/releases">All versions</a></sub></p>
+<p><sub><a href="https://github.com/mozammilrja/BuildLedger/releases/tag/v2.0.1">Release notes and checksum</a> · <a href="https://github.com/mozammilrja/BuildLedger/releases">All versions</a></sub></p>
 
 </div>
 

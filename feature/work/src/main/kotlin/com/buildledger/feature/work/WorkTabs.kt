@@ -88,6 +88,7 @@ import com.buildledger.core.navigation.S208PhotoDetailViewer
 import com.buildledger.core.ui.CameraCapture
 import com.buildledger.core.ui.LocalImage
 import com.buildledger.core.ui.inr
+import com.buildledger.core.ui.rememberOpen
 import com.buildledger.core.ui.viewFile
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
@@ -235,7 +236,7 @@ data class MaterialUse(val lines: List<MaterialLine>, val movements: List<StockM
 fun WorkMaterialsTabScreen(nav: NavController, vm: AccountViewModel = hiltViewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
     val use by vm.materialUse.collectAsStateWithLifecycle()
-    var sheet by remember { mutableStateOf(false) }
+    var sheet by rememberSaveable { mutableStateOf(false) }
     val c = BlTheme.colors
     val s = st
     AccountScaffold("Materials", s?.title, 3, vm.accountId, nav, actions = { BlIconButton("add", "Record material use") { sheet = true } }) {
@@ -275,8 +276,8 @@ fun WorkMaterialsTabScreen(nav: NavController, vm: AccountViewModel = hiltViewMo
 @Composable
 private fun MaterialUseSheet(vm: AccountViewModel, onDismiss: () -> Unit) {
     val stock by vm.stock.collectAsStateWithLifecycle()
-    var material by remember { mutableStateOf<com.buildledger.core.data.repo.StockLevel?>(null) }
-    var qty by remember { mutableStateOf("") }
+    var material by rememberOpen(stock) { it.material.id }
+    var qty by rememberSaveable { mutableStateOf("") }
     var date by rememberSaveable { mutableStateOf<LocalDate?>(vm.today) }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     BlBottomSheet("Record material use", onDismiss) {
@@ -366,9 +367,9 @@ private fun PaymentRow(p: PaymentEntity, reversed: Boolean, onClick: () -> Unit)
 fun WorkProgressTabScreen(nav: NavController, vm: AccountViewModel = hiltViewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
     val stages by vm.stages.collectAsStateWithLifecycle()
-    var completion by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<WorkProgressEntity?>(null) }
-    var adding by remember { mutableStateOf(false) }
+    var completion by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberOpen(stages) { it.id }
+    var adding by rememberSaveable { mutableStateOf(false) }
     val c = BlTheme.colors
     val s = st
     AccountScaffold("Progress", s?.title, 5, vm.accountId, nav, actions = { BlIconButton("add", "Add stage") { adding = true } }) {
@@ -402,7 +403,7 @@ fun WorkProgressTabScreen(nav: NavController, vm: AccountViewModel = hiltViewMod
     if (completion && s != null) PercentSheet("Work completed", s.account.progressPercent, { completion = false }) { v, fail -> vm.setCompletion(v) { err -> if (err == null) completion = false else fail(err) } }
     editing?.let { p -> PercentSheet(p.stage, p.percent, { editing = null }) { v, fail -> vm.setStage(p, v) { err -> if (err == null) editing = null else fail(err) } } }
     if (adding) {
-        var name by remember { mutableStateOf("") }
+        var name by rememberSaveable { mutableStateOf("") }
         var error by remember { mutableStateOf<String?>(null) }
         BlBottomSheet("Add stage", { adding = false }) {
             SheetBody {
@@ -484,7 +485,7 @@ private fun sizeLabel(bytes: Long): String = when {
 fun WorkDocumentsTabScreen(nav: NavController, vm: AccountViewModel = hiltViewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
     val all by vm.attachments.collectAsStateWithLifecycle()
-    var pending by remember { mutableStateOf<Uri?>(null) }
+    var pending by rememberSaveable { mutableStateOf<Uri?>(null) }
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -524,8 +525,8 @@ fun WorkDocumentsTabScreen(nav: NavController, vm: AccountViewModel = hiltViewMo
 
 @Composable
 private fun DocumentSheet(onDismiss: () -> Unit, onSave: (AttachmentKind, String) -> Unit) {
-    var kind by remember { mutableStateOf(AttachmentKind.AGREEMENT) }
-    var caption by remember { mutableStateOf("") }
+    var kind by rememberSaveable { mutableStateOf(AttachmentKind.AGREEMENT) }
+    var caption by rememberSaveable { mutableStateOf("") }
     BlBottomSheet("Save document", onDismiss) {
         SheetBody {
             BlDropdown(AttachmentKind.entries.filter { it != AttachmentKind.PHOTO }, kind, { it.label }, { kind = it }, fieldLabel = "Type")

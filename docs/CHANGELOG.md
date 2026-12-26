@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.0.1 (6)
+The first public version of BuildLedger 2. It corrects what the checks on a real phone (Nothing Phone (2a), Android 17) and a test that presses every button of every screen found in 2.0.0. Same key, installs over
+2.0.0 and keeps the data. Database version 12, unchanged.
+- **The Home button leads home again.** After opening something from Home (Attend, "View all", Projects), pressing Home did nothing, and even by way of another tab it brought back the screen that had just been
+  left. In every version since 1.0.0.
+- **Forms keep what you typed when Android closes the app in the background,** for example while you look something up in another app: payments, advances, settlements, expenses, contracts, attendance, workers, contractors,
+  projects, buildings, floors, rooms, work accounts, and the windows that open on top of a screen. Until now some came back empty, and in others the dates silently became today or a choice was gone. Filters and the month in the attendance calendar are kept too. Passwords and PINs are never kept.
+- **Something you were just saving is recorded once,** even if the app was closed at that very moment and you press Save again: payments, expenses, purchases, advances, stock, one question at a time.
+- **"Fix by" of a snag and "Expected delivery" of an order** showed today although no date was set, and none was saved. They are empty until you choose one.
+- **Screen readers say which option is chosen:** filters, payment method, attendance, lists, export format, pricing, theme, day in the calendar, and what is ticked off. Until now only the colour or a sign showed it. Days in
+  calendars are read as dates ("26/12/2026, full day").
+- **Voice entry listens in the English your phone has.** It asked for Indian English only and gave up when just British or American English was installed.
+- About says correctly that photos and documents are encrypted by BuildLedger itself (they are, since 1.1.0). Prices are per "bag", not per "bags". A little more room between text and switches.
+
 ## 2.0.0 (5)
 Contains everything planned for 1.5.0 to 1.9.0. Database version 12.
 - **New signing key, new package `com.buildledger.home`, new name "BuildLedger 2".** The password of the first key is lost. 2.0.0 installs beside 1.x; records move once by backup (`DATA_MIGRATION.md`).

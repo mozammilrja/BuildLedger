@@ -76,6 +76,7 @@ import com.buildledger.core.designsystem.component.BlText
 import com.buildledger.core.designsystem.component.BlTextField
 import com.buildledger.core.designsystem.component.FieldStyle
 import com.buildledger.core.designsystem.component.blClickable
+import com.buildledger.core.designsystem.component.blToggleable
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.StockMovementType
@@ -97,7 +98,9 @@ import com.buildledger.core.navigation.S172AddTileRoomEntry
 import com.buildledger.core.navigation.S173TileDeliveryBreakage
 import com.buildledger.core.navigation.S174FilterTileSchedule
 import com.buildledger.core.navigation.S179RecordMaterialPurchase
+import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
+import com.buildledger.core.ui.rememberOpen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -151,6 +154,7 @@ class TilesViewModel @Inject constructor(
     private val site: SiteRepository,
     private val time: TimeSource,
 ) : ViewModel() {
+    private val storing = Storing()
     val today: LocalDate get() = time.today()
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
@@ -177,10 +181,10 @@ class TilesViewModel @Inject constructor(
 
     fun ensureChecklist() = viewModelScope.launch { state.value.projectId.takeIf { it > 0 }?.let { site.ensureChecklist(it, "tiling", TILING_CHECKLIST) } }
     fun toggle(i: ChecklistItemEntity, checked: Boolean) = viewModelScope.launch { site.toggleChecklist(i, checked) }
-    fun addChecklistItem(text: String) = viewModelScope.launch { if (text.isNotBlank()) site.addChecklistItem(state.value.projectId, "tiling", text, state.value.checklist.size) }
+    fun addChecklistItem(text: String) = viewModelScope.launch { storing.once("addChecklistItem") { if (text.isNotBlank()) site.addChecklistItem(state.value.projectId, "tiling", text, state.value.checklist.size) } }
 
-    fun saveTile(t: TileCatalogEntity, done: (Outcome<Long>) -> Unit) = viewModelScope.launch { done(materials.saveTile(t)) }
-    fun saveEntry(e: TileRoomEntryEntity, done: (Outcome<Long>) -> Unit) = viewModelScope.launch { done(materials.saveTileEntry(e.copy(projectId = state.value.projectId))) }
+    fun saveTile(t: TileCatalogEntity, done: (Outcome<Long>) -> Unit) = viewModelScope.launch { storing.once("saveTile") { done(materials.saveTile(t)) } }
+    fun saveEntry(e: TileRoomEntryEntity, done: (Outcome<Long>) -> Unit) = viewModelScope.launch { storing.once("saveEntry") { done(materials.saveTileEntry(e.copy(projectId = state.value.projectId))) } }
     fun deleteEntry(e: TileRoomEntryEntity, then: () -> Unit) = viewModelScope.launch { materials.deleteTileEntry(e); then() }
     suspend fun entry(id: Long) = materials.tileEntry(id)
 
@@ -195,7 +199,7 @@ class TilesViewModel @Inject constructor(
     }
 
     /** 173: records a delivery lot (batch/shade). Broken boxes become OUT_DAMAGED stock movements — stock only, never cost. */
-    fun saveBatch(b: TileBatchEntity, tile: TileCatalogEntity, done: (Outcome<Long>) -> Unit) = viewModelScope.launch {
+    fun saveBatch(b: TileBatchEntity, tile: TileCatalogEntity, done: (Outcome<Long>) -> Unit) = viewModelScope.launch { storing.once("saveBatch") {
         val r = materials.saveBatch(b.copy(projectId = state.value.projectId))
         if (r is Outcome.Success && b.id == 0L && b.boxesBroken > 0) {
             val m = materials.materialByName(state.value.projectId, tileMaterialName(tile.name, tile.lengthMm, tile.widthMm))
@@ -204,23 +208,23 @@ class TilesViewModel @Inject constructor(
                 .let { if (it is Outcome.Invalid) messages.tryEmit("Batch saved. Breakage not deducted from stock: ${it.errors.values.first()}") }
         }
         done(r)
-    }
+    } }
 
     /** Return boxes to the supplier: stock movement only (the refund, if any, is recorded as a supplier refund payment). */
-    fun returnBoxes(tile: TileCatalogEntity, boxes: Int, note: String, done: (Outcome<Long>) -> Unit) = viewModelScope.launch {
+    fun returnBoxes(tile: TileCatalogEntity, boxes: Int, note: String, done: (Outcome<Long>) -> Unit) = viewModelScope.launch { storing.once("returnBoxes") {
         val m = materials.materialByName(state.value.projectId, tileMaterialName(tile.name, tile.lengthMm, tile.widthMm))
             ?: return@launch done(Outcome.Invalid("tile", "Record a purchase of this tile first"))
         done(materials.recordMovement(StockMovementEntity(materialId = m.id, type = StockMovementType.OUT_RETURN_TO_SUPPLIER, quantity = BigDecimal(boxes),
             epochDay = time.today().toEpochDay(), notes = note.ifBlank { "Returned to supplier" }, createdAt = 0), state.value.projectId))
-    }
+    } }
 
     /** Consumption for a room: stock movement only (the purchase already counted as cost). */
-    fun consume(tile: TileCatalogEntity, boxes: Int, room: String, done: (Outcome<Long>) -> Unit) = viewModelScope.launch {
+    fun consume(tile: TileCatalogEntity, boxes: Int, room: String, done: (Outcome<Long>) -> Unit) = viewModelScope.launch { storing.once("consume") {
         val m = materials.materialByName(state.value.projectId, tileMaterialName(tile.name, tile.lengthMm, tile.widthMm))
             ?: return@launch done(Outcome.Invalid("tile", "Record a purchase of this tile first"))
         done(materials.recordMovement(StockMovementEntity(materialId = m.id, type = StockMovementType.OUT_CONSUMPTION, quantity = BigDecimal(boxes),
             epochDay = time.today().toEpochDay(), notes = "Laid in $room", createdAt = 0), state.value.projectId))
-    }
+    } }
 }
 
 @Composable
@@ -233,7 +237,7 @@ private fun Messages(vm: TilesViewModel, snack: SnackbarHostState) { LaunchedEff
 fun TilesHubScreen(nav: NavController, vm: TilesViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
-    var catalogue by remember { mutableStateOf<TileCatalogEntity?>(null) }
+    var catalogue by rememberOpen(s.tiles, ::newTile) { it.id }
     BlScreen("Tiles & flooring", subtitle = "${s.projectName} • ${IndianFormat.quantity(s.totalArea)} sq ft", onBack = { nav.popBackStack() },
         actions = { BlIconButton("list_alt", "Tile schedule") { nav.navigate(S167RoomByRoomTileSchedule) } }) {
         BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S167RoomByRoomTileSchedule) }) {
@@ -298,14 +302,14 @@ private fun newTile() = TileCatalogEntity(name = "", lengthMm = 600, widthMm = 6
 
 @Composable
 private fun TileSheet(vm: TilesViewModel, t: TileCatalogEntity, onDone: () -> Unit) {
-    var name by remember { mutableStateOf(t.name) }
-    var brand by remember { mutableStateOf(t.brand) }
-    var length by remember { mutableStateOf(t.lengthMm.toString()) }
-    var width by remember { mutableStateOf(t.widthMm.toString()) }
-    var pcs by remember { mutableStateOf(t.piecesPerBox.toString()) }
-    var rate by remember { mutableStateOf(if (t.ratePerBoxPaise > 0) IndianFormat.rupees(Money(t.ratePerBoxPaise), symbol = false) else "") }
-    var finish by remember { mutableStateOf(t.finish) }
-    var surface by remember { mutableStateOf(t.surface) }
+    var name by rememberSaveable { mutableStateOf(t.name) }
+    var brand by rememberSaveable { mutableStateOf(t.brand) }
+    var length by rememberSaveable { mutableStateOf(t.lengthMm.toString()) }
+    var width by rememberSaveable { mutableStateOf(t.widthMm.toString()) }
+    var pcs by rememberSaveable { mutableStateOf(t.piecesPerBox.toString()) }
+    var rate by rememberSaveable { mutableStateOf(if (t.ratePerBoxPaise > 0) IndianFormat.rupees(Money(t.ratePerBoxPaise), symbol = false) else "") }
+    var finish by rememberSaveable { mutableStateOf(t.finish) }
+    var surface by rememberSaveable { mutableStateOf(t.surface) }
     var error by remember { mutableStateOf<String?>(null) }
     BlBottomSheet(if (t.id == 0L) "Add tile to catalogue" else "Edit tile", onDismiss = onDone) {
         Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
@@ -395,8 +399,8 @@ fun TileFilterSheet(nav: NavController, vm: TilesViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val prev = nav.previousBackStackEntry?.savedStateHandle
     val current = (prev?.get<String>(TILE_FILTER) ?: "").split("|")
-    var surface by remember { mutableStateOf(current.getOrNull(0) ?: "") }
-    var finish by remember { mutableStateOf(current.getOrNull(1) ?: "") }
+    var surface by rememberSaveable { mutableStateOf(current.getOrNull(0) ?: "") }
+    var finish by rememberSaveable { mutableStateOf(current.getOrNull(1) ?: "") }
     BlScreen("Filter tile schedule", subtitle = "By surface & finish", onBack = { nav.popBackStack() }, bottomBar = {
         BlButton("Reset", Modifier.weight(1f), style = BlButtonStyle.SECONDARY) { prev?.set(TILE_FILTER, ""); nav.popBackStack() }
         BlButton("Apply Filters", Modifier.weight(1.4f)) { prev?.set(TILE_FILTER, if (surface.isBlank() && finish.isBlank()) "" else "$surface|$finish"); nav.popBackStack() }
@@ -579,7 +583,7 @@ fun TilingChecklistScreen(nav: NavController, vm: TilesViewModel = hiltViewModel
     val c = BlTheme.colors
     BlListScreen("Site readiness", subtitle = "Before tile laying • ${s.checklist.count { it.checked }}/${s.checklist.size} done", onBack = { nav.popBackStack() }) {
         items(s.checklist, key = { it.id }) { item ->
-            BlCard(Modifier.fillMaxWidth().blClickable { vm.toggle(item, !item.checked) }, padding = PaddingValues(BlSpace.md)) {
+            BlCard(Modifier.fillMaxWidth().blToggleable(item.checked) { vm.toggle(item, it) }, padding = PaddingValues(BlSpace.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BlIcon(if (item.checked) "check_box" else "check_box_outline_blank", size = 22.dp, tint = if (item.checked) c.success else c.onSurfaceSecondary, filled = item.checked)
                     Spacer(Modifier.width(BlSpace.md))
@@ -606,9 +610,9 @@ fun TilingChecklistScreen(nav: NavController, vm: TilesViewModel = hiltViewModel
 fun TileDeliveryScreen(nav: NavController, vm: TilesViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }; Messages(vm, snack)
-    var addFor by remember { mutableStateOf<TileCatalogEntity?>(null) }
+    var addFor by rememberOpen(s.tiles) { it.id }
     var chooseTile by remember { mutableStateOf(false) }
-    var returnFor by remember { mutableStateOf<TileCatalogEntity?>(null) }
+    var returnFor by rememberOpen(s.tiles) { it.id }
     val c = BlTheme.colors
     BlListScreen("Breakage log", subtitle = "Delivery inspection", onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { BlIconButton("add", "Log delivery lot", primary = true) { if (s.tiles.size == 1) addFor = s.tiles.first() else chooseTile = true } }) {
@@ -657,9 +661,9 @@ fun TileDeliveryScreen(nav: NavController, vm: TilesViewModel = hiltViewModel())
         }
     }
     addFor?.let { t ->
-        var batch by remember { mutableStateOf("") }; var shade by remember { mutableStateOf("") }
-        var received by remember { mutableStateOf("") }; var brokenBoxes by remember { mutableStateOf("0") }; var brokenPcs by remember { mutableStateOf("0") }
-        var date by rememberSaveable { mutableStateOf(vm.today) }; var note by remember { mutableStateOf("") }; var err by remember { mutableStateOf<String?>(null) }
+        var batch by rememberSaveable { mutableStateOf("") }; var shade by rememberSaveable { mutableStateOf("") }
+        var received by rememberSaveable { mutableStateOf("") }; var brokenBoxes by rememberSaveable { mutableStateOf("0") }; var brokenPcs by rememberSaveable { mutableStateOf("0") }
+        var date by rememberSaveable { mutableStateOf(vm.today) }; var note by rememberSaveable { mutableStateOf("") }; var err by remember { mutableStateOf<String?>(null) }
         BlBottomSheet("Log delivery lot — ${t.name}", onDismiss = { addFor = null }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
@@ -686,7 +690,7 @@ fun TileDeliveryScreen(nav: NavController, vm: TilesViewModel = hiltViewModel())
         }
     }
     returnFor?.let { t ->
-        var boxes by remember { mutableStateOf("") }; var note by remember { mutableStateOf("") }; var err by remember { mutableStateOf<String?>(null) }
+        var boxes by rememberSaveable { mutableStateOf("") }; var note by rememberSaveable { mutableStateOf("") }; var err by remember { mutableStateOf<String?>(null) }
         BlBottomSheet("Return boxes — ${t.name}", onDismiss = { returnFor = null }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
                 BlTextField(boxes, { boxes = it }, label = "Boxes returned", style = FieldStyle.MONO, keyboardType = KeyboardType.Number)

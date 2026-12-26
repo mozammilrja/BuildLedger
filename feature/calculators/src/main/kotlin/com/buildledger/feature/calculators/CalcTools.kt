@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -97,6 +98,7 @@ import com.buildledger.core.reporting.ReportExporter
 import com.buildledger.core.reporting.ReportSection
 import com.buildledger.core.ui.CalculatorForm
 import com.buildledger.core.ui.inr
+import com.buildledger.core.ui.rememberOpen
 import com.buildledger.core.ui.shareFile
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -516,7 +518,8 @@ fun UnitSettingsScreen(nav: NavController, vm: CalcToolsViewModel = hiltViewMode
 fun WastageDefaultsScreen(nav: NavController, vm: CalcToolsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }; ToolsMessages(vm, snack)
-    var draft by remember(s.loaded) { mutableStateOf(s.wastage) }
+    // Only what was typed is kept; the rest is what is stored.
+    var typed by rememberSaveable { mutableStateOf(mapOf<String, String>()) }; val draft = WastageKind.entries.fold(s.wastage) { w, k -> typed[k.name]?.let { w.with(k, it) } ?: w }
     var error by remember { mutableStateOf<String?>(null) }
     BlScreen("Wastage & mix defaults", subtitle = "Offline presets", onBack = { nav.popBackStack() }, snackbar = snack, bottomBar = {
         BlButton("Save defaults", Modifier.fillMaxWidth()) {
@@ -525,7 +528,7 @@ fun WastageDefaultsScreen(nav: NavController, vm: CalcToolsViewModel = hiltViewM
         }
     }) {
         WastageKind.entries.forEach { k ->
-            BlTextField(draft.get(k), { draft = draft.with(k, it) }, label = k.label, suffix = "%", style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal)
+            BlTextField(draft.get(k), { typed = typed + (k.name to it) }, label = k.label, suffix = "%", style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal)
         }
         error?.let { BlText(it, BlTheme.type.bodySm, color = BlTheme.colors.error) }
         BlText("These prefill wastage inputs in the calculators. You can still change them per calculation.", BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary)
@@ -535,27 +538,27 @@ fun WastageDefaultsScreen(nav: NavController, vm: CalcToolsViewModel = hiltViewM
 @Composable
 fun RatePresetsScreen(nav: NavController, vm: CalcToolsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
-    var editing by remember { mutableStateOf<RatePreset?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }; val editing = editingId?.let { id -> s.presets.firstOrNull { it.id == id } ?: RatePreset(id, "", "", "sq ft", 0) }.takeIf { s.loaded }
     var toDelete by remember { mutableStateOf<RatePreset?>(null) }
     BlListScreen("Rate presets", subtitle = "Local contractor & material rates", onBack = { nav.popBackStack() },
-        actions = { BlIconButton("add", "Add rate preset", primary = true) { editing = RatePreset(UUID.randomUUID().toString(), "", "", "sq ft", 0) } }) {
+        actions = { BlIconButton("add", "Add rate preset", primary = true) { editingId = UUID.randomUUID().toString() } }) {
         if (s.loaded && s.presets.isEmpty()) item {
             BlEmptyState("currency_rupee", "No rate presets", "Save the rates you use often (labour per sq ft, cement per bag). Calculators offer them as one-tap fills.",
-                primaryAction = "Add rate preset", onPrimary = { editing = RatePreset(UUID.randomUUID().toString(), "", "", "sq ft", 0) })
+                primaryAction = "Add rate preset", onPrimary = { editingId = UUID.randomUUID().toString() })
         }
         items(s.presets, key = { it.id }) { p ->
-            BlListCard(p.name, subtitle = p.note.ifBlank { null }, trailing = "${Money(p.ratePaise).inr()} / ${p.unit}", onClick = { editing = p })
+            BlListCard(p.name, subtitle = p.note.ifBlank { null }, trailing = "${Money(p.ratePaise).inr()} / ${p.unit}", onClick = { editingId = p.id })
         }
     }
     editing?.let { p ->
-        var name by remember(p.id) { mutableStateOf(p.name) }
-        var note by remember(p.id) { mutableStateOf(p.note) }
-        var unit by remember(p.id) { mutableStateOf(p.unit) }
-        var rate by remember(p.id) { mutableStateOf(if (p.ratePaise > 0) RatePresets.rateText(p) else "") }
-        var boundCalc by remember(p.id) { mutableStateOf(p.calculatorKey) }
-        var boundField by remember(p.id) { mutableStateOf(p.fieldKey) }
+        var name by rememberSaveable(p.id) { mutableStateOf(p.name) }
+        var note by rememberSaveable(p.id) { mutableStateOf(p.note) }
+        var unit by rememberSaveable(p.id) { mutableStateOf(p.unit) }
+        var rate by rememberSaveable(p.id) { mutableStateOf(if (p.ratePaise > 0) RatePresets.rateText(p) else "") }
+        var boundCalc by rememberSaveable(p.id) { mutableStateOf(p.calculatorKey) }
+        var boundField by rememberSaveable(p.id) { mutableStateOf(p.fieldKey) }
         var err by remember(p.id) { mutableStateOf<String?>(null) }
-        BlBottomSheet(if (p.name.isBlank()) "Add rate preset" else "Edit rate preset", onDismiss = { editing = null }) {
+        BlBottomSheet(if (p.name.isBlank()) "Add rate preset" else "Edit rate preset", onDismiss = { editingId = null }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
                 BlTextField(name, { name = it }, label = "Name", required = true, placeholder = "e.g. Wall plastering labour")
                 BlTextField(note, { note = it }, label = "Note", placeholder = "e.g. Account D standard")
@@ -573,14 +576,14 @@ fun RatePresetsScreen(nav: NavController, vm: CalcToolsViewModel = hiltViewModel
                     { boundField = it }, fieldLabel = "Field", placeholder = "Choose field")
                 err?.let { BlText(it, BlTheme.type.bodySm, color = BlTheme.colors.error) }
                 Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
-                    if (s.presets.any { it.id == p.id }) BlButton("Delete", Modifier.weight(1f), style = BlButtonStyle.OUTLINED) { toDelete = p; editing = null }
+                    if (s.presets.any { it.id == p.id }) BlButton("Delete", Modifier.weight(1f), style = BlButtonStyle.OUTLINED) { toDelete = p; editingId = null }
                     BlButton("Save", Modifier.weight(1f)) {
                         val m = Money.parse(rate)
                         err = when { name.isBlank() -> "Enter a name"; m == null || !m.isPositive -> "Enter a rate greater than ₹0"; boundCalc.isNotBlank() && boundField.isBlank() -> "Choose the calculator field"; else -> null }
                         if (err == null) {
                             vm.savePresets(s.presets.filterNot { it.id == p.id } + p.copy(name = name.trim(), note = note.trim(), unit = unit, ratePaise = m!!.paise,
                                 calculatorKey = boundCalc, fieldKey = if (boundCalc.isBlank()) "" else boundField))
-                            editing = null
+                            editingId = null
                         }
                     }
                 }
@@ -632,14 +635,16 @@ fun SaveToWorkAccountScreen(nav: NavController, calculationId: Long, vm: CalcToo
     val calc = s.calculations.firstOrNull { it.id == calculationId }
     val calculator = calc?.let { CalculatorRegistry.byKey(it.calculatorKey) }
     val result = remember(calc?.inputsJson) { calculator?.let { (it.calculate(CalcInputs.engineValues(it, CalcInputs.decode(calc.inputsJson))) as? CalcOutcome.Success)?.result } }
-    var account by remember { mutableStateOf<WorkAccountEntity?>(null) }
-    var room by remember { mutableStateOf<RoomEntity?>(null) }
+    var account by rememberOpen(s.accounts) { it.id }
+    var room by rememberOpen(s.rooms) { it.id }
     var title by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var confirmAgain by remember { mutableStateOf(false) }
-    LaunchedEffect(calc?.id) { if (calc != null && title.isBlank()) title = calc.title; CalcInputs.decode(calc?.inputsJson)[CalcInputs.ROOM_ID]?.toLongOrNull()?.let { id -> room = s.rooms.firstOrNull { it.id == id } } }
+    var loaded by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(calc?.id) { if (calc == null || loaded) return@LaunchedEffect; loaded = true   // what was changed on this screen meanwhile stays
+        title = calc.title; CalcInputs.decode(calc.inputsJson)[CalcInputs.ROOM_ID]?.toLongOrNull()?.let { id -> room = s.rooms.firstOrNull { it.id == id } } }
     val c = BlTheme.colors
     val measuredUnit = result?.quantityUnit ?: calculator?.resultUnit.orEmpty()
     fun save(a: WorkAccountEntity) {
@@ -762,8 +767,8 @@ fun PlasteringDeductionsScreen(nav: NavController) {
     val values = remember { CalcInputs.decode(prev?.get<String>(DEDUCTIONS_SOURCE)) }
     val unit = CalcInputs.lengthUnit(values)
     val initial = remember { Openings.decode(values[CalcInputs.OPENINGS]) }
-    var list by remember { mutableStateOf(initial) }
-    var editing by remember { mutableStateOf<Int?>(null) }
+    var list by rememberSaveable(stateSaver = Saver(save = { Openings.encode(it) }, restore = { Openings.decode(it) })) { mutableStateOf(initial) }
+    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
     val total = Openings.total(list, unit)
     val c = BlTheme.colors
     fun dimText(v: String) = if (unit == LengthUnit.METRES) "$v m" else v
@@ -796,8 +801,8 @@ fun PlasteringDeductionsScreen(nav: NavController) {
     }
     editing?.let { i ->
         val o = list.getOrNull(i) ?: run { editing = null; return@let }
-        var label by remember(i) { mutableStateOf(o.label) }; var count by remember(i) { mutableStateOf(o.count) }
-        var height by remember(i) { mutableStateOf(o.height) }; var width by remember(i) { mutableStateOf(o.width) }
+        var label by rememberSaveable(i) { mutableStateOf(o.label) }; var count by rememberSaveable(i) { mutableStateOf(o.count) }
+        var height by rememberSaveable(i) { mutableStateOf(o.height) }; var width by rememberSaveable(i) { mutableStateOf(o.width) }
         val dim = if (unit == LengthUnit.METRES) "m" else "ft"
         BlBottomSheet(if (o.label.isBlank()) "Add opening" else "Edit ${o.label}", onDismiss = { editing = null }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {

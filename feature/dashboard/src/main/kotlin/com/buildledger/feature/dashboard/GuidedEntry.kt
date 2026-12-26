@@ -30,7 +30,6 @@ import com.buildledger.core.common.TimeSource
 import com.buildledger.core.data.repo.FinanceRepository
 import com.buildledger.core.data.repo.LedgerRepository
 import com.buildledger.core.data.repo.ProjectRepository
-import com.buildledger.core.data.sync.newOperationId
 import com.buildledger.core.database.entity.ExpenseEntity
 import com.buildledger.core.database.entity.PaymentEntity
 import com.buildledger.core.designsystem.BlTheme
@@ -55,6 +54,7 @@ import com.buildledger.core.navigation.S075PaymentDetail
 import com.buildledger.core.navigation.S094ExpenseDetail
 import com.buildledger.core.navigation.S269GuidedEntry
 import com.buildledger.core.navigation.navigateReplacing
+import com.buildledger.core.ui.KeptForm
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -91,8 +91,11 @@ class GuidedViewModel @Inject constructor(handle: SavedStateHandle, projects: Pr
     val today: LocalDate = time.today()
     val steps = if (payment) listOf(GuideStep.WORK, GuideStep.AMOUNT, GuideStep.HOW, GuideStep.WHEN, GuideStep.CHECK) else listOf(GuideStep.WHAT, GuideStep.KIND, GuideStep.AMOUNT, GuideStep.HOW, GuideStep.WHEN, GuideStep.CHECK)
     /** One per entry: tapping twice records once. */
-    private val operationId = newOperationId()
-    private val _s = MutableStateFlow(GuidedState(steps.first())); val state = _s.asStateFlow()
+    private val kept = KeptForm(handle); private val operationId = kept.operationId
+    private val _s = MutableStateFlow(GuidedState(steps.first()).let { f -> kept.entries?.let { e -> f.copy(step = e.choice("step", f.step), accountId = e.id("account") ?: 0, what = e.text("what", ""), category = e["category"]?.let { n -> ExpenseCategory.entries.firstOrNull { it.name == n } }, amount = e.text("amount", ""),
+        mode = e["mode"]?.let { n -> PaymentMode.entries.firstOrNull { it.name == n } }, date = e.date("date"), correcting = e.yes("correcting", false), savedId = e.id("saved") ?: 0) } ?: f }); val state = _s.asStateFlow()
+    init { viewModelScope.launch { kept.recorded(ledger::recorded)?.let { id -> _s.update { it.copy(step = GuideStep.SAVED, savedId = id) } } } }
+    init { kept.keep(viewModelScope, _s) { mapOf("step" to it.step.name, "account" to it.accountId, "what" to it.what, "category" to it.category?.name, "amount" to it.amount, "mode" to it.mode?.name, "date" to it.date, "correcting" to it.correcting, "saved" to it.savedId) } }
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 2)
     @OptIn(ExperimentalCoroutinesApi::class)
     val data = projects.observeActiveProject().flatMapLatest { p ->

@@ -97,6 +97,8 @@ import com.buildledger.core.navigation.S218ExportDocumentSheet
 import com.buildledger.core.navigation.S219DeleteDocumentDialog
 import com.buildledger.core.navigation.S222OfflineBillOcrScanner
 import com.buildledger.core.ui.LocalImage
+import com.buildledger.core.ui.Storing
+import com.buildledger.core.ui.rememberOpen
 import com.buildledger.core.ui.shareFile
 import com.buildledger.core.ui.viewFile
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -149,6 +151,7 @@ class VaultViewModel @Inject constructor(
     private val vault: VaultRepository,
     private val time: TimeSource,
 ) : ViewModel() {
+    private val storing = Storing()
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val today: LocalDate get() = time.today()
 
@@ -167,7 +170,7 @@ class VaultViewModel @Inject constructor(
      * stored once per project: if it already has document details it is opened instead of duplicated; otherwise the
      * existing attachment takes the chosen type and link and gets these details.
      */
-    fun attach(uri: Uri, kind: AttachmentKind, doc: DocumentEntity, owner: Pair<OwnerType, Long>?, done: (Long, AttachmentKind) -> Unit) = viewModelScope.launch {
+    fun attach(uri: Uri, kind: AttachmentKind, doc: DocumentEntity, owner: Pair<OwnerType, Long>?, done: (Long, AttachmentKind) -> Unit) = viewModelScope.launch { storing.once("attach") {
         val pid = state.value.project?.id ?: return@launch run { messages.tryEmit("Create a project first") }
         when (val r = vault.importUri(uri, pid, kind, doc.title.trim(), owner)) {
             is Outcome.Success -> {
@@ -192,11 +195,11 @@ class VaultViewModel @Inject constructor(
             is Outcome.Invalid -> messages.tryEmit(r.errors.values.first())
             is Outcome.Failure -> messages.tryEmit(r.message)
         }
-    }
+    } }
 
-    fun saveDocument(d: DocumentEntity, done: () -> Unit) = viewModelScope.launch {
+    fun saveDocument(d: DocumentEntity, done: () -> Unit) = viewModelScope.launch { storing.once("saveDocument") {
         when (val r = vault.saveDocument(d)) { is Outcome.Success -> done(); is Outcome.Invalid -> messages.tryEmit(r.errors.values.first()); is Outcome.Failure -> messages.tryEmit(r.message) }
-    }
+    } }
 
     fun setGroup(ids: List<Long>, group: String, done: () -> Unit) = viewModelScope.launch {
         ids.mapNotNull { state.value.attachment(it) }.forEach { vault.update(it.copy(comparisonGroup = group.trim())) }; done()
@@ -293,7 +296,7 @@ fun BeforeAfterScreen(nav: NavController, vm: VaultViewModel = hiltViewModel()) 
     val groups = s.photos.filter { it.comparisonGroup.isNotBlank() }.groupBy { it.comparisonGroup }.filterValues { it.size >= 2 }
     var group by rememberSaveable { mutableStateOf("") }
     val current = groups[group] ?: groups.values.firstOrNull()
-    var creating by remember { mutableStateOf(false) }
+    var creating by rememberSaveable { mutableStateOf(false) }
     val c = BlTheme.colors
     BlScreen("Before & after", subtitle = current?.first()?.comparisonGroup ?: "Same spot, two dates", onBack = { nav.popBackStack() },
         actions = { BlIconButton("add", "New comparison") { creating = true } }) {
@@ -313,9 +316,9 @@ fun BeforeAfterScreen(nav: NavController, vm: VaultViewModel = hiltViewModel()) 
         }
     }
     if (creating) {
-        var name by remember { mutableStateOf("") }
-        var before by remember { mutableStateOf<AttachmentEntity?>(null) }
-        var after by remember { mutableStateOf<AttachmentEntity?>(null) }
+        var name by rememberSaveable { mutableStateOf("") }
+        var before by rememberOpen(s.photos) { it.id }
+        var after by rememberOpen(s.photos) { it.id }
         fun label(p: AttachmentEntity) = "${IndianFormat.date(p.day())} • ${p.caption.ifBlank { p.tags.ifBlank { "Photo #${p.id}" } }}"
         BlBottomSheet("New comparison", onDismiss = { creating = false }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
@@ -390,7 +393,7 @@ fun DocumentDetailScreen(nav: NavController, attachmentId: Long, vm: VaultViewMo
     val context = LocalContext.current
     val a = s.attachment(attachmentId)
     val d = s.doc(attachmentId)
-    var editing by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
     val c = BlTheme.colors
     BlScreen(d?.documentNumber?.ifBlank { null } ?: d?.title ?: a?.caption?.ifBlank { null } ?: "Document", subtitle = d?.partyName?.ifBlank { null } ?: a?.kind?.label,
         onBack = { nav.popBackStack() }, snackbar = snack, actions = {
@@ -424,14 +427,14 @@ fun DocumentDetailScreen(nav: NavController, attachmentId: Long, vm: VaultViewMo
 
 @Composable
 private fun DocumentSheet(a: AttachmentEntity, d: DocumentEntity?, s: VaultState, vm: VaultViewModel, onDone: () -> Unit) {
-    var title by remember { mutableStateOf(d?.title ?: a.caption) }
-    var number by remember { mutableStateOf(d?.documentNumber ?: "") }
-    var party by remember { mutableStateOf(d?.partyName ?: "") }
-    var amount by remember { mutableStateOf(d?.amountPaise?.let { java.math.BigDecimal.valueOf(it, 2).stripTrailingZeros().toPlainString() } ?: "") }
+    var title by rememberSaveable { mutableStateOf(d?.title ?: a.caption) }
+    var number by rememberSaveable { mutableStateOf(d?.documentNumber ?: "") }
+    var party by rememberSaveable { mutableStateOf(d?.partyName ?: "") }
+    var amount by rememberSaveable { mutableStateOf(d?.amountPaise?.let { java.math.BigDecimal.valueOf(it, 2).stripTrailingZeros().toPlainString() } ?: "") }
     var date by rememberSaveable { mutableStateOf(d?.epochDay?.let(LocalDate::ofEpochDay) ?: a.day()) }
-    var revision by remember { mutableStateOf(d?.revision ?: "") }
-    var signed by remember { mutableStateOf(d?.signed ?: false) }
-    var notes by remember { mutableStateOf(d?.notes ?: "") }
+    var revision by rememberSaveable { mutableStateOf(d?.revision ?: "") }
+    var signed by rememberSaveable { mutableStateOf(d?.signed ?: false) }
+    var notes by rememberSaveable { mutableStateOf(d?.notes ?: "") }
     BlBottomSheet("Document details", onDismiss = onDone) {
         Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
             DocumentFields(a.kind, title, { title = it }, number, { number = it }, party, { party = it }, amount, { amount = it }, date, { date = it }, revision, { revision = it }, signed, { signed = it }, notes, { notes = it })
@@ -671,7 +674,7 @@ fun VaultFilterScreen(nav: NavController, vm: VaultViewModel = hiltViewModel()) 
     val s by vm.state.collectAsStateWithLifecycle()
     val prev = nav.previousBackStackEntry?.savedStateHandle
     val cur = VaultFilter.decode(prev?.get<String>(VAULT_FILTER))
-    var stage by remember { mutableStateOf(cur.stage) }
+    var stage by rememberSaveable { mutableStateOf(cur.stage) }
     var from by rememberSaveable { mutableStateOf(cur.from?.let(LocalDate::ofEpochDay)) }
     var to by rememberSaveable { mutableStateOf(cur.to?.let(LocalDate::ofEpochDay)) }
     val stages = (PHOTO_STAGES + s.photos.flatMap { it.tags.split(',') }.map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("Account ") }).distinct()
@@ -681,8 +684,8 @@ fun VaultFilterScreen(nav: NavController, vm: VaultViewModel = hiltViewModel()) 
     }) {
         BlDropdown(listOf("") + stages, stage, { it.ifBlank { "All Stages" } }, { stage = it }, fieldLabel = "Construction Stage")
         Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
-            BlDateField(from ?: s.photos.lastOrNull()?.day() ?: vm.today, { from = it }, Modifier.weight(1f), label = "From", maxDate = vm.today)
-            BlDateField(to ?: vm.today, { to = it }, Modifier.weight(1f), label = "To", maxDate = vm.today)
+            BlDateField(from, { from = it }, Modifier.weight(1f), label = "From", maxDate = vm.today)
+            BlDateField(to, { to = it }, Modifier.weight(1f), label = "To", maxDate = vm.today)
         }
         if (from != null || to != null) BlButton("Clear dates", Modifier.fillMaxWidth(), style = BlButtonStyle.GHOST) { from = null; to = null }
     }

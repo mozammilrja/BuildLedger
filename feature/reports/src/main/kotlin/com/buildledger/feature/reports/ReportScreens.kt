@@ -16,8 +16,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -337,9 +339,9 @@ fun SettlementReportScreen(nav: NavController, vm: ReportsViewModel = hiltViewMo
 
 @Composable
 fun CustomReportScreen(nav: NavController) {
-    val chosen = remember { mutableStateListOf(ReportKind.PROJECT_SUMMARY, ReportKind.ACCOUNT_STATEMENT) }
-    var photos by remember { mutableStateOf(false) }
-    var photoCount by remember { mutableStateOf(12) }
+    val chosen = rememberSaveable(saver = listSaver(save = { l -> l.map { it.name } }, restore = { l -> l.map(ReportKind::valueOf).toMutableStateList() })) { mutableStateListOf(ReportKind.PROJECT_SUMMARY, ReportKind.ACCOUNT_STATEMENT) }
+    var photos by rememberSaveable { mutableStateOf(false) }
+    var photoCount by rememberSaveable { mutableStateOf(12) }
     BlScreen("Build PDF report", subtitle = "Offline generator", onBack = { nav.popBackStack() }, bottomBar = {
         BlButton("Generate Offline PDF", Modifier.weight(1f), enabled = chosen.isNotEmpty() || photos) {
             val kinds = ReportKind.entries.filter { it in chosen }.joinToString(",") { it.key }
@@ -362,7 +364,7 @@ const val CUSTOM_PREFIX = "custom:"
 fun ReportDateRangeScreen(nav: NavController, vm: ReportsViewModel = hiltViewModel()) {
     val prev = nav.previousBackStackEntry?.savedStateHandle
     val cur = decodeRange(prev?.get<String>(REPORT_RANGE))
-    var from by remember { mutableStateOf(cur.from ?: vm.today.minusMonths(3).withDayOfMonth(1)) }
+    var from by rememberSaveable { mutableStateOf(cur.from ?: vm.today.minusMonths(3).withDayOfMonth(1)) }
     var to by rememberSaveable { mutableStateOf(cur.to ?: vm.today) }
     BlScreen("Report date range", subtitle = "Filter statement", onBack = { nav.popBackStack() }, bottomBar = {
         BlButton("All dates", Modifier.weight(1f), style = com.buildledger.core.designsystem.component.BlButtonStyle.SECONDARY) { prev?.set(REPORT_RANGE, ""); nav.popBackStack() }

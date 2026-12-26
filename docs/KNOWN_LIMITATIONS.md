@@ -1,11 +1,12 @@
-# Known limitations: BuildLedger 2.0.0
+# Known limitations: BuildLedger 2.0.1
 
 ## Not proven yet
-- **Tested on an Android 16 emulator only, not on a phone.** `PHONE_CHECKLIST.md` lists what is left.
+- **On a phone only in part.** On a Nothing Phone (2a) with Android 17, 2.0.0 was installed, started and measured, and all screens were opened in both themes. The remaining automatic tests ran on an Android 16 emulator, and so did
+  everything in 2.0.1. Fingerprint, camera with paper, speech, TalkBack by ear and reminders over hours are still to be tried by hand: `PHONE_CHECKLIST.md`.
 - **Google edition: sign-in, Drive backup, restore and sync have only run against a stand-in for Google's servers.** Not for real records until tested with a real account.
 
 ## Moving from 1.x
-- 2.0.0 can't update an installed 1.x. Records move once, by backup (`DATA_MIGRATION.md`). App lock has to be set again.
+- BuildLedger 2 can't update an installed 1.x. Records move once, by backup (`DATA_MIGRATION.md`). App lock has to be set again.
 - 1.0.0 and 1.1.0 can't write a backup larger than about 130 MB.
 
 ## Protection of your data
@@ -17,6 +18,7 @@
 
 ## Voice entry
 - Off until switched on. Needs a phone with on-device speech recognition; which languages it understands, and whether they have to be downloaded in Android's settings first, depends on the phone.
+- It listens in English only, in the kind your phone has installed (Indian, British, American or another).
 - Not in fields for amounts, numbers and passwords, on purpose: a misheard figure would be worse than typing.
 - Real speech was not tested, only a stand-in. Check every text.
 
@@ -24,6 +26,10 @@
 - The same record changed on two phones is a question for you, never decided silently.
 - If two phones enter a **different** offer for the same work and both are accepted, both count. The quotation screen warns about it.
 - A newly joined phone reads all sets of changes from the start.
+
+## When Android closes the app in the background
+- What you typed into a form is there again. A small window that only asks something ("Delete?", "Save anyway?") is closed; nothing happens until you ask again. **Passwords and PINs are never kept** and have to be typed again.
+- Force-stopping the app, or swiping it out of the recent apps, ends the entry you were in, as in any app. Saved records are not affected.
 
 ## Other
 - Reminders can arrive some minutes late. **A one-time reminder that falls due while the phone is switched off is not shown afterwards.** Force-stopping the app stops reminders until it is opened again.

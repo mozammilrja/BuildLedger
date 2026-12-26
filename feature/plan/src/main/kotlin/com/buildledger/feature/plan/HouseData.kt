@@ -34,6 +34,7 @@ import com.buildledger.core.designsystem.component.BlLoading
 import com.buildledger.core.designsystem.component.BlScreen
 import com.buildledger.core.designsystem.component.BlText
 import com.buildledger.core.designsystem.component.BlTextField
+import com.buildledger.core.ui.Storing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -53,6 +54,7 @@ data class HouseState(val loaded: Boolean = false, val house: HouseSnapshot? = n
 /** Quotations, estimate, rooms, quality, warranty, handover and formulas of the active project. */
 @HiltViewModel
 class HouseViewModel @Inject constructor(@ApplicationContext private val context: Context, projects: ProjectRepository, materials: MaterialRepository, site: SiteRepository, val repo: HouseRepository, time: TimeSource) : ViewModel() {
+    private val storing = Storing()
     val today: LocalDate = time.today()
     @OptIn(ExperimentalCoroutinesApi::class)
     val state = projects.observeActiveProject().map { it?.id }.flatMapLatest { id -> if (id == null) flowOf(HouseState(true)) else repo.observe(id).map { HouseState(true, it) } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HouseState())
@@ -66,9 +68,9 @@ class HouseViewModel @Inject constructor(@ApplicationContext private val context
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     fun text(id: Int, vararg a: Any) = context.getString(id, *a)
     fun run(block: suspend () -> Unit) = viewModelScope.launch { block() }
-    fun <T> save(errors: (Map<String, String>) -> Unit, done: (T) -> Unit, block: suspend () -> Outcome<T>) = viewModelScope.launch {
+    fun <T> save(errors: (Map<String, String>) -> Unit, done: (T) -> Unit, block: suspend () -> Outcome<T>) = viewModelScope.launch { storing.once("save") {
         when (val r = block()) { is Outcome.Success -> { errors(emptyMap()); done(r.value) }; is Outcome.Invalid -> errors(r.errors); is Outcome.Failure -> messages.tryEmit(r.message) }
-    }
+    } }
 }
 
 @Composable

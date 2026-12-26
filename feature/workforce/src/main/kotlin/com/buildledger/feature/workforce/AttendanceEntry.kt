@@ -79,12 +79,14 @@ import com.buildledger.core.navigation.S057MarkSingleAttendance
 import com.buildledger.core.navigation.S058BulkAttendanceEntry
 import com.buildledger.core.navigation.S065EditAttendanceEntry
 import com.buildledger.core.navigation.S068AttendanceDatePickerSheet
+import com.buildledger.core.ui.KeptForm
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -106,6 +108,8 @@ data class ShiftForm(
     val errors: Map<String, String> = emptyMap(),
     val saving: Boolean = false,
 ) {
+    fun entries(): Map<String, Any?> = mapOf("status" to status.name, "fraction" to fraction, "hours" to hours, "overtime" to overtime, "covered" to covered, "note" to note)
+    fun with(e: KeptForm.Entries) = copy(status = e.choice("status", status), fraction = e.text("fraction", fraction), hours = e.text("hours", hours), overtime = e.text("overtime", overtime), covered = e.yes("covered", covered), note = e.text("note", note))
     fun parsedFraction(): BigDecimal? = when (status) {
         AttendanceStatus.CUSTOM -> fraction.trim().toBigDecimalOrNull()
         AttendanceStatus.HOURLY -> BigDecimal.ZERO
@@ -192,16 +196,17 @@ class MarkAttendanceViewModel @Inject constructor(
     time: TimeSource,
 ) : ViewModel() {
     private val route = handle.toRoute<S057MarkSingleAttendance>()
+    private val kept = KeptForm(handle)
     val today: LocalDate = time.today()
-    private val _day = MutableStateFlow(if (route.epochDay < 0) today.toEpochDay() else route.epochDay)
+    private val _day = MutableStateFlow(kept.entries?.id("day") ?: if (route.epochDay < 0) today.toEpochDay() else route.epochDay)
     val day = _day.asStateFlow()
     fun setDay(epochDay: Long) { _day.value = epochDay }
     val snapshot = data.snapshot().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkforceSnapshot(today = today))
     private val _form = MutableStateFlow(ShiftForm())
     val form = _form.asStateFlow()
-    private val _worker = MutableStateFlow(route.workerId.takeIf { it > 0 })
+    private val _worker = MutableStateFlow(kept.entries?.id("worker") ?: route.workerId.takeIf { it > 0 })
     val workerId = _worker.asStateFlow()
-    private val _account = MutableStateFlow(route.accountId.takeIf { it > 0 })
+    private val _account = MutableStateFlow(kept.entries?.id("account") ?: route.accountId.takeIf { it > 0 })
     val accountId = _account.asStateFlow()
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     private var prefilledFor: Triple<Long?, Long?, Long>? = null
@@ -217,9 +222,10 @@ class MarkAttendanceViewModel @Inject constructor(
     fun prefill(s: WorkforceSnapshot) {
         val key = Triple(_worker.value, account(s)?.id, day.value)
         if (!s.loaded || key == prefilledFor) return
-        prefilledFor = key
+        val first = prefilledFor == null; prefilledFor = key
         val existing = s.finance.ledger.attendance.firstOrNull { it.workerId == key.first && it.workAccountId == key.second && it.epochDay == key.third }
-        _form.value = existing?.let(ShiftForm::of) ?: ShiftForm()
+        _form.value = (existing?.let(ShiftForm::of) ?: ShiftForm()).let { f -> kept.entries?.takeIf { first }?.let(f::with) ?: f }
+        if (first) kept.keep(viewModelScope, combine(_day, _worker, _account, _form) { d, w, a, f -> mapOf("day" to d, "worker" to w, "account" to a) + f.entries() }.stateIn(viewModelScope, SharingStarted.Eagerly, _form.value.entries() + mapOf("day" to day.value, "worker" to _worker.value, "account" to _account.value))) { it }
     }
 
     fun save(onSaved: (Long) -> Unit) = viewModelScope.launch {
@@ -432,7 +438,8 @@ class EditAttendanceViewModel @Inject constructor(
     val form = _form.asStateFlow()
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
-    init { viewModelScope.launch { repo.attendance(id)?.let { _form.value = ShiftForm.of(it) } } }
+    private val kept = KeptForm(handle)
+    init { viewModelScope.launch { repo.attendance(id)?.let { a -> _form.value = ShiftForm.of(a).let { f -> kept.entries?.let(f::with) ?: f }; kept.keep(viewModelScope, _form) { it?.entries().orEmpty() } } } }
 
     fun edit(f: (ShiftForm) -> ShiftForm) = _form.update { it?.let(f) }
 
@@ -522,7 +529,7 @@ fun AttendanceDatePicker(nav: NavController, epochDay: Long, vm: WorkforceViewMo
         }
         BlCalendarGrid(monthCells(month) { d ->
             CalendarDay(d.dayOfMonth, mark = if (d == picked) "●" else if (d.toEpochDay() in marked) "•" else "",
-                tone = if (d == picked) BadgeTone.PRIMARY else BadgeTone.SUCCESS, isToday = d == picked)
+                tone = if (d == picked) BadgeTone.PRIMARY else BadgeTone.SUCCESS, isToday = d == picked, says = IndianFormat.date(d.toEpochDay()) + if (d.toEpochDay() in marked) ", attendance marked" else "")
         }, onDay = { dom -> month.atDay(dom).takeIf { it <= today }?.let { picked = it } })
         BlText("Days with a dot already have attendance. Future dates can't be marked.", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
         Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm), verticalAlignment = Alignment.CenterVertically) {

@@ -62,7 +62,9 @@ import com.buildledger.core.model.sumOfMoney
 import com.buildledger.core.navigation.S075PaymentDetail
 import com.buildledger.core.navigation.S076AdvancePaymentsList
 import com.buildledger.core.navigation.S077AddAdvancePayment
+import com.buildledger.core.ui.KeptForm
 import com.buildledger.core.ui.inr
+import com.buildledger.core.ui.rememberOpen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -84,7 +86,7 @@ fun AdvancePaymentsScreen(nav: NavController, vm: LedgerViewModel = hiltViewMode
     LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
     val c = BlTheme.colors
     val rows = remember(s.payments, s.recoveries) { advanceRows(s.payments, s.recoveries) }
-    var open by remember { mutableStateOf<AdvanceRow?>(null) }
+    var open by rememberOpen(rows) { it.payment.id }
     val issued = rows.filter { it.counts }.sumOfMoney { Money(it.payment.amountPaise) }
     val stillOpen = rows.sumOfMoney { it.open }
     BlListScreen(
@@ -132,9 +134,9 @@ fun AdvancePaymentsScreen(nav: NavController, vm: LedgerViewModel = hiltViewMode
 @Composable
 private fun AdvanceSheet(r: AdvanceRow, s: LedgerSnapshot, vm: LedgerViewModel, nav: NavController, onDismiss: () -> Unit) {
     val p = r.payment
-    var amount by remember { mutableStateOf(IndianFormat.rupees(r.open, symbol = false).takeIf { r.open.isPositive } ?: "") }
+    var amount by rememberSaveable { mutableStateOf(IndianFormat.rupees(r.open, symbol = false).takeIf { r.open.isPositive } ?: "") }
     var date by rememberSaveable { mutableStateOf(vm.today) }
-    var note by remember { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     BlBottomSheet("Advance ${Money(p.amountPaise).inr()}", onDismiss) {
         Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
@@ -197,18 +199,28 @@ class AdvanceFormViewModel @Inject constructor(
     time: TimeSource,
 ) : ViewModel() {
     /** One per form: a second tap or a retry can't record the money twice. */
-    private val operationId = com.buildledger.core.data.sync.newOperationId()
+    private val kept = KeptForm(handle); private val operationId = kept.operationId
     private val workerId = handle.toRoute<S077AddAdvancePayment>().workerId
     val today: LocalDate = time.today()
     val snapshot = data.snapshot().stateIn(viewModelScope, SharingStarted.Eagerly, LedgerSnapshot(today = today))
     private val _s = MutableStateFlow(AdvanceFormState(date = today))
     val state = _s.asStateFlow()
+    /** The advance this form had just recorded when Android closed the app. */
+    val recorded = MutableStateFlow<Long?>(null)
 
     init {
-        if (workerId > 0) viewModelScope.launch {
-            val s = snapshot.first { it.loaded }
-            val w = s.worker(workerId) ?: return@launch
-            choose(WorkerRecipient(w))
+        viewModelScope.launch {
+            kept.recorded(ledger::recorded)?.let { recorded.value = it; return@launch }
+            val e = kept.entries
+            if (e == null) { if (workerId > 0) snapshot.first { it.loaded }.worker(workerId)?.let { choose(WorkerRecipient(it)).join() } }
+            else {
+                val s = snapshot.first { it.loaded }; val account = e.id("account"); val supplier = e.id("supplier")
+                val who = when { e.id("worker") != null -> s.worker(e.id("worker"))?.let(::WorkerRecipient); e.id("contractor") != null -> s.contractor(e.id("contractor"))?.let(::ContractorRecipient); e["other"] != null -> OtherRecipient; else -> null }
+                _s.update { it.copy(recipient = who, target = targets(s).firstOrNull { t -> (account != null || supplier != null) && t.workAccountId == account && t.supplierId == supplier }, payee = e.text("payee", it.payee), amount = e.text("amount", it.amount), mode = e.choice("mode", it.mode),
+                    date = e.date("date") ?: it.date, plan = e.choice("plan", it.plan), weekly = e.text("weekly", it.weekly), note = e.text("note", it.note)) }
+            }
+            kept.keep(viewModelScope, _s) { mapOf("worker" to (it.recipient as? WorkerRecipient)?.worker?.id, "contractor" to (it.recipient as? ContractorRecipient)?.contractor?.id, "other" to true.takeIf { _ -> it.recipient == OtherRecipient }, "account" to it.target?.workAccountId, "supplier" to it.target?.supplierId,
+                "payee" to it.payee, "amount" to it.amount, "mode" to it.mode.name, "date" to it.date, "plan" to it.plan.name, "weekly" to it.weekly, "note" to it.note) }
         }
     }
 
@@ -272,15 +284,14 @@ fun AddAdvanceScreen(nav: NavController, vm: AdvanceFormViewModel = hiltViewMode
     val s by vm.snapshot.collectAsStateWithLifecycle()
     val recipients: List<Recipient> = s.workers.filter { it.isActive }.map(::WorkerRecipient) + s.contractors.filter { it.isActive }.map(::ContractorRecipient) + OtherRecipient
     val targets = remember(s) { vm.targets(s) }
+    val onSaved: () -> Unit = { if (!nav.popBackStack<S076AdvancePaymentsList>(inclusive = false)) { nav.popBackStack(); nav.navigate(S076AdvancePaymentsList) } }
+    val recorded by vm.recorded.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(recorded) { if (recorded != null) onSaved() }
     BlScreen(
         title = "Issue advance", onBack = { nav.popBackStack() },
         bottomBar = {
             BlButton(if (f.saving) "Saving…" else "Save Advance", Modifier.fillMaxWidth(), enabled = !f.saving) {
-                vm.save {
-                    if (!nav.popBackStack<S076AdvancePaymentsList>(inclusive = false)) {
-                        nav.popBackStack(); nav.navigate(S076AdvancePaymentsList)
-                    }
-                }
+                vm.save(onSaved)
             }
         },
     ) {

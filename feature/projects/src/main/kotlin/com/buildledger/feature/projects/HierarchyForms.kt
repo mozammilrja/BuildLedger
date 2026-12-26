@@ -42,6 +42,8 @@ import com.buildledger.core.navigation.S018AddBuilding
 import com.buildledger.core.navigation.S020AddFloor
 import com.buildledger.core.navigation.S023AddRoom
 import com.buildledger.core.navigation.S024RoomDetails
+import com.buildledger.core.ui.KeptForm
+import com.buildledger.core.ui.Storing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -59,11 +61,17 @@ data class FormState(val fields: Map<String, String> = emptyMap(), val errors: M
     operator fun get(key: String) = fields[key].orEmpty()
 }
 
-abstract class SimpleFormViewModel : ViewModel() {
+abstract class SimpleFormViewModel(handle: SavedStateHandle) : ViewModel() {
+    protected val storing = Storing()
+    private val kept = KeptForm(handle)
     protected val _s = MutableStateFlow(FormState())
     val state: StateFlow<FormState> = _s.asStateFlow()
     fun set(key: String, value: String) = _s.update { it.copy(fields = it.fields + (key to value), errors = it.errors - key) }
-    protected fun load(vararg values: Pair<String, String>) = _s.update { it.copy(fields = it.fields + values, loaded = true) }
+    protected fun entered(key: String): String? = kept.entries?.get(key)
+    protected fun load(vararg values: Pair<String, String>) {
+        _s.update { it.copy(fields = it.fields + values + kept.entries?.under("").orEmpty(), loaded = true) }
+        kept.keep(viewModelScope, _s) { it.fields }
+    }
     protected fun fail(errors: Map<String, String>) = _s.update { it.copy(errors = errors, saving = false) }
     protected fun handle(r: Outcome<Long>, onSaved: (Long) -> Unit) = when (r) {
         is Outcome.Success -> onSaved(r.value)
@@ -84,7 +92,7 @@ abstract class SimpleFormViewModel : ViewModel() {
 // ---------------------------------------------------------------- 018 Add / edit building
 
 @HiltViewModel
-class BuildingFormViewModel @Inject constructor(handle: SavedStateHandle, private val projects: ProjectRepository) : SimpleFormViewModel() {
+class BuildingFormViewModel @Inject constructor(handle: SavedStateHandle, private val projects: ProjectRepository) : SimpleFormViewModel(handle) {
     private val route = handle.toRoute<S018AddBuilding>()
     val editing = route.buildingId > 0
     private var original: BuildingEntity? = null
@@ -96,7 +104,7 @@ class BuildingFormViewModel @Inject constructor(handle: SavedStateHandle, privat
         }
     }
 
-    fun save(onSaved: () -> Unit) = viewModelScope.launch {
+    fun save(onSaved: () -> Unit) = viewModelScope.launch { storing.once("save") {
         val errs = mutableMapOf<String, String>()
         val width = decimal("width", errs, feet = true)
         val length = decimal("length", errs, feet = true)
@@ -106,7 +114,7 @@ class BuildingFormViewModel @Inject constructor(handle: SavedStateHandle, privat
         val s = _s.value
         val base = original ?: BuildingEntity(projectId = route.projectId, name = "", createdAt = 0, sortOrder = projects.observeBuildings(route.projectId).first().size)
         handle(projects.saveBuilding(base.copy(name = s["name"].trim(), widthFt = width, lengthFt = length, notes = s["notes"].trim()))) { onSaved() }
-    }
+    } }
 }
 
 /** 018 — Add building (also edits an existing building when opened with a buildingId). */
@@ -131,7 +139,7 @@ fun AddBuildingScreen(nav: NavController, vm: BuildingFormViewModel = hiltViewMo
 // ---------------------------------------------------------------- 020 Add / edit floor
 
 @HiltViewModel
-class FloorFormViewModel @Inject constructor(handle: SavedStateHandle, private val projects: ProjectRepository) : SimpleFormViewModel() {
+class FloorFormViewModel @Inject constructor(handle: SavedStateHandle, private val projects: ProjectRepository) : SimpleFormViewModel(handle) {
     private val route = handle.toRoute<S020AddFloor>()
     val editing = route.floorId > 0
     private var original: FloorEntity? = null
@@ -147,7 +155,7 @@ class FloorFormViewModel @Inject constructor(handle: SavedStateHandle, private v
         }
     }
 
-    fun save(onSaved: () -> Unit) = viewModelScope.launch {
+    fun save(onSaved: () -> Unit) = viewModelScope.launch { storing.once("save") {
         val errs = mutableMapOf<String, String>()
         val area = decimal("area", errs)
         val height = decimal("height", errs, feet = true)
@@ -158,7 +166,7 @@ class FloorFormViewModel @Inject constructor(handle: SavedStateHandle, private v
         val existing = projects.observeFloors(b.id).first()
         val base = original ?: FloorEntity(buildingId = b.id, name = "", level = (existing.maxOfOrNull { it.level } ?: -1) + 1, createdAt = 0)
         handle(projects.saveFloor(base.copy(name = _s.value["name"].trim(), areaSqFt = area, ceilingHeightFt = height), b.projectId)) { onSaved() }
-    }
+    } }
 }
 
 /** 020 — Add floor (also edits a floor when opened with a floorId). */
@@ -179,13 +187,14 @@ fun AddFloorScreen(nav: NavController, vm: FloorFormViewModel = hiltViewModel())
 data class FloorOption(val floor: FloorEntity, val label: String)
 
 @HiltViewModel
-class RoomFormViewModel @Inject constructor(handle: SavedStateHandle, private val projects: ProjectRepository) : SimpleFormViewModel() {
+class RoomFormViewModel @Inject constructor(handle: SavedStateHandle, private val projects: ProjectRepository) : SimpleFormViewModel(handle) {
     private val route = handle.toRoute<S023AddRoom>()
     val editing = route.roomId > 0
     private var original: RoomEntity? = null
     private val _floors = MutableStateFlow<List<FloorOption>?>(null)
     val floors: StateFlow<List<FloorOption>?> = _floors.asStateFlow()
     val selectedFloor = MutableStateFlow<FloorOption?>(null)
+    fun choose(floor: FloorOption) { selectedFloor.value = floor; set("floor", ""); set("floorId", floor.floor.id.toString()) }
     var projectId = route.projectId
         private set
 
@@ -199,12 +208,13 @@ class RoomFormViewModel @Inject constructor(handle: SavedStateHandle, private va
                 FloorOption(f, if (buildings.size > 1) "${f.name} · ${buildings.firstOrNull { it.id == f.buildingId }?.name.orEmpty()}" else f.name)
             }
             _floors.value = options
-            selectedFloor.value = options.firstOrNull { it.floor.id == floorId } ?: options.singleOrNull()
+            val chosen = entered("floorId")?.toLongOrNull() ?: floorId
+            selectedFloor.value = options.firstOrNull { it.floor.id == chosen } ?: options.singleOrNull()
             original?.let { load("name" to it.name, "length" to it.lengthFt.field(), "width" to it.widthFt.field(), "height" to it.heightFt.field(), "notes" to it.notes) } ?: load()
         }
     }
 
-    fun save(onSaved: (Long) -> Unit) = viewModelScope.launch {
+    fun save(onSaved: (Long) -> Unit) = viewModelScope.launch { storing.once("save") {
         val errs = mutableMapOf<String, String>()
         val length = decimal("length", errs, feet = true)
         val width = decimal("width", errs, feet = true)
@@ -217,7 +227,7 @@ class RoomFormViewModel @Inject constructor(handle: SavedStateHandle, private va
         val base = original ?: RoomEntity(floorId = floor.floor.id, name = "", roomType = "", createdAt = 0)
         handle(projects.saveRoom(base.copy(floorId = floor.floor.id, name = _s.value["name"].trim(), lengthFt = length, widthFt = width, heightFt = height,
             notes = _s.value["notes"].trim()), projectId), onSaved)
-    }
+    } }
 
     fun delete(onDone: () -> Unit) = viewModelScope.launch { original?.let { projects.deleteRoom(it) }; onDone() }
 }
@@ -243,7 +253,7 @@ fun AddRoomScreen(nav: NavController, vm: RoomFormViewModel = hiltViewModel()) {
             return@BlScreen
         }
         BlTextField(s["name"], { vm.set("name", it) }, label = "Room / Area name", required = true, placeholder = "e.g. Guest Bedroom, Balcony", error = s.errors["name"])
-        BlDropdown(floors.orEmpty(), floor, { it.label }, { vm.selectedFloor.value = it; vm.set("floor", "") }, fieldLabel = "Floor", placeholder = "Choose floor", error = s.errors["floor"])
+        BlDropdown(floors.orEmpty(), floor, { it.label }, vm::choose, fieldLabel = "Floor", placeholder = "Choose floor", error = s.errors["floor"])
         Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
             BlTextField(s["length"], { vm.set("length", it) }, Modifier.weight(1f), label = "Length (ft)", placeholder = "12 ft 6 in", style = FieldStyle.MONO, error = s.errors["length"])
             BlTextField(s["width"], { vm.set("width", it) }, Modifier.weight(1f), label = "Width (ft)", placeholder = "10 ft 0 in", style = FieldStyle.MONO, error = s.errors["width"])

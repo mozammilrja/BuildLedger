@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -79,6 +80,9 @@ fun Modifier.blClickable(enabled: Boolean = true, role: Role = Role.Button, sele
     if (selected != null) Modifier.selectable(selected = selected, enabled = enabled, role = role, onClick = onClick) else Modifier.clickable(enabled = enabled, role = role, onClick = onClick),
 )
 
+/** For a row that is ticked off: a screen reader says "ticked" or "not ticked" and what a tap does. */
+fun Modifier.blToggleable(checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit): Modifier = toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
+
 @Composable
 fun BlText(
     text: String,
@@ -108,6 +112,8 @@ fun BlCard(
     radius: Dp = BlRadius.md,
     padding: PaddingValues = PaddingValues(BlSpace.lg),
     verticalSpacing: Dp = BlSpace.md,
+    /** For a card that is one of several choices: whether it is the chosen one. */
+    selected: Boolean? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
@@ -116,7 +122,7 @@ fun BlCard(
             .clip(shape)
             .background(background, shape)
             .border(1.dp, borderColor, shape)
-            .then(if (onClick != null) Modifier.blClickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.blClickable(role = if (selected != null) Role.RadioButton else Role.Button, selected = selected, onClick = onClick) else Modifier)
             .padding(padding),
         verticalArrangement = Arrangement.spacedBy(verticalSpacing),
         content = content,

@@ -29,6 +29,7 @@ import com.buildledger.core.model.RoomItemKind
 import com.buildledger.core.navigation.S017BuildingList
 import com.buildledger.core.navigation.S285RoomPlan
 import com.buildledger.core.ui.inr
+import com.buildledger.core.ui.rememberOpen
 import java.math.BigDecimal
 
 /** 284 — Every room with its area and what it is planned to cost. */
@@ -42,7 +43,7 @@ fun RoomPlansScreen(nav: NavController, vm: HouseViewModel = hiltViewModel()) = 
 /** 285 — One room: areas, doors and windows, what it should get, and its estimate. */
 @Composable
 fun RoomPlanScreen(nav: NavController, roomId: Long, vm: HouseViewModel = hiltViewModel()) = HouseScreen(stringResource(R.string.room), nav, vm) { h ->
-    val r = h.rooms.firstOrNull { it.room.id == roomId } ?: run { Gone(); return@HouseScreen }; var editing by remember { mutableStateOf<EstimateItemEntity?>(null) }
+    val r = h.rooms.firstOrNull { it.room.id == roomId } ?: run { Gone(); return@HouseScreen }; var editing by rememberOpen(r.estimate.map { it.item }) { it.id }
     editing?.let { EstimateForm(h, it, vm) { editing = null }; return@HouseScreen }
     BlText(r.room.name, BlTheme.type.headlineMd); val s = r.shape
     BlCard(Modifier.fillMaxWidth()) { if (s == null) BlText(stringResource(R.string.room_no_size), BlTheme.type.bodyMd) else {

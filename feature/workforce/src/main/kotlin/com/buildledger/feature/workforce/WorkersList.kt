@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -150,8 +151,8 @@ private fun WorkerRow(w: WorkerEntity, s: WorkforceSnapshot, nav: NavController)
 fun TeamRoleFilterSheet(nav: NavController, vm: WorkforceViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val parent = remember { runCatching { nav.getBackStackEntry<S041AllWorkersContractors>() }.getOrNull() }
-    var role by remember { mutableStateOf(parent?.savedStateHandle?.get<String>(KEY_ROLE).orEmpty()) }
-    var balance by remember { mutableStateOf(parent?.savedStateHandle?.get<String>(KEY_BALANCE).orEmpty()) }
+    var role by rememberSaveable { mutableStateOf(parent?.savedStateHandle?.get<String>(KEY_ROLE).orEmpty()) }
+    var balance by rememberSaveable { mutableStateOf(parent?.savedStateHandle?.get<String>(KEY_BALANCE).orEmpty()) }
     val roles = (listOf(WorkerRole.MISTRI, WorkerRole.LABOUR, WorkerRole.HELPER) + s.workers.map { it.role }).distinct()
     val c = BlTheme.colors
     SheetFrame(onDismiss = { nav.popBackStack() }) {

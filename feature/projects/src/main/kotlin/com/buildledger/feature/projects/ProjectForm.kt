@@ -68,6 +68,8 @@ import com.buildledger.core.navigation.S012CreateProject
 import com.buildledger.core.navigation.S013EditProject
 import com.buildledger.core.navigation.S014ProjectOverview
 import com.buildledger.core.navigation.S025ArchivedProjects
+import com.buildledger.core.ui.KeptForm
+import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -108,16 +110,20 @@ class ProjectFormViewModel @Inject constructor(
     private val repo: ProjectRepository,
     private val time: TimeSource,
 ) : ViewModel() {
+    private val storing = Storing()
+    private val kept = KeptForm(handle)
     private val editId: Long = runCatching { handle.toRoute<S013EditProject>().projectId }.getOrDefault(0L)
     private val _s = MutableStateFlow(ProjectFormState(start = time.today()))
     val state = _s.asStateFlow()
 
     init {
-        if (editId > 0) viewModelScope.launch {
-            repo.project(editId)?.let { p ->
+        viewModelScope.launch {
+            if (editId > 0) repo.project(editId)?.let { p ->
                 _s.value = ProjectFormState(p.id, p.name, p.location, p.clientName, p.status, if (p.budgetPaise > 0) IndianFormat.rupees(Money(p.budgetPaise), symbol = false) else "",
                     p.builtUpAreaSqFt?.toPlainString() ?: "", LocalDate.ofEpochDay(p.startEpochDay), p.targetEndEpochDay?.let(LocalDate::ofEpochDay), p.notes, original = p)
             }
+            kept.entries?.let { e -> _s.update { it.copy(name = e.text("name", it.name), location = e.text("location", it.location), client = e.text("client", it.client), status = e.choice("status", it.status), budget = e.text("budget", it.budget), area = e.text("area", it.area), start = e.date("start"), end = e.date("end"), notes = e.text("notes", it.notes)) } }
+            kept.keep(viewModelScope, _s) { mapOf("name" to it.name, "location" to it.location, "client" to it.client, "status" to it.status.name, "budget" to it.budget, "area" to it.area, "start" to it.start, "end" to it.end, "notes" to it.notes) }
         }
     }
 
@@ -126,7 +132,7 @@ class ProjectFormViewModel @Inject constructor(
     /** Archive action on 013: moves the project to 025 Archived projects (restorable). */
     fun archive(onDone: () -> Unit) = viewModelScope.launch { if (editId > 0) { repo.archive(editId, archived = true); onDone() } }
 
-    fun save(onSaved: (Long) -> Unit) = viewModelScope.launch {
+    fun save(onSaved: (Long) -> Unit) = viewModelScope.launch { storing.once("save") {
         val s = _s.value
         val budget = if (s.budget.isBlank()) Money.ZERO else Money.parse(s.budget)
         val area = s.area.takeIf { it.isNotBlank() }?.replace(",", "")?.toBigDecimalOrNull()
@@ -148,7 +154,7 @@ class ProjectFormViewModel @Inject constructor(
             is Outcome.Invalid -> _s.update { it.copy(errors = result.errors, saving = false) }
             is Outcome.Failure -> _s.update { it.copy(errors = mapOf("name" to result.message), saving = false) }
         }
-    }
+    } }
 }
 
 /** 012 Create project / 013 Edit project form (same design layout). */
@@ -227,7 +233,7 @@ fun ProjectSwitcher(nav: NavController, vm: SwitcherViewModel = hiltViewModel())
             }
             rows.forEach { r ->
                 val isActive = r.project.id == active?.id
-                BlCard(Modifier.fillMaxWidth(), borderColor = if (isActive) c.primary else c.border, padding = androidx.compose.foundation.layout.PaddingValues(BlSpace.md),
+                BlCard(Modifier.fillMaxWidth(), selected = isActive, borderColor = if (isActive) c.primary else c.border, padding = androidx.compose.foundation.layout.PaddingValues(BlSpace.md),
                     onClick = { if (isActive) nav.popBackStack() else vm.select(r.project.id) { nav.navigate(S006HomeDashboardDark) { popUpTo(0) } } }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BlIcon(if (r.project.projectType == "Renovation") "home_repair_service" else "house", size = 22.dp)

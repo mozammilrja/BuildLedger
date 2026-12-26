@@ -74,6 +74,7 @@ import com.buildledger.core.navigation.S040EditWorkAccount
 import com.buildledger.core.navigation.S073AddPayment
 import com.buildledger.core.navigation.S079UnverifiedPaymentsAudit
 import com.buildledger.core.ui.AccountBalanceCard
+import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -114,6 +115,7 @@ class AccountViewModel @Inject constructor(
     private val vault: VaultRepository,
     private val time: TimeSource,
 ) : ViewModel() {
+    private val storing = Storing()
     val accountId: Long = handle.get<Long>("accountId") ?: 0L
     val today: LocalDate get() = time.today()
 
@@ -158,7 +160,7 @@ class AccountViewModel @Inject constructor(
         }
     }
 
-    fun addExtra(title: String, amount: String, date: LocalDate?, onDone: (Map<String, String>) -> Unit) = viewModelScope.launch {
+    fun addExtra(title: String, amount: String, date: LocalDate?, onDone: (Map<String, String>) -> Unit) = viewModelScope.launch { storing.once("addExtra") {
         val a = projects.account(accountId) ?: return@launch
         val money = Money.parse(amount)
         if (money == null || !money.isPositive) return@launch onDone(mapOf("amount" to "Enter an amount greater than ₹0"))
@@ -169,7 +171,7 @@ class AccountViewModel @Inject constructor(
             is Outcome.Invalid -> onDone(r.errors)
             is Outcome.Failure -> onDone(mapOf("title" to r.message))
         }
-    }
+    } }
 
     fun setStage(p: WorkProgressEntity, percent: Int, onDone: (String?) -> Unit) = viewModelScope.launch {
         when (val r = site.setProgress(p, percent)) {
@@ -179,28 +181,28 @@ class AccountViewModel @Inject constructor(
         }
     }
 
-    fun addStage(name: String, onDone: (String?) -> Unit) = viewModelScope.launch {
+    fun addStage(name: String, onDone: (String?) -> Unit) = viewModelScope.launch { storing.once("addStage") {
         val a = projects.account(accountId) ?: return@launch
         when (val r = site.addAccountStage(a.projectId, a.id, name, 100 + stages.value.size)) {
             is Outcome.Success -> onDone(null)
             is Outcome.Invalid -> onDone(r.errors.values.first())
             is Outcome.Failure -> onDone(r.message)
         }
-    }
+    } }
 
-    fun recordUse(materialId: Long?, quantity: String, date: LocalDate?, onDone: (Map<String, String>) -> Unit) = viewModelScope.launch {
+    fun recordUse(materialId: Long?, quantity: String, date: LocalDate?, onDone: (Map<String, String>) -> Unit) = viewModelScope.launch { storing.once("recordUse") {
         val a = projects.account(accountId) ?: return@launch
         if (materialId == null) return@launch onDone(mapOf("material" to "Choose a material"))
         val qty = com.buildledger.core.model.Qty.of(quantity) ?: return@launch onDone(mapOf("quantity" to "Enter a quantity greater than 0"))
         val r = materials.recordMovement(StockMovementEntity(materialId = materialId, type = StockMovementType.OUT_CONSUMPTION, quantity = qty,
             epochDay = (date ?: time.today()).toEpochDay(), workAccountId = a.id, notes = "Used on Account ${a.code}", createdAt = 0), a.projectId)
         when (r) { is Outcome.Success -> onDone(emptyMap()); is Outcome.Invalid -> onDone(r.errors); is Outcome.Failure -> onDone(mapOf("quantity" to r.message)) }
-    }
+    } }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val stock = projects.observeAccount(accountId).flatMapLatest { a -> if (a == null) flowOf(emptyList()) else materials.observeStock(a.projectId) }.held(emptyList())
 
-    fun attach(uri: Uri?, file: File?, kind: AttachmentKind, caption: String, onDone: (String?) -> Unit) = viewModelScope.launch {
+    fun attach(uri: Uri?, file: File?, kind: AttachmentKind, caption: String, onDone: (String?) -> Unit) = viewModelScope.launch { storing.once("attach") {
         val a = projects.account(accountId) ?: return@launch
         val owner = OwnerType.WORK_ACCOUNT to a.id
         val r = when {
@@ -209,7 +211,7 @@ class AccountViewModel @Inject constructor(
             else -> Outcome.Invalid("file", "Choose a file first")
         }
         when (r) { is Outcome.Success -> onDone(null); is Outcome.Invalid -> onDone(r.errors.values.first()); is Outcome.Failure -> onDone(r.message) }
-    }
+    } }
 }
 
 /** Cost breakdown line for 031. */
@@ -242,9 +244,9 @@ private fun breakdown(s: AccountState, extras: List<AdditionalWorkEntity>): List
 fun WorkOverviewScreen(nav: NavController, vm: AccountViewModel = hiltViewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
     val extras by vm.extras.collectAsStateWithLifecycle()
-    var statusSheet by remember { mutableStateOf(false) }
-    var extraSheet by remember { mutableStateOf(false) }
-    var completionSheet by remember { mutableStateOf(false) }
+    var statusSheet by rememberSaveable { mutableStateOf(false) }
+    var extraSheet by rememberSaveable { mutableStateOf(false) }
+    var completionSheet by rememberSaveable { mutableStateOf(false) }
     val c = BlTheme.colors
     val s = st
     AccountScaffold(s?.title ?: "Work account", s?.let { listOf(it.account.scopeLabel, it.account.pricing.label).filter(String::isNotBlank).joinToString(" · ") },
@@ -319,8 +321,8 @@ fun WorkOverviewScreen(nav: NavController, vm: AccountViewModel = hiltViewModel(
 
 @Composable
 private fun ExtraWorkSheet(vm: AccountViewModel, onDismiss: () -> Unit) {
-    var title by remember { mutableStateOf("") }
-    var amount by remember { mutableStateOf("") }
+    var title by rememberSaveable { mutableStateOf("") }
+    var amount by rememberSaveable { mutableStateOf("") }
     var date by rememberSaveable { mutableStateOf<LocalDate?>(vm.today) }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     BlBottomSheet("Add extra work", onDismiss) {

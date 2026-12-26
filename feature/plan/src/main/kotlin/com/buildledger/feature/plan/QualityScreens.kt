@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -47,6 +49,7 @@ import com.buildledger.core.navigation.S204ReportSnagIssue
 import com.buildledger.core.navigation.S242PdfReportPreview
 import com.buildledger.core.navigation.S287Inspection
 import com.buildledger.core.ui.inr
+import com.buildledger.core.ui.rememberOpen
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -56,7 +59,7 @@ private fun ResultBadge(r: InspectionResult) = BlBadge(r.label, tone = when (r) 
 /** 286 — Inspections, snags waiting to be put right, incidents. */
 @Composable
 fun QualityScreen(nav: NavController, vm: HouseViewModel = hiltViewModel()) = HouseScreen(stringResource(R.string.quality), nav, vm) { h ->
-    var starting by rememberSaveable { mutableStateOf(false) }; var settling by remember { mutableStateOf<SiteIssueEntity?>(null) }; var incident by rememberSaveable { mutableStateOf(false) }
+    var starting by rememberSaveable { mutableStateOf(false) }; var settling by rememberOpen(h.issues) { it.id }; var incident by rememberSaveable { mutableStateOf(false) }
     settling?.let { Settle(it, vm) { settling = null }; return@HouseScreen }
     BlOverline(stringResource(R.string.inspections)); h.inspections.forEach { d -> BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S287Inspection(d.inspection.id)) }) { BlText(d.inspection.title, BlTheme.type.titleMd); BlText(listOf(IndianFormat.date(d.inspection.epochDay), d.inspection.inspector).filter { it.isNotBlank() }.joinToString(" · "), BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary); ResultBadge(d.inspection.result) } }
     if (starting) StartInspection(h.projectId, vm) { starting = false; if (it > 0) nav.navigate(S287Inspection(it)) } else Primary(R.string.inspection_start, "fact_check") { starting = true }
@@ -103,7 +106,9 @@ private fun IncidentForm(project: Long, vm: HouseViewModel, done: () -> Unit) {
 /** 288 — Warranties and work that comes back. */
 @Composable
 fun WarrantyScreen(nav: NavController, vm: HouseViewModel = hiltViewModel()) = HouseScreen(stringResource(R.string.warranty), nav, vm, wide = true) { h ->
-    val today = vm.today.toEpochDay(); var w by remember { mutableStateOf<WarrantyEntity?>(null) }; var t by remember { mutableStateOf<MaintenanceTaskEntity?>(null) }; var doing by remember { mutableStateOf<MaintenanceTaskEntity?>(null) }
+    val today = vm.today.toEpochDay(); var doing by rememberOpen(h.tasks) { it.id }
+    var w by rememberOpen(h.warranties, { WarrantyEntity(projectId = h.projectId, item = "", provider = "", startEpochDay = today, endEpochDay = vm.today.plusYears(1).toEpochDay(), createdAt = 0, updatedAt = 0) }) { it.id }
+    var t by rememberOpen(h.tasks, { MaintenanceTaskEntity(projectId = h.projectId, title = "", everyMonths = 6, nextEpochDay = vm.today.plusMonths(6).toEpochDay(), createdAt = 0, updatedAt = 0) }) { it.id }
     w?.let { WarrantyForm(it, vm) { w = null }; return@HouseScreen }; t?.let { TaskForm(it, vm) { t = null }; return@HouseScreen }; doing?.let { TaskDone(it, vm) { doing = null }; return@HouseScreen }
     BlTwoPane({
     BlOverline(stringResource(R.string.warranties)); if (h.warranties.isEmpty()) BlText(stringResource(R.string.warranties_empty), BlTheme.type.bodyMd, color = BlTheme.colors.onSurfaceSecondary)
@@ -119,7 +124,7 @@ fun WarrantyScreen(nav: NavController, vm: HouseViewModel = hiltViewModel()) = H
 
 @Composable
 private fun WarrantyForm(w0: WarrantyEntity, vm: HouseViewModel, done: () -> Unit) {
-    var w by remember { mutableStateOf(w0) }; var e by remember { mutableStateOf(emptyMap<String, String>()) }
+    var w by rememberSaveable(stateSaver = listSaver<WarrantyEntity, Any>(save = { listOf(it.item, it.provider, it.phone, it.serialNumber, it.startEpochDay, it.endEpochDay, it.covers, it.notes) }, restore = { w0.copy(item = it[0] as String, provider = it[1] as String, phone = it[2] as String, serialNumber = it[3] as String, startEpochDay = it[4] as Long, endEpochDay = it[5] as Long, covers = it[6] as String, notes = it[7] as String) })) { mutableStateOf(w0) }; var e by remember { mutableStateOf(emptyMap<String, String>()) }
     BlCard(Modifier.fillMaxWidth()) { Field(R.string.warranty_item, w.item, e["item"]) { w = w.copy(item = it) }; Field(R.string.warranty_provider, w.provider, e["provider"]) { w = w.copy(provider = it) }; Field(R.string.warranty_phone, w.phone) { w = w.copy(phone = it) }; Field(R.string.warranty_serial, w.serialNumber) { w = w.copy(serialNumber = it) }
         BlDateField(LocalDate.ofEpochDay(w.startEpochDay), { w = w.copy(startEpochDay = it.toEpochDay()) }, label = stringResource(R.string.warranty_from)); BlDateField(LocalDate.ofEpochDay(w.endEpochDay), { w = w.copy(endEpochDay = it.toEpochDay()) }, label = stringResource(R.string.warranty_to), error = e["end"]); Field(R.string.warranty_covers, w.covers) { w = w.copy(covers = it) }; Field(R.string.stage_notes, w.notes) { w = w.copy(notes = it) }
         Primary(R.string.save) { vm.save({ e = it }, { _: Unit -> done() }) { vm.repo.saveWarranty(w) } }; if (w.id > 0) Quiet(R.string.delete) { vm.run { vm.repo.deleteWarranty(w); done() } }; Quiet(R.string.cancel) { done() } }
@@ -127,7 +132,7 @@ private fun WarrantyForm(w0: WarrantyEntity, vm: HouseViewModel, done: () -> Uni
 
 @Composable
 private fun TaskForm(t0: MaintenanceTaskEntity, vm: HouseViewModel, done: () -> Unit) {
-    var t by remember { mutableStateOf(t0) }; var months by rememberSaveable { mutableStateOf("${t0.everyMonths}") }; var e by remember { mutableStateOf(emptyMap<String, String>()) }
+    var t by rememberSaveable(stateSaver = listSaver<MaintenanceTaskEntity, Any?>(save = { listOf(it.title, it.nextEpochDay, it.notes) }, restore = { t0.copy(title = it[0] as String, nextEpochDay = it[1] as Long?, notes = it[2] as String) })) { mutableStateOf(t0) }; var months by rememberSaveable { mutableStateOf("${t0.everyMonths}") }; var e by remember { mutableStateOf(emptyMap<String, String>()) }
     BlCard(Modifier.fillMaxWidth()) { Field(R.string.maintenance_title, t.title, e["title"]) { t = t.copy(title = it) }; Field(R.string.maintenance_every, months, e["months"], true) { months = it.filter(Char::isDigit) }; BlDateField(t.nextEpochDay?.let(LocalDate::ofEpochDay), { t = t.copy(nextEpochDay = it.toEpochDay()) }, label = stringResource(R.string.maintenance_first), error = e["next"]); Field(R.string.stage_notes, t.notes) { t = t.copy(notes = it) }
         Primary(R.string.save) { vm.save({ e = it }, { _: Unit -> done() }) { vm.repo.saveTask(t.copy(everyMonths = months.toIntOrNull() ?: 0)) } }; if (t.id > 0) Quiet(R.string.delete) { vm.run { vm.repo.deleteTask(t); done() } }; Quiet(R.string.cancel) { done() } }
 }
@@ -141,7 +146,7 @@ private fun TaskDone(t: MaintenanceTaskEntity, vm: HouseViewModel, done: () -> U
 /** 289 — Handing over: work by work, with what is still open. */
 @Composable
 fun HandoverScreen(nav: NavController, vm: HouseViewModel = hiltViewModel()) = HouseScreen(stringResource(R.string.handover), nav, vm, wide = true) { h ->
-    var doing by remember { mutableStateOf<HandoverCheck?>(null) }; doing?.let { HandoverForm(it, vm) { doing = null }; return@HouseScreen }
+    var doing by rememberOpen(h.handovers) { it.account.id }; doing?.let { HandoverForm(it, vm) { doing = null }; return@HouseScreen }
     val left = h.handovers.count { it.handover == null }; if (h.handovers.isEmpty()) BlEmptyState("handshake", stringResource(R.string.handover_empty), "") else BlAlertBanner(stringResource(R.string.handover), if (left == 0) stringResource(R.string.handover_all) else stringResource(R.string.handover_left, left), tone = if (left == 0) BadgeTone.SUCCESS else BadgeTone.WARNING, icon = "handshake")
     BlCards(h.handovers) { x -> BlCard(Modifier.fillMaxWidth(), onClick = { doing = x }) { BlText("${x.account.code} · ${x.account.name}", BlTheme.type.titleMd); x.handover?.let { BlBadge(stringResource(R.string.handover_on, IndianFormat.date(it.epochDay)), tone = BadgeTone.SUCCESS) }
         if (x.due.isPositive) BlText(stringResource(R.string.handover_due, x.due.inr()), BlTheme.type.bodyMd, color = BlTheme.colors.warning); if (x.overpaid.isPositive) BlText(stringResource(R.string.handover_over, x.overpaid.inr()), BlTheme.type.bodyMd, color = BlTheme.colors.warning); if (x.openIssues > 0) BlText(stringResource(R.string.handover_snags, x.openIssues), BlTheme.type.bodyMd, color = BlTheme.colors.warning); if (x.ready && x.handover == null) BlText(stringResource(R.string.handover_ready), BlTheme.type.bodyMd, color = BlTheme.colors.success) } }
@@ -158,7 +163,7 @@ private fun HandoverForm(x: HandoverCheck, vm: HouseViewModel, done: () -> Unit)
 /** 290 — Calculations of the owner's own. */
 @Composable
 fun FormulasScreen(nav: NavController, vm: HouseViewModel = hiltViewModel()) = com.buildledger.core.designsystem.component.BlScreen(stringResource(R.string.formulas), onBack = { nav.popBackStack() }) {
-    val list by vm.formulas.collectAsStateWithLifecycle(); var editing by remember { mutableStateOf<FormulaEntity?>(null) }; val f = list
+    val list by vm.formulas.collectAsStateWithLifecycle(); var editing by rememberOpen(list.orEmpty(), { FormulaEntity(name = "", expression = "", createdAt = 0, updatedAt = 0) }) { it.id }; val f = list
     if (f == null) return@BlScreen; editing?.let { FormulaForm(it, vm) { editing = null }; return@BlScreen }
     if (f.isEmpty()) BlEmptyState("functions", stringResource(R.string.formulas_empty), stringResource(R.string.formulas_empty_body)); f.forEach { x -> FormulaCard(x) { editing = x } }
     Primary(R.string.formula_add, "add") { editing = FormulaEntity(name = "", expression = "", createdAt = 0, updatedAt = 0) }
@@ -166,7 +171,7 @@ fun FormulasScreen(nav: NavController, vm: HouseViewModel = hiltViewModel()) = c
 
 @Composable
 private fun FormulaCard(f: FormulaEntity, change: () -> Unit) {
-    val parsed = remember(f.expression) { runCatching { Formula.parse(f.expression) }.getOrNull() }; val values = remember(f.id, f.expression) { mutableStateMapOf<String, String>() }
+    val parsed = remember(f.expression) { runCatching { Formula.parse(f.expression) }.getOrNull() }; val values = rememberSaveable(f.id, f.expression, saver = mapSaver(save = { it.toMap() }, restore = { m -> mutableStateMapOf<String, String>().apply { m.forEach { (k, v) -> put(k, v as String) } } })) { mutableStateMapOf<String, String>() }
     BlCard(Modifier.fillMaxWidth()) { BlText(f.name, BlTheme.type.titleMd); BlText(f.expression, BlTheme.type.monoSm, color = BlTheme.colors.onSurfaceSecondary)
         parsed?.variables?.forEach { v -> com.buildledger.core.designsystem.component.BlTextField(values[v].orEmpty(), { values[v] = it }, label = v, keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal) }
         val given = parsed?.variables.orEmpty().mapNotNull { v -> values[v]?.replace(",", "")?.trim()?.toBigDecimalOrNull()?.let { v to it } }.toMap()
@@ -177,7 +182,7 @@ private fun format(v: BigDecimal): String = if (v.abs() < BigDecimal("0.01") && 
 
 @Composable
 private fun FormulaForm(f0: FormulaEntity, vm: HouseViewModel, done: () -> Unit) {
-    var f by remember { mutableStateOf(f0) }; var e by remember { mutableStateOf(emptyMap<String, String>()) }
+    var f by rememberSaveable(stateSaver = listSaver<FormulaEntity, String>(save = { listOf(it.name, it.expression, it.unit) }, restore = { f0.copy(name = it[0], expression = it[1], unit = it[2]) })) { mutableStateOf(f0) }; var e by remember { mutableStateOf(emptyMap<String, String>()) }
     BlCard(Modifier.fillMaxWidth()) { Field(R.string.funding_name, f.name, e["name"]) { f = f.copy(name = it) }; Field(R.string.formula_text, f.expression, e["expression"]) { f = f.copy(expression = it) }; BlText(stringResource(R.string.formula_hint), BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary); Field(R.string.formula_unit, f.unit) { f = f.copy(unit = it) }
         Primary(R.string.save) { vm.save({ e = it }, { _: Unit -> done() }) { vm.repo.saveFormula(f) } }; if (f.id > 0) Quiet(R.string.delete) { vm.run { vm.repo.deleteFormula(f); done() } }; Quiet(R.string.cancel) { done() } }
 }
