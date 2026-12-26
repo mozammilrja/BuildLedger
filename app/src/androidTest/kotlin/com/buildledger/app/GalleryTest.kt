@@ -73,6 +73,9 @@ class GalleryTest {
         val b = checkNotNull(out) { "no window" }; return Bitmap.createScaledBitmap(b, b.width / 2, b.height / 2, true) to bar / 2
     }
 
+    /** Not a test: leaves the complete sample house in the test app, for a person to look at and try. `-e example yes` */
+    @Test fun leaveTheSampleHouse() { assumeTrue("only when asked for", InstrumentationRegistry.getArguments().getString("example") == "yes"); hilt.inject(); runBlocking { sample.settings(); sample.build(); sample.addCosts() } }
+
     @Test @SdkSuppress(minSdkVersion = 34) fun everyScreen() {
         val a = InstrumentationRegistry.getArguments(); val theme = a.getString("gallery"); assumeTrue("only when asked for", theme != null)
         val dir = File(inst.targetContext.filesDir, "gallery/$theme"); if (a.getString("fresh") == "yes") dir.deleteRecursively(); dir.mkdirs(); val index = File(dir, "index.txt"); val done = if (index.exists()) index.readLines().map { it.substringBefore('|') }.toSet() else emptySet()

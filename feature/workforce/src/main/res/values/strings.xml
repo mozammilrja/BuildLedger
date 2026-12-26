@@ -81,6 +81,8 @@
     <string name="wages_empty_body">Add your labourers and mistris with their daily wage and mark their attendance. What each of them still gets shows up here.</string>
     <string name="wages_add">Add worker</string>
 
+    <string name="bulk_tick">Tick everybody who worked on %1$s on this day.</string>
+
     <!-- 296: payments for daily wages that don\'t say who got them -->
     <string name="who_title">Who got this money?</string>
     <string name="who_total">Not counted for anybody</string>

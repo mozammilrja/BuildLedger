@@ -1,0 +1,359 @@
+package com.buildledger.feature.work
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.NavController
+import com.buildledger.core.common.DefaultDispatcher
+import com.buildledger.core.common.Outcome
+import com.buildledger.core.data.repo.FinanceRepository
+import com.buildledger.core.data.repo.MaterialRepository
+import com.buildledger.core.data.repo.ProjectFinance
+import com.buildledger.core.data.repo.ProjectRepository
+import com.buildledger.core.database.entity.ExpenseEntity
+import com.buildledger.core.database.entity.MaterialEntity
+import com.buildledger.core.database.entity.ProjectEntity
+import com.buildledger.core.database.entity.RoomEntity
+import com.buildledger.core.database.entity.StockMovementEntity
+import com.buildledger.core.database.entity.TileCatalogEntity
+import com.buildledger.core.database.entity.TileRoomEntryEntity
+import com.buildledger.core.database.entity.WorkAccountEntity
+import com.buildledger.core.database.entity.WorkCategoryEntity
+import com.buildledger.core.designsystem.BlSpace
+import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlBottomSheet
+import com.buildledger.core.designsystem.component.BlButton
+import com.buildledger.core.designsystem.component.BlButtonStyle
+import com.buildledger.core.designsystem.component.BlCard
+import com.buildledger.core.designsystem.component.BlDivider
+import com.buildledger.core.designsystem.component.BlEmptyState
+import com.buildledger.core.designsystem.component.BlIcon
+import com.buildledger.core.designsystem.component.BlIconButton
+import com.buildledger.core.designsystem.component.BlInfoNote
+import com.buildledger.core.designsystem.component.BlKeyValue
+import com.buildledger.core.designsystem.component.BlListScreen
+import com.buildledger.core.designsystem.component.BlNavRow
+import com.buildledger.core.designsystem.component.BlOverline
+import com.buildledger.core.designsystem.component.BlProgressBar
+import com.buildledger.core.designsystem.component.BlText
+import com.buildledger.core.designsystem.component.blClickable
+import com.buildledger.core.finance.CategoryMath
+import com.buildledger.core.finance.Crew
+import com.buildledger.core.finance.WorkShare
+import com.buildledger.core.model.IndianFormat
+import com.buildledger.core.model.Money
+import com.buildledger.core.model.PricingMethod
+import com.buildledger.core.model.TileSurface
+import com.buildledger.core.model.WorkAccountStatus
+import com.buildledger.core.model.sumOfMoney
+import com.buildledger.core.navigation.FOR_WORK
+import com.buildledger.core.navigation.S012CreateProject
+import com.buildledger.core.navigation.S028CustomWorkCategory
+import com.buildledger.core.navigation.S029CreateWorkAccount
+import com.buildledger.core.navigation.S031WorkOverview
+import com.buildledger.core.navigation.S033WorkMeasurementsTab
+import com.buildledger.core.navigation.S058BulkAttendanceEntry
+import com.buildledger.core.navigation.S073AddPayment
+import com.buildledger.core.navigation.S092AddExpense
+import com.buildledger.core.navigation.S094ExpenseDetail
+import com.buildledger.core.navigation.S106CalculatorsMeasurementHub
+import com.buildledger.core.navigation.S111WallPlasteringCalculator
+import com.buildledger.core.navigation.S116BrickworkCalculator
+import com.buildledger.core.navigation.S122ColumnFootingConcrete
+import com.buildledger.core.navigation.S125SteelBbsCalculator
+import com.buildledger.core.navigation.S129PaintPuttyCalculator
+import com.buildledger.core.navigation.S131ExcavationEarthwork
+import com.buildledger.core.navigation.S134WaterproofingCalculator
+import com.buildledger.core.navigation.S135WoodworkCftCalculator
+import com.buildledger.core.navigation.S137PlumbingPipeEstimator
+import com.buildledger.core.navigation.S139ElectricalWireEstimator
+import com.buildledger.core.navigation.S157FloorTileCalculator
+import com.buildledger.core.navigation.S167RoomByRoomTileSchedule
+import com.buildledger.core.navigation.S172AddTileRoomEntry
+import com.buildledger.core.navigation.S178MaterialDetail
+import com.buildledger.core.navigation.S179RecordMaterialPurchase
+import com.buildledger.core.navigation.S180RecordSiteConsumption
+import com.buildledger.core.navigation.S295WagesToPay
+import com.buildledger.core.navigation.S298WorkCategory
+import com.buildledger.core.ui.Storing
+import com.buildledger.core.ui.inr
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.math.RoundingMode
+import javax.inject.Inject
+
+/** [size]: the measured quantity in [unit], if there is one. */
+data class CategoryWork(val account: WorkAccountEntity, val share: WorkShare, val materials: List<MaterialLine>, val expenses: List<ExpenseEntity>, val size: BigDecimal? = null, val unit: String? = null)
+
+/** A category with its works, everything that went into them, and the material used, one line for each. */
+data class CategoryState(val category: WorkCategoryEntity, val works: List<CategoryWork>) {
+    val current: List<CategoryWork> get() = works.filter { it.account.archivedAt == null }
+    val share: WorkShare by lazy { CategoryMath.together(works.map { it.share }, current.map { it.share }) }
+    val materials: List<MaterialLine> by lazy {
+        works.flatMap { it.materials }.groupBy { it.materialId }.values.map { l -> l.first().copy(quantity = l.fold(BigDecimal.ZERO) { a, x -> a + x.quantity }, value = if (l.all { it.value == null }) null else l.sumOfMoney { it.value ?: Money.ZERO }, entries = l.sumOf { it.entries }) }
+            .sortedByDescending { it.value?.paise ?: 0 } }
+    val expenses: List<ExpenseEntity> get() = works.flatMap { it.expenses }.sortedByDescending { it.epochDay }
+    /** How large it is, and in which unit: only when every work here is measured in the same one. For tiles else what the list of all floors and walls says ([tiles], sq ft). */
+    fun size(tiles: BigDecimal = BigDecimal.ZERO): Pair<BigDecimal, String>? {
+        val unit = works.map { it.unit }.distinct().singleOrNull()?.takeIf { it.isNotBlank() }; val size = works.fold(BigDecimal.ZERO) { a, w -> a + (w.size ?: BigDecimal.ZERO) }
+        return if (unit != null && works.all { it.size != null } && size.signum() > 0) size to unit else if (works.isNotEmpty() && tiles.signum() > 0) tiles to "sq ft" else null }
+
+    /** Everything together for one sq ft (or cu ft …). While labour is still going on it is what the finished work will probably cost: the cost so far for the whole size would look cheap. Null when that can't be said yet. */
+    fun perUnit(size: BigDecimal, toBuy: Money = Money.ZERO): Money? {
+        val byRate = works.all { w -> w.account.pricing == PricingMethod.AREA || w.account.pricing == PricingMethod.VOLUME || w.account.pricing == PricingMethod.QUANTITY }
+        val cost = if (share.percent == 100 || byRate) share.total else if (share.tooEarly == 0) share.total + share.toCome.total + toBuy else return null
+        return if (size.signum() <= 0 || !cost.isPositive) null else Money.ofRupees(cost.toRupees().divide(size, 2, RoundingMode.HALF_UP)) }
+}
+
+/** Every floor and wall in the house that gets tiles, and the rooms that aren't in the list yet. "Laid" is laid; nothing else counts as done. */
+data class TilePlan(val entries: List<TileRoomEntryEntity> = emptyList(), val missing: List<Pair<RoomEntity, TileSurface>> = emptyList(), /** The tiles for what is still planned, at their price in the catalogue. From "Material on site" on they are bought. */ val toBuy: Money = Money.ZERO) {
+    val area: BigDecimal by lazy { entries.fold(BigDecimal.ZERO) { a, e -> a + e.areaSqFt } }
+    val laid: BigDecimal by lazy { entries.filter { it.status == LAID }.fold(BigDecimal.ZERO) { a, e -> a + e.areaSqFt } }
+    /** 100 only when everything in the list is laid. */
+    val percent: Int get() = if (area.signum() <= 0) 0 else laid.multiply(BigDecimal(100)).divide(area, 0, RoundingMode.DOWN).toInt()
+
+    companion object {
+        const val LAID = "Laid"; private const val PLANNED = "Planned"
+        private val WET = listOf("bath", "toilet", "wc", "wash", "kitchen", "laundry", "utility", "shower", "powder", "latrine", "pantry")
+
+        /** A floor is expected in every room, tiled walls where water or cooking is. Only a reminder: not every room needs tiles. */
+        fun of(entries: List<TileRoomEntryEntity>, rooms: List<RoomEntity>, tiles: List<TileCatalogEntity> = emptyList()): TilePlan {
+            fun has(r: RoomEntity, s: TileSurface) = entries.any { it.surface == s && (it.roomId == r.id || it.roomId == null && it.roomName.trim().equals(r.name.trim(), ignoreCase = true)) }
+            fun wet(r: RoomEntity) = "${r.name} ${r.roomType}".lowercase().let { n -> WET.any { it in n } }
+            return TilePlan(entries, rooms.flatMap { r -> listOfNotNull(TileSurface.FLOOR.takeIf { !has(r, it) }, TileSurface.WALL.takeIf { wet(r) && !has(r, it) }).map { r to it } },
+                entries.filter { it.status == PLANNED }.sumOfMoney { e -> Money(tiles.firstOrNull { it.id == e.tileId }?.ratePerBoxPaise ?: 0).times(BigDecimal(e.boxes)) })
+        }
+    }
+}
+
+/** [started]: categories with a work; [others]: all that can still be started. */
+data class CategoriesState(val loaded: Boolean = false, val project: ProjectEntity? = null, val started: List<CategoryState> = emptyList(), val others: List<WorkCategoryEntity> = emptyList(), val tiles: TilePlan = TilePlan()) {
+    fun one(id: Long): CategoryState? = started.firstOrNull { it.category.id == id } ?: others.firstOrNull { it.id == id }?.let { CategoryState(it, emptyList()) }
+}
+
+/** What 297 and 298 show, from the ledger's own figures. Nothing is stored for it. */
+internal fun categories(project: ProjectEntity, f: ProjectFinance, finance: FinanceRepository, categories: List<WorkCategoryEntity>, moves: List<StockMovementEntity>, materials: List<MaterialEntity>): CategoriesState {
+    val used = moves.filter { it.workAccountId != null }.groupBy { it.workAccountId }; val expenses = f.ledger.expenses.filter { it.workAccountId != null && it.linkedPurchaseId == null }.groupBy { it.workAccountId }
+    val works = f.workAccounts.groupBy({ it.first.categoryId }) { (a, s) ->
+        val lines = MaterialUse.of(used[a.id].orEmpty(), materials, f.ledger.purchaseItems, f.ledger.purchases).lines
+        val input = finance.inputsFor(a, f.ledger); val other = expenses[a.id].orEmpty()
+        val unit = if (a.pricing == PricingMethod.AREA || a.pricing == PricingMethod.VOLUME || a.pricing == PricingMethod.QUANTITY) a.unit else f.ledger.measurements.filter { it.workAccountId == a.id && it.verified }.map { it.unit }.distinct().singleOrNull()
+        CategoryWork(a, CategoryMath.work(input, s, a.progressPercent, a.status == WorkAccountStatus.COMPLETED, a.estimatedQuantity, lines.sumOfMoney { it.value ?: Money.ZERO }, other.sumOfMoney { Money(it.amountPaise) }), lines, other, input.measuredQuantity.takeIf { it.signum() > 0 && unit != null }, unit) }
+    val (started, others) = categories.sortedWith(compareBy({ it.sortOrder }, { it.name })).partition { it.id in works }
+    return CategoriesState(true, project, started.map { CategoryState(it, works.getValue(it.id)) }, others)
+}
+
+@HiltViewModel
+class WorkCategoriesViewModel @Inject constructor(private val projects: ProjectRepository, finance: FinanceRepository, materials: MaterialRepository, @DefaultDispatcher compute: CoroutineDispatcher) : ViewModel() {
+    private val storing = Storing()
+    init { viewModelScope.launch { projects.ensureDefaultCategories() } }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val state: StateFlow<CategoriesState> = projects.observeActiveProject().flatMapLatest { p ->
+        if (p == null) flowOf(CategoriesState(true)) else combine(finance.observeFinance(p.id), projects.observeCategories(), materials.observeProjectMovements(p.id), materials.observeMaterials(p.id), combine(materials.observeTileEntries(p.id), projects.observeProjectRooms(p.id), materials.observeTiles()) { e, r, t -> TilePlan.of(e, r, t) }) { f, c, moves, m, tiles ->
+            categories(p, f, finance, c, moves, m).copy(tiles = tiles) }
+    }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CategoriesState())
+
+    /** Begins a work on which labour and mistri are paid by the day, named like its category. Everything about it can be changed later. */
+    fun startByDay(c: WorkCategoryEntity, done: (String?) -> Unit) = viewModelScope.launch { storing.once("start") {
+        val s = state.first { it.loaded }; val p = s.project ?: return@launch; val names = s.started.flatMap { it.works }.map { it.account.name }.toSet()
+        val name = if (c.name !in names) c.name else (2..99).map { "${c.name} $it" }.first { it !in names }
+        done(when (val r = projects.saveAccount(WorkAccountEntity(projectId = p.id, categoryId = c.id, code = projects.nextAccountCode(p.id), name = name, pricing = PricingMethod.DAILY_WAGE, unit = "day", scopeLabel = "Entire project", createdAt = 0, updatedAt = 0))) {
+            is Outcome.Success -> null; is Outcome.Invalid -> r.errors.values.first(); is Outcome.Failure -> r.message })
+    } }
+
+    fun complete(accountId: Long, percent: Int, done: (String?) -> Unit) = viewModelScope.launch {
+        val a = projects.account(accountId) ?: return@launch
+        done(when (val r = projects.saveAccount(a.copy(progressPercent = percent))) { is Outcome.Success -> null; is Outcome.Invalid -> r.errors.values.first(); is Outcome.Failure -> r.message })
+    }
+}
+
+/** The icon font has no picture for every category of the first versions. */
+private fun icon(c: WorkCategoryEntity) = if (c.icon == "landscape") "foundation" else c.icon
+/** Where one finds out how much to buy for this kind of work. */
+private fun calculator(c: WorkCategoryEntity): Any { val n = c.name.lowercase(); return when {
+    "tile" in n || "floor" in n -> S157FloorTileCalculator(); "plaster" in n -> S111WallPlasteringCalculator(); "brick" in n -> S116BrickworkCalculator(); "steel" in n -> S125SteelBbsCalculator(); "paint" in n || "putty" in n -> S129PaintPuttyCalculator()
+    "rcc" in n || "foundation" in n || "concrete" in n -> S122ColumnFootingConcrete(); "excavat" in n -> S131ExcavationEarthwork(); "waterproof" in n -> S134WaterproofingCalculator(); "carpent" in n -> S135WoodworkCftCalculator()
+    "plumb" in n -> S137PlumbingPipeEstimator(); "electric" in n -> S139ElectricalWireEstimator(); else -> S106CalculatorsMeasurementHub } }
+private val WorkCategoryEntity.isTiles get() = "tile" in name.lowercase()
+private val WorkAccountEntity.byDay get() = pricing == PricingMethod.DAILY_WAGE || pricing == PricingMethod.HOURLY
+private fun WorkAccountEntity.title() = "Account $code — $name"
+
+/** How to begin: by the day, or for a price. */
+@Composable
+private fun StartSheet(c: WorkCategoryEntity, vm: WorkCategoriesViewModel, nav: NavController, onStarted: () -> Unit, onDismiss: () -> Unit) {
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+    BlBottomSheet(stringResource(R.string.cat_start, c.name), onDismiss) { SheetBody {
+        error?.let { BlText(it, BlTheme.type.bodySm, color = BlTheme.colors.error) }
+        BlNavRow(stringResource(R.string.cat_by_day), icon = "engineering", subtitle = stringResource(R.string.cat_by_day_hint)) { vm.startByDay(c) { e -> if (e == null) { onDismiss(); onStarted() } else error = e } }
+        BlNavRow(stringResource(R.string.cat_by_price), icon = "handyman", subtitle = stringResource(R.string.cat_by_price_hint)) { onDismiss(); nav.navigate(S029CreateWorkAccount(c.id)) }
+    } }
+}
+
+// ---------------------------------------------------------------- 297 All categories
+
+/** 297 — Tiles, plaster, electrical …: what labour, mistri and material cost for each kind of work, and how far it is. */
+@Composable
+fun WorkByCategoryScreen(nav: NavController, vm: WorkCategoriesViewModel = hiltViewModel()) {
+    val s by vm.state.collectAsStateWithLifecycle(); val c = BlTheme.colors; var starting by rememberSaveable { mutableStateOf<Long?>(null) }
+    BlListScreen(stringResource(R.string.cat_title), subtitle = s.project?.name, onBack = { nav.popBackStack() }) {
+        if (!s.loaded) return@BlListScreen
+        if (s.project == null) { item { BlEmptyState("architecture", stringResource(R.string.cat_no_project), stringResource(R.string.cat_no_project_body), primaryAction = stringResource(R.string.cat_create_project), onPrimary = { nav.navigate(S012CreateProject) }) }; return@BlListScreen }
+        if (s.started.isEmpty()) item { BlEmptyState("grid_view", stringResource(R.string.cat_none), stringResource(R.string.cat_none_body)) }
+        items(s.started, key = { it.category.id }) { k ->
+            BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S298WorkCategory(k.category.id)) }, padding = PaddingValues(BlSpace.md), verticalSpacing = BlSpace.sm) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
+                    BlIcon(icon(k.category), size = 20.dp, tint = c.onSurfaceSecondary); BlText(k.category.name, BlTheme.type.titleMd, Modifier.weight(1f)); BlText(stringResource(R.string.cat_percent, k.share.percent), BlTheme.type.monoMd, color = if (k.share.percent == 100) c.success else c.onSurface)
+                }
+                BlProgressBar(k.share.percent / 100f, color = if (k.share.percent == 100) c.success else c.primary)
+                Row(Modifier.fillMaxWidth()) { listOf(R.string.cat_labour to k.share.labour.wages, R.string.cat_mistri to k.share.mistri.wages, R.string.cat_material to k.share.materials).forEach { (l, m) -> Column(Modifier.weight(1f)) { BlOverline(stringResource(l)); BlText(m.inr(), BlTheme.type.monoSm, maxLines = 1) } } }
+                if (k.share.agreed.isPositive) BlText(stringResource(R.string.cat_line_agreed, k.share.agreed.inr()), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
+                val cost = stringResource(if (k.share.percent == 100) R.string.cat_final else R.string.cat_cost)
+                BlText(if (k.share.due.isPositive) stringResource(R.string.cat_line_due, cost, k.share.total.inr(), k.share.due.inr()) else stringResource(R.string.cat_line, cost, k.share.total.inr()), BlTheme.type.bodyMd)
+            }
+        }
+        if (s.others.isNotEmpty()) item(key = "others") {
+            Column(verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
+                BlOverline(stringResource(R.string.cat_new)); BlText(stringResource(R.string.cat_new_hint), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
+                BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = BlSpace.md, vertical = BlSpace.xs), verticalSpacing = 0.dp) { s.others.forEach { o -> BlNavRow(o.name, icon = icon(o), subtitle = if (o.isTiles) stringResource(R.string.cat_tiles_sub) else null) { starting = o.id } } }
+            }
+        }
+        item(key = "own") { BlButton(stringResource(R.string.cat_own), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY, icon = "add") { nav.navigate(S028CustomWorkCategory) } }
+    }
+    s.others.firstOrNull { it.id == starting }?.let { o -> StartSheet(o, vm, nav, onStarted = { nav.navigate(S298WorkCategory(o.id)) }) { starting = null } }
+}
+
+// ---------------------------------------------------------------- 298 One category
+
+private enum class Doing { ATTENDANCE, MATERIAL, PROGRESS, PAY, OTHER, MEASURE }
+
+/** 298 — One kind of work, for example tiles: labour, mistri and material with their cost, how far it is, what is probably still to come, and every way to add to it. */
+@Composable
+fun WorkCategoryScreen(nav: NavController, categoryId: Long, vm: WorkCategoriesViewModel = hiltViewModel()) {
+    val s by vm.state.collectAsStateWithLifecycle(); val c = BlTheme.colors; val k = s.one(categoryId); val w = k?.share ?: WorkShare()
+    var starting by rememberSaveable { mutableStateOf(false) }; var asking by rememberSaveable { mutableStateOf<Doing?>(null) }; var material by rememberSaveable { mutableStateOf<Long?>(null) }; var progress by rememberSaveable { mutableStateOf<Long?>(null) }
+    val open = k?.current.orEmpty(); val toBuy = if (k?.category?.isTiles == true) s.tiles.toBuy else Money.ZERO
+    fun go(d: Doing, a: WorkAccountEntity) { asking = null
+        when (d) { Doing.ATTENDANCE -> nav.navigate(S058BulkAttendanceEntry(accountId = a.id)); Doing.MATERIAL -> material = a.id; Doing.PROGRESS -> progress = a.id; Doing.PAY -> nav.navigate(if (a.byDay) S295WagesToPay else S073AddPayment(accountId = a.id)); Doing.MEASURE -> nav.navigate(S033WorkMeasurementsTab(a.id))
+            Doing.OTHER -> { nav.currentBackStackEntry?.savedStateHandle?.set(FOR_WORK, a.id); nav.navigate(S092AddExpense) } } }
+    fun press(d: Doing) { open.singleOrNull()?.let { go(d, it.account) } ?: run { asking = d } }
+    BlListScreen(k?.category?.name.orEmpty(), subtitle = s.project?.name, onBack = { nav.popBackStack() }, actions = { if (open.isNotEmpty()) BlIconButton("add", stringResource(R.string.cat_add)) { starting = true } },
+        bottomBar = if (open.isEmpty()) null else ({
+            BlButton(stringResource(R.string.cat_attendance), Modifier.weight(1f), style = BlButtonStyle.SECONDARY, icon = "event_available", horizontalPadding = BlSpace.sm) { press(Doing.ATTENDANCE) }
+            BlButton(stringResource(R.string.cat_buy), Modifier.weight(1f), icon = "inventory_2", horizontalPadding = BlSpace.sm) { press(Doing.MATERIAL) }
+        })) {
+        if (!s.loaded) return@BlListScreen
+        if (k == null) { item { BlEmptyState("search_off", stringResource(R.string.cat_gone), "") }; return@BlListScreen }
+        if (k.works.isEmpty()) { item { BlEmptyState(icon(k.category), stringResource(R.string.cat_empty), stringResource(R.string.cat_empty_body), primaryAction = stringResource(R.string.cat_start_button), onPrimary = { starting = true }) }; return@BlListScreen }
+        item(key = "sum") { BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.sm) {
+            BlOverline(stringResource(if (w.percent == 100) R.string.cat_final else R.string.cat_cost)); BlText(w.total.inr(), BlTheme.type.displayLgMobile, maxLines = 1)
+            val size = k.size(if (k.category.isTiles) s.tiles.area else BigDecimal.ZERO)
+            size?.let { (n, unit) -> k.perUnit(n, toBuy)?.let { m -> BlText(stringResource(if (w.percent == 100) R.string.cat_per_unit else R.string.cat_per_unit_soon, m.inr(), unit, IndianFormat.quantity(n)), BlTheme.type.bodyMd) } }
+            BlProgressBar(w.percent / 100f, color = if (w.percent == 100) c.success else c.primary)
+            BlText(if (w.percent == 100) stringResource(R.string.cat_finished) else stringResource(R.string.cat_done, w.percent, 100 - w.percent), BlTheme.type.bodyMd, color = if (w.percent == 100) c.success else c.onSurfaceSecondary)
+            if (open.isNotEmpty()) BlButton(stringResource(R.string.cat_update), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY, icon = "trending_up") { press(Doing.PROGRESS) }
+            if (open.isNotEmpty() && size == null && !k.category.isTiles && (k.category.defaultUnit == "sq ft" || k.category.defaultUnit == "cu ft")) BlNavRow(stringResource(R.string.cat_measure), icon = "straighten", subtitle = stringResource(R.string.cat_measure_hint, k.category.defaultUnit)) { press(Doing.MEASURE) }
+        } }
+        item(key = "parts") { BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
+            BlText(stringResource(R.string.cat_went), BlTheme.type.titleSm, color = c.onSurfaceSecondary); val inPrice = stringResource(R.string.cat_in_price); val agreedOnly = k.works.none { it.account.byDay }
+            @Composable fun crew(name: Int, x: Crew) { val n = stringResource(name); val label = when { x.hours.signum() > 0 -> stringResource(R.string.cat_days_hours, n, IndianFormat.quantity(x.days), IndianFormat.quantity(x.hours)); x.days.compareTo(BigDecimal.ONE) == 0 -> stringResource(R.string.cat_day, n); x.days.signum() > 0 -> stringResource(R.string.cat_days, n, IndianFormat.quantity(x.days)); else -> n }
+                BlKeyValue(label, if (agreedOnly && !x.isEmpty) inPrice else x.wages.inr()) }
+            crew(R.string.cat_labour, w.labour); crew(R.string.cat_mistri, w.mistri); BlKeyValue(stringResource(R.string.cat_material), w.materials.inr())
+            if (!w.agreed.isZero) BlKeyValue(stringResource(R.string.cat_agreed), w.agreed.inr()); if (!w.changes.isZero) BlKeyValue(stringResource(R.string.cat_changes), w.changes.inr()); if (!w.expenses.isZero) BlKeyValue(stringResource(R.string.cat_expenses), w.expenses.inr())
+            BlDivider(); BlKeyValue(stringResource(if (w.percent == 100) R.string.cat_final else R.string.cat_total), w.total.inr(), emphasis = true)
+            k.materials.filter { it.value == null }.forEach { BlText(stringResource(R.string.cat_no_price, it.material?.name.orEmpty()), BlTheme.type.bodySm, color = c.warning) }
+        } }
+        if (k.category.isTiles) item(key = "tiles") { AllTiles(s.tiles, nav, take = open.singleOrNull()?.takeIf { s.tiles.entries.isNotEmpty() && it.share.percent != s.tiles.percent }?.let { x -> { vm.complete(x.account.id, s.tiles.percent) {} } }) }
+        if (w.percent < 100) item(key = "come") { BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
+            BlText(stringResource(R.string.cat_come), BlTheme.type.titleSm, color = c.onSurfaceSecondary); val t = w.toCome.copy(materials = toBuy); val early = w.tooEarly >= open.size
+            listOf(R.string.cat_labour to t.labour, R.string.cat_mistri to t.mistri, R.string.cat_tiles_buy to t.materials, R.string.cat_agreed to t.agreed).filter { it.second.isPositive }.forEach { (l, m) -> BlKeyValue(stringResource(l), m.inr()) }
+            if (t.total.isPositive && !early) { BlDivider(); BlKeyValue(stringResource(R.string.cat_come_total), t.total.inr()); BlKeyValue(stringResource(R.string.cat_come_final), (w.total + t.total).inr(), emphasis = true); BlText(stringResource(R.string.cat_come_note, w.percent), BlTheme.type.bodySm, color = c.onSurfaceSecondary) }
+            if (w.tooEarly > 0) BlText(stringResource(if (early) R.string.cat_come_early else R.string.cat_come_some, CategoryMath.ENOUGH), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
+            else if (!t.total.isPositive) BlText(stringResource(R.string.cat_come_nothing), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
+        } }
+        item(key = "money") { BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
+            BlText(stringResource(R.string.cat_money), BlTheme.type.titleSm, color = c.onSurfaceSecondary); BlKeyValue(stringResource(R.string.cat_paid), w.paid.inr()); BlKeyValue(stringResource(R.string.cat_due), w.due.inr(), emphasis = true)
+            if (w.overpaid.isPositive) BlKeyValue(stringResource(R.string.cat_over), w.overpaid.inr(), valueColor = c.warning)
+            if (w.materials.isPositive) BlText(stringResource(R.string.cat_supplier_note), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
+            if (open.isNotEmpty()) BlButton(stringResource(R.string.cat_pay), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY, icon = "payments") { press(Doing.PAY) }
+        } }
+        if (k.materials.isNotEmpty()) item(key = "materials") { BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
+            BlText(stringResource(R.string.cat_used), BlTheme.type.titleSm, color = c.onSurfaceSecondary)
+            k.materials.forEach { m -> Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).blClickable(enabled = m.material != null) { nav.navigate(S178MaterialDetail(m.materialId)) }, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { BlText(m.material?.name.orEmpty(), BlTheme.type.titleSm); val unit = m.material?.unit.orEmpty(); val rate = m.avgRatePaise?.let { Money(it.setScale(0, RoundingMode.HALF_UP).longValueExact()).inr() }
+                    BlText(if (rate == null) stringResource(R.string.cat_used_line_plain, IndianFormat.quantity(m.quantity), unit) else stringResource(R.string.cat_used_line, IndianFormat.quantity(m.quantity), unit, rate), BlTheme.type.bodySm, color = c.onSurfaceSecondary) }
+                BlText(m.value?.inr() ?: stringResource(R.string.cat_no_value), BlTheme.type.monoSm, color = if (m.value == null) c.warning else c.onSurface)
+            } }
+        } }
+        item(key = "other") { BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
+            BlText(stringResource(R.string.cat_other), BlTheme.type.titleSm, color = c.onSurfaceSecondary)
+            k.expenses.forEach { x -> Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).blClickable { nav.navigate(S094ExpenseDetail(x.id)) }, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { BlText(x.title, BlTheme.type.titleSm); BlText(listOf(x.category.label, IndianFormat.date(x.epochDay)).joinToString(" · "), BlTheme.type.bodySm, color = c.onSurfaceSecondary) }; BlText(Money(x.amountPaise).inr(), BlTheme.type.monoSm) } }
+            if (k.expenses.isEmpty()) BlText(stringResource(R.string.cat_other_hint), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
+            if (open.isNotEmpty()) BlButton(stringResource(R.string.cat_other_add), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY, icon = "add") { press(Doing.OTHER) }
+        } }
+        if (k.materials.isNotEmpty()) item(key = "note") { BlInfoNote(stringResource(R.string.cat_material_note), icon = "info") }
+        item(key = "works") { BlOverline(stringResource(R.string.cat_works)) }
+        items(k.works, key = { "w${it.account.id}" }) { x -> BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S031WorkOverview(x.account.id)) }, padding = PaddingValues(BlSpace.md), verticalSpacing = 2.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) { BlText(x.account.title(), BlTheme.type.titleSm, Modifier.weight(1f)); BlText(stringResource(R.string.cat_percent, x.share.percent), BlTheme.type.monoSm) }
+            BlText(stringResource(R.string.cat_work_line, x.share.labour.wages.inr(), x.share.mistri.wages.inr(), x.share.materials.inr()), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
+        } }
+    }
+    if (starting && k != null) StartSheet(k.category, vm, nav, onStarted = {}) { starting = false }
+    asking?.let { d -> BlBottomSheet(stringResource(R.string.cat_which), { asking = null }) { SheetBody { open.forEach { x -> BlNavRow(x.account.title(), icon = "construction") { go(d, x.account) } } } } }
+    open.firstOrNull { it.account.id == material }?.account?.let { a -> BlBottomSheet(stringResource(R.string.cat_material_for, a.name), { material = null }) { SheetBody {
+        BlNavRow(stringResource(R.string.cat_need), icon = "calculate", subtitle = stringResource(R.string.cat_need_hint)) { material = null; nav.navigate(calculator(k!!.category)) }
+        BlNavRow(stringResource(R.string.cat_bought), icon = "receipt_long", subtitle = stringResource(R.string.cat_bought_hint)) { material = null; nav.navigate(S179RecordMaterialPurchase(accountId = a.id)) }
+        BlNavRow(stringResource(R.string.cat_stock), icon = "inventory_2", subtitle = stringResource(R.string.cat_stock_hint)) { material = null; nav.navigate(S180RecordSiteConsumption(accountId = a.id)) }
+    } } }
+    open.firstOrNull { it.account.id == progress }?.account?.let { a -> PercentSheet(a.name, a.progressPercent, { progress = null }) { v, fail -> vm.complete(a.id, v) { e -> if (e == null) progress = null else fail(e) } } }
+}
+
+/** Floor and walls of every room: what is laid, what is planned, and what isn't in the list yet. [take] sets how far the work is to what is laid. */
+@Composable
+private fun AllTiles(p: TilePlan, nav: NavController, take: (() -> Unit)?) = BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
+    val c = BlTheme.colors; val done = p.entries.isNotEmpty() && p.percent == 100
+    BlText(stringResource(R.string.cat_tiles), BlTheme.type.titleSm, color = c.onSurfaceSecondary)
+    if (p.entries.isEmpty()) BlText(stringResource(R.string.cat_tiles_hint), BlTheme.type.bodyMd) else {
+        BlText(stringResource(R.string.cat_tiles_laid, IndianFormat.quantity(p.laid), IndianFormat.quantity(p.area), p.percent), BlTheme.type.bodyMd); BlProgressBar(p.percent / 100f, color = if (done) c.success else c.primary)
+        TileSurface.entries.forEach { on -> val e = p.entries.filter { it.surface == on }; if (e.isNotEmpty()) BlKeyValue(on.label, stringResource(R.string.cat_tiles_of, IndianFormat.quantity(e.filter { it.status == TilePlan.LAID }.fold(BigDecimal.ZERO) { a, x -> a + x.areaSqFt }), IndianFormat.quantity(e.fold(BigDecimal.ZERO) { a, x -> a + x.areaSqFt }))) }
+        if (done) BlText(stringResource(R.string.cat_tiles_done), BlTheme.type.bodyMd, color = c.success)
+        if (take != null) BlButton(stringResource(R.string.cat_tiles_take, p.percent), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY, icon = "trending_up", onClick = take)
+        BlDivider()
+        p.entries.forEach { e -> BlNavRow(stringResource(R.string.cat_tiles_place, e.roomName, e.surface.label), subtitle = stringResource(R.string.cat_tiles_size, IndianFormat.quantity(e.areaSqFt), e.boxes), value = e.status) { nav.navigate(S172AddTileRoomEntry(e.id)) } }
+    }
+    if (p.missing.isNotEmpty()) {
+        BlDivider(); BlText(stringResource(R.string.cat_tiles_missing), BlTheme.type.bodySm, color = c.warning)
+        p.missing.forEach { (r, on) -> BlNavRow(stringResource(R.string.cat_tiles_place, r.name, on.label), icon = "add") { nav.navigate(S172AddTileRoomEntry(roomId = r.id, surface = on.name)) } }
+    }
+    BlButton(stringResource(R.string.cat_tiles_add), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY, icon = "add") { nav.navigate(S172AddTileRoomEntry()) }
+    if (p.entries.isNotEmpty()) BlNavRow(stringResource(R.string.cat_tiles_list), icon = "grid_view", subtitle = stringResource(R.string.cat_tiles_list_hint)) { nav.navigate(S167RoomByRoomTileSchedule) }
+}

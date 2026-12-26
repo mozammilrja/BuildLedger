@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -53,6 +54,7 @@ import com.buildledger.core.designsystem.component.BlEmptyState
 import com.buildledger.core.designsystem.component.BlIcon
 import com.buildledger.core.designsystem.component.BlIconButton
 import com.buildledger.core.designsystem.component.BlListScreen
+import com.buildledger.core.designsystem.component.BlNavRow
 import com.buildledger.core.designsystem.component.BlScreen
 import com.buildledger.core.designsystem.component.BlText
 import com.buildledger.core.designsystem.component.BlTextField
@@ -68,6 +70,7 @@ import com.buildledger.core.navigation.S027WorkCategoryGrid
 import com.buildledger.core.navigation.S028CustomWorkCategory
 import com.buildledger.core.navigation.S029CreateWorkAccount
 import com.buildledger.core.navigation.S031WorkOverview
+import com.buildledger.core.navigation.S297WorkByCategory
 import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -152,6 +155,7 @@ fun AllConstructionWorkScreen(nav: NavController, vm: WorkListViewModel = hiltVi
             BlEmptyState("construction", "No work accounts yet", "Add a work account for each contractor, crew or job — plastering, Mistri labour, electrical — to track its cost and payments.",
                 primaryAction = "Add Work Account", onPrimary = { nav.navigate(S027WorkCategoryGrid) })
         }
+        if (s?.project != null && sel == 0) item(key = "categories") { BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = BlSpace.md, vertical = BlSpace.xs), verticalSpacing = 0.dp) { BlNavRow(stringResource(R.string.cat_entry), icon = "pie_chart", subtitle = stringResource(R.string.cat_entry_hint)) { nav.navigate(S297WorkByCategory) } } }
         items(rows, key = { it.account.id }) { r ->
             if (showArchived) ArchivedWorkCard(r) { vm.restore(r.account) } else WorkCard(r) { nav.navigate(S031WorkOverview(r.account.id)) }
         }

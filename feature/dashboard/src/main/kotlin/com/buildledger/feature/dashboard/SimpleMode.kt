@@ -134,6 +134,7 @@ fun SimpleMoneyScreen(nav: NavController, vm: DashboardViewModel = hiltViewModel
         BlCard(Modifier.fillMaxWidth()) { Figure(stringResource(R.string.simple_cost), f.summary.totalCost); Figure(stringResource(R.string.simple_paid), f.summary.totalPaid); Figure(stringResource(R.string.simple_due), f.summary.grossDues, strong = f.summary.grossDues.isPositive) }
         Overpaid(f, nav)
         }, {
+        BigAction("pie_chart", stringResource(R.string.simple_categories), stringResource(R.string.simple_categories_hint)) { nav.navigate(com.buildledger.core.navigation.S297WorkByCategory) }
         BlOverline(stringResource(R.string.simple_works))
         f.workAccounts.forEach { (a, sum) ->
             BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S082AccountLedgerDetail(a.id)) }) {

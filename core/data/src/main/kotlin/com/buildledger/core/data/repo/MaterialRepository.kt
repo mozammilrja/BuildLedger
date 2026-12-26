@@ -129,10 +129,10 @@ class MaterialRepository @Inject constructor(
      * Records a supplier bill / purchase order. Delivered quantities enter stock as IN_PURCHASE movements,
      * damaged-on-delivery quantities as OUT_DAMAGED. The bill counts as cost once (purchase), never again on consumption.
      */
-    suspend fun savePurchase(p: PurchaseEntity, items: List<PurchaseItemEntity>, operationId: String? = null): Outcome<Long> =
-        db.once(operationId.takeIf { p.id == 0L }, "purchase", time) { recordPurchase(p, items) }
+    suspend fun savePurchase(p: PurchaseEntity, items: List<PurchaseItemEntity>, operationId: String? = null, /** The work a new bill was bought for: what arrived whole is used there at once, in the same step. */ usedOn: Long? = null): Outcome<Long> =
+        db.once(operationId.takeIf { p.id == 0L }, "purchase", time) { recordPurchase(p, items, usedOn) }
 
-    private suspend fun recordPurchase(p: PurchaseEntity, items: List<PurchaseItemEntity>): Outcome<Long> {
+    private suspend fun recordPurchase(p: PurchaseEntity, items: List<PurchaseItemEntity>, usedOn: Long?): Outcome<Long> {
         val e = buildMap {
             if (items.isEmpty()) put("items", "Add at least one material line")
             items.forEach { i ->
@@ -156,6 +156,8 @@ class MaterialRepository @Inject constructor(
                     items.zip(ids).forEach { (i, itemId) ->
                         if (i.receivedQuantity.signum() > 0) dao.insertMovement(StockMovementEntity(materialId = i.materialId, type = StockMovementType.IN_PURCHASE, quantity = i.receivedQuantity, epochDay = p.epochDay, purchaseItemId = itemId, notes = "Bill ${p.billNumber ?: ""}", createdAt = now))
                         if (i.damagedQuantity.signum() > 0) dao.insertMovement(StockMovementEntity(materialId = i.materialId, type = StockMovementType.OUT_DAMAGED, quantity = i.damagedQuantity, epochDay = p.epochDay, purchaseItemId = itemId, notes = "Damaged on delivery", createdAt = now))
+                        val whole = i.receivedQuantity - i.damagedQuantity
+                        if (usedOn != null && p.id == 0L && whole.signum() > 0) dao.insertMovement(StockMovementEntity(materialId = i.materialId, type = StockMovementType.OUT_CONSUMPTION, quantity = whole, epochDay = p.epochDay, workAccountId = usedOn, notes = "Bought for this work", createdAt = now))
                     }
                 }
                 val total = items.fold(Money(p.transportPaise)) { a, i -> a + Money(i.ratePaise).times(i.quantity) }

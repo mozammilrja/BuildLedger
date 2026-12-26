@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -70,6 +71,7 @@ import com.buildledger.core.designsystem.component.FieldStyle
 import com.buildledger.core.designsystem.component.blClickable
 import com.buildledger.core.finance.AttendanceLine
 import com.buildledger.core.finance.FinancialEngine
+import com.buildledger.core.navigation.S042AddWorker
 import com.buildledger.core.model.AttendanceStatus
 import com.buildledger.core.model.ContractStatus
 import com.buildledger.core.model.IndianFormat
@@ -280,7 +282,8 @@ fun MarkAttendanceScreen(nav: NavController, entry: NavBackStackEntry, vm: MarkA
 
 // ---------------------------------------------------------------- 058 Bulk attendance
 
-data class BulkRow(val worker: WorkerEntity, val account: WorkAccountEntity?, val rate: RateHistoryEntity?, val existing: AttendanceEntity?)
+/** [usual]: ticked from the start. For one work these are the people who work there; whoever is new on it, or is at another work today, is ticked by hand. */
+data class BulkRow(val worker: WorkerEntity, val account: WorkAccountEntity?, val rate: RateHistoryEntity?, val existing: AttendanceEntity?, val usual: Boolean = true)
 
 @HiltViewModel
 class BulkAttendanceViewModel @Inject constructor(
@@ -290,6 +293,7 @@ class BulkAttendanceViewModel @Inject constructor(
     time: TimeSource,
 ) : ViewModel() {
     private val route = handle.toRoute<S058BulkAttendanceEntry>()
+    val forOneWork = route.accountId > 0
     val today: LocalDate = time.today()
     private val _day = MutableStateFlow(if (route.epochDay < 0) today.toEpochDay() else route.epochDay)
     val day = _day.asStateFlow()
@@ -316,10 +320,11 @@ class BulkAttendanceViewModel @Inject constructor(
         val acc = if (route.accountId > 0) s.account(route.accountId)
             else s.finance.ledger.attendance.firstOrNull { it.workerId == w.id && it.epochDay == day }?.let { s.account(it.workAccountId) }
                 ?: s.defaultAccount(w.id, day)
-        BulkRow(w, acc, s.rateOn(w.id, day), s.finance.ledger.attendance.firstOrNull { it.workerId == w.id && it.workAccountId == acc?.id && it.epochDay == day })
+        val existing = s.finance.ledger.attendance.firstOrNull { it.workerId == w.id && it.workAccountId == acc?.id && it.epochDay == day }
+        BulkRow(w, acc, s.rateOn(w.id, day), existing, route.accountId <= 0 || existing != null || s.primaryAccount(w.id, day)?.id == route.accountId)
     }
 
-    fun isSelected(r: BulkRow, sel: Map<Long, Boolean>) = r.rate != null && r.account != null && (sel[r.worker.id] ?: true)
+    fun isSelected(r: BulkRow, sel: Map<Long, Boolean>) = r.rate != null && r.account != null && (sel[r.worker.id] ?: r.usual)
     fun statusOf(r: BulkRow, st: Map<Long, AttendanceStatus>) = st[r.worker.id] ?: r.existing?.status ?: AttendanceStatus.PRESENT
 
     fun toggle(id: Long, now: Boolean) = _selected.update { it + (id to !now) }
@@ -395,7 +400,8 @@ fun BulkAttendanceScreen(nav: NavController, entry: NavBackStackEntry, vm: BulkA
                 enabled = !saving && chosen.isNotEmpty()) { vm.apply { nav.afterAttendanceSaved(it) } }
         },
     ) {
-        if (s.loaded && rows.isEmpty()) item { BlEmptyState("groups", "No active workers", "Add workers first, then mark them all here in one go.") }
+        if (s.loaded && rows.isEmpty()) item { BlEmptyState("groups", "No active workers", "Add workers first, then mark them all here in one go.", primaryAction = "Add worker", onPrimary = { nav.navigate(S042AddWorker()) }) }
+        if (vm.forOneWork && rows.isNotEmpty()) item { BlText(stringResource(R.string.bulk_tick, rows.firstNotNullOfOrNull { it.account }?.label().orEmpty()), BlTheme.type.bodyMd, color = c.onSurfaceSecondary) }
         items(rows, key = { it.worker.id }) { r ->
             val on = vm.isSelected(r, sel)
             val status = vm.statusOf(r, st)

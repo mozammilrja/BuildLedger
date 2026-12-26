@@ -21,7 +21,7 @@ fun NavGraphBuilder.tilesGraph(nav: NavController) {
     composable<S169StandardTileSizes> { StandardTileSizesScreen(nav) }
     composable<S170TilePatternPreview> { TilePatternPreviewScreen(nav) }
     composable<S171TilingSiteChecklist> { TilingChecklistScreen(nav) }
-    composable<S172AddTileRoomEntry> { AddTileRoomScreen(nav, it.toRoute<S172AddTileRoomEntry>().entryId) }
+    composable<S172AddTileRoomEntry> { it.toRoute<S172AddTileRoomEntry>().let { r -> AddTileRoomScreen(nav, r.entryId, r.roomId, r.surface) } }
     composable<S173TileDeliveryBreakage> { TileDeliveryScreen(nav) }
     composable<S174FilterTileSchedule> { TileFilterSheet(nav) }
     composable<S175TileScheduleEmptyState> { TileScheduleEmptyScreen(nav) }

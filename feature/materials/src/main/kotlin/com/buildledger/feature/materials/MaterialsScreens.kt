@@ -280,12 +280,12 @@ fun StockMovementLogScreen(nav: NavController, vm: MaterialsViewModel = hiltView
 // 180 — Record site consumption
 
 @Composable
-fun RecordConsumptionScreen(nav: NavController, materialId: Long, vm: MaterialsViewModel = hiltViewModel()) {
+fun RecordConsumptionScreen(nav: NavController, materialId: Long, accountId: Long = 0, vm: MaterialsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }; Messages(vm, snack)
     var material by rememberSaveable { mutableStateOf(materialId) }
     var qty by rememberSaveable { mutableStateOf("") }
-    var account by rememberSaveable { mutableStateOf<Long?>(null) }
+    var account by rememberSaveable { mutableStateOf(accountId.takeIf { it > 0 }) }
     var date by rememberSaveable { mutableStateOf(vm.today) }
     var note by rememberSaveable { mutableStateOf("") }
     val st = s.stockOf(material)

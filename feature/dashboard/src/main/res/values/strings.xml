@@ -24,6 +24,8 @@
     <string name="simple_money_empty">Nothing recorded yet</string>
     <string name="simple_money_empty_body">When you pay someone or buy something, it shows up here.</string>
     <string name="simple_works">By work</string>
+    <string name="simple_categories">By kind of work</string>
+    <string name="simple_categories_hint">Tiles, plaster, electrical: labour, mistri, material and the final cost</string>
     <string name="simple_work_line">Paid %1$s of %2$s</string>
     <string name="simple_settled">Settled</string>
     <string name="simple_over">%1$s too much</string>

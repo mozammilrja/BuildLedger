@@ -77,6 +77,10 @@ import com.buildledger.core.model.PurchaseStatus
 import com.buildledger.core.model.RoomItemKind
 import com.buildledger.core.model.StockMovementType
 import com.buildledger.core.model.TileSurface
+import com.buildledger.core.data.repo.AttendanceDraft
+import com.buildledger.core.database.entity.WorkAccountEntity
+import com.buildledger.core.model.AttendanceStatus
+import com.buildledger.core.model.PricingMethod
 import com.buildledger.core.navigation.ADDED_ROUTE_CLASSES
 import com.buildledger.core.navigation.ALL_ROUTE_CLASSES
 import kotlinx.coroutines.flow.first
@@ -185,7 +189,7 @@ class SampleHouse @Inject constructor(
         house.saveTask(MaintenanceTaskEntity(projectId = project, title = "Clean the water tank", everyMonths = 6, nextEpochDay = today, createdAt = 0, updatedAt = 0)).ok(); house.saveFormula(FormulaEntity(name = "Sample: Bricks for a wall", expression = "ceil(length * height * 5)", unit = "bricks", createdAt = 0, updatedAt = 0)).ok()
 
         ids += mapOf("projectId" to project, "accountId" to plaster, "labour" to account("A"), "workerId" to id("SELECT MIN(workerId) FROM payments WHERE projectId = $project"), "contractorId" to contractor, "paymentId" to id("SELECT MIN(id) FROM payments WHERE projectId = $project"), "categoryId" to category, "epochDay" to today - 25,
-            "attendanceId" to id("SELECT MIN(id) FROM attendance WHERE projectId = $project"), "contractId" to contract, "buildingId" to building, "floorId" to floor, "roomId" to hall, "measurementId" to id("SELECT MIN(id) FROM measurements WHERE projectId = $project"), "supplierId" to supplier, "materialId" to cement, "purchaseId" to order,
+            "attendanceId" to id("SELECT MIN(id) FROM attendance WHERE projectId = $project"), "tiles" to id("SELECT id FROM work_categories WHERE name LIKE 'Tiles%'"), "contractId" to contract, "buildingId" to building, "floorId" to floor, "roomId" to hall, "measurementId" to id("SELECT MIN(id) FROM measurements WHERE projectId = $project"), "supplierId" to supplier, "materialId" to cement, "purchaseId" to order,
             "logId" to log, "issueId" to issue, "attachmentId" to photo, "importId" to import, "reminderId" to reminder, "stageId" to stage, "sourceId" to loan, "quotationId" to quote, "inspectionId" to inspection, "entryId" to id("SELECT MAX(id) FROM tile_room_entries"), "amountPaise" to 2_000_000L, "saved" to saved, "bill" to bill, "drawing" to drawing)
         projects.setActive(project); return project
     }
@@ -197,6 +201,16 @@ class SampleHouse @Inject constructor(
             listOf(PurchaseItemEntity(purchaseId = 0, materialId = cement, quantity = d("50"), ratePaise = 38_500, receivedQuantity = d("50"), damagedQuantity = d("2")))).ok()
         ledger.savePayment(PaymentEntity(projectId = project, supplierId = supplier, type = PaymentType.PAYMENT, amountPaise = 1_000_000, epochDay = today - 4, mode = PaymentMode.UPI, payeeName = "Gupta Building Materials", createdAt = 0, updatedAt = 0)).ok()
         ids["expenseId"] = ledger.saveExpense(ExpenseEntity(projectId = project, category = ExpenseCategory.TOOLS, title = "Trowels and buckets", vendor = "Hardware shop", amountPaise = 120_000, paidPaise = 100_000, epochDay = today - 3, billNumber = "88", createdAt = 0, updatedAt = 0)).ok()
+        // Tiles by the day, 40 % done: two people, floor and wall tiles, adhesive and transport.
+        val category = id("SELECT id FROM work_categories WHERE name LIKE 'Tiles%'"); val people = listOf("Suresh Labour", "Ganesh Mistri").map { n -> id("SELECT MAX(w.id) FROM workers w JOIN attendance a ON a.workerId = w.id WHERE w.name = '$n' AND a.projectId = $project") }
+        val tiles = projects.saveAccount(WorkAccountEntity(projectId = project, categoryId = category, code = projects.nextAccountCode(project), name = "Tiles in the whole house", pricing = PricingMethod.DAILY_WAGE, unit = "day", scopeLabel = "Entire project", progressPercent = 40, createdAt = 0, updatedAt = 0)).ok()
+        workforce.markAll(project, people.flatMap { p -> List(4) { AttendanceDraft(p, tiles, today - 4 + it, AttendanceStatus.PRESENT) } }).ok()
+        for ((name, unit, quantity, rate) in listOf(listOf("Floor tiles 600×600", "box", "24", "85000"), listOf("Wall tiles 300×450", "box", "30", "62000"), listOf("Tile adhesive 20 kg", "bag", "18", "34000"))) {
+            val m = materials.saveMaterial(MaterialEntity(projectId = project, name = name, category = "Tiles", unit = unit, defaultRatePaise = rate.toLong(), createdAt = 0, updatedAt = 0)).ok()
+            materials.savePurchase(PurchaseEntity(projectId = project, supplierId = supplier, status = PurchaseStatus.DELIVERED, epochDay = today - 4, createdAt = 0, updatedAt = 0), listOf(PurchaseItemEntity(purchaseId = 0, materialId = m, quantity = d(quantity), ratePaise = rate.toLong())), usedOn = tiles).ok() }
+        ledger.saveExpense(ExpenseEntity(projectId = project, workAccountId = tiles, category = ExpenseCategory.TRANSPORT, title = "Transport of tiles", amountPaise = 180_000, paidPaise = 180_000, epochDay = today - 4, createdAt = 0, updatedAt = 0)).ok()
+        val kitchen = id("SELECT r.id FROM rooms r JOIN floors f ON f.id = r.floorId JOIN buildings b ON b.id = f.buildingId WHERE b.projectId = $project AND r.name = 'Kitchen'"); val tile = id("SELECT MAX(id) FROM tile_catalog WHERE name LIKE 'Sample:%'")
+        materials.saveTileEntry(TileRoomEntryEntity(projectId = project, roomId = kitchen, roomName = "Kitchen", surface = TileSurface.WALL, tileId = tile, areaSqFt = d("180"), wastagePercent = d("10"), boxes = 13, status = "Laid", createdAt = 0)).ok()
     }
 
     /** The wages as the first versions recorded them: paid for a work, with the name typed at best (one has none) and no worker chosen. The totals stay what they are. */
@@ -224,7 +238,7 @@ class SampleHouse @Inject constructor(
             // A payment is for a work or for a supplier, not both; and this one is the day without attendance.
             "S073" to mapOf("supplierId" to ""), "S089" to mapOf("supplierId" to ""), "S069" to mapOf("epochDay" to ""),
             // A worker's page opens with the work where most is owed to them, not with the plastering, which has an agreed price.
-            "S293" to mapOf("accountId" to ""), "S294" to mapOf("accountId" to ""), "S296" to mapOf("accountId" to ""))[screen].orEmpty(); val d = route.serializer().descriptor
+            "S293" to mapOf("accountId" to ""), "S294" to mapOf("accountId" to ""), "S296" to mapOf("accountId" to ""), "S298" to mapOf("categoryId" to "tiles"))[screen].orEmpty(); val d = route.serializer().descriptor
         return (0 until d.elementsCount).mapNotNull { i -> val n = d.getElementName(i); val id = ids[special[n] ?: n]
             when { d.getElementDescriptor(i).kind == PrimitiveKind.STRING -> when { n == "subject" && screen == "S282" -> "\"$n\":\"Painting\""; n == "reportKey" -> "\"$n\":\"project_summary\""; d.isElementOptional(i) -> null; else -> "\"$n\":\"x\"" }
                 id != null -> "\"$n\":$id"; d.isElementOptional(i) -> null; else -> "\"$n\":1" } }.joinToString(",", "{", "}")

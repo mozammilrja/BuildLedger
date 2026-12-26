@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -301,7 +302,7 @@ fun TilesHubScreen(nav: NavController, vm: TilesViewModel = hiltViewModel()) {
 private fun newTile() = TileCatalogEntity(name = "", lengthMm = 600, widthMm = 600, piecesPerBox = 4, createdAt = 0)
 
 @Composable
-private fun TileSheet(vm: TilesViewModel, t: TileCatalogEntity, onDone: () -> Unit) {
+private fun TileSheet(vm: TilesViewModel, t: TileCatalogEntity, onSaved: (Long) -> Unit = {}, onDone: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(t.name) }
     var brand by rememberSaveable { mutableStateOf(t.brand) }
     var length by rememberSaveable { mutableStateOf(t.lengthMm.toString()) }
@@ -332,7 +333,7 @@ private fun TileSheet(vm: TilesViewModel, t: TileCatalogEntity, onDone: () -> Un
                 val m = if (rate.isBlank()) Money.ZERO else Money.parse(rate)
                 if (m == null) { error = "Enter a valid rate"; return@BlButton }
                 vm.saveTile(t.copy(name = name.trim(), brand = brand.trim(), lengthMm = l ?: 0, widthMm = w ?: 0, piecesPerBox = p ?: 0, ratePerBoxPaise = m.paise, finish = finish.trim(), surface = surface)) { r ->
-                    when (r) { is Outcome.Success -> onDone(); is Outcome.Invalid -> error = r.errors.values.first(); is Outcome.Failure -> error = r.message }
+                    when (r) { is Outcome.Success -> { onSaved(r.value); onDone() }; is Outcome.Invalid -> error = r.errors.values.first(); is Outcome.Failure -> error = r.message }
                 }
             }
         }
@@ -414,7 +415,7 @@ fun TileFilterSheet(nav: NavController, vm: TilesViewModel = hiltViewModel()) {
 // 172 — Add / edit tile room entry
 
 @Composable
-fun AddTileRoomScreen(nav: NavController, entryId: Long, vm: TilesViewModel = hiltViewModel()) {
+fun AddTileRoomScreen(nav: NavController, entryId: Long, forRoom: Long = 0, forSurface: String = "", vm: TilesViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }; Messages(vm, snack)
     var original by remember { mutableStateOf<TileRoomEntryEntity?>(null) }
@@ -425,8 +426,9 @@ fun AddTileRoomScreen(nav: NavController, entryId: Long, vm: TilesViewModel = hi
     var area by rememberSaveable { mutableStateOf("") }
     var wastage by rememberSaveable { mutableStateOf("10") }
     var labour by rememberSaveable { mutableStateOf("") }
-    var surface by rememberSaveable { mutableStateOf(TileSurface.FLOOR) }
+    var surface by rememberSaveable { mutableStateOf(TileSurface.entries.firstOrNull { it.name == forSurface } ?: TileSurface.FLOOR) }
     var tileId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var addingTile by rememberSaveable { mutableStateOf(false) }
     var status by rememberSaveable { mutableStateOf("Planned") }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -447,6 +449,13 @@ fun AddTileRoomScreen(nav: NavController, entryId: Long, vm: TilesViewModel = hi
             labour = if (e.laborRatePerSqFtPaise > 0) IndianFormat.rupees(Money(e.laborRatePerSqFtPaise), symbol = false) else ""; surface = e.surface; tileId = e.tileId; status = e.status
         }
     }
+    /** Floor: the room's length and width. Wall: all four walls and their height; skirting: round the room, 4 inches high. */
+    fun measure(r: RoomEntity, on: TileSurface) { val l = r.lengthFt; val w = r.widthFt; val round = if (l != null && w != null) (l + w) * BigDecimal(2) else null; area = ""
+        when (on) { TileSurface.FLOOR -> { length = l?.toPlainString().orEmpty(); width = w?.toPlainString().orEmpty() }; TileSurface.WALL -> { length = round?.toPlainString().orEmpty(); width = r.heightFt?.toPlainString().orEmpty() }
+            TileSurface.SKIRTING -> { length = round?.toPlainString().orEmpty(); width = "0.33" }; TileSurface.STAIRCASE -> { length = ""; width = "" } } }
+    // Opened for one room from the list of all tiles (298).
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(s.rooms) { if (!opened && entryId == 0L) s.rooms.firstOrNull { it.id == forRoom }?.let { r -> opened = true; roomId = r.id; roomName = r.name; measure(r, surface) } }
     val tile = s.tiles.firstOrNull { it.id == tileId }
     val l = length.replace(",", "").toBigDecimalOrNull(); val w = width.replace(",", "").toBigDecimalOrNull()
     val areaValue = area.replace(",", "").toBigDecimalOrNull() ?: if (l != null && w != null) l * w else null
@@ -475,18 +484,21 @@ fun AddTileRoomScreen(nav: NavController, entryId: Long, vm: TilesViewModel = hi
         }
     }) {
         if (s.rooms.isNotEmpty()) BlDropdown(listOf<RoomEntity?>(null) + s.rooms, s.rooms.firstOrNull { it.id == roomId }, { it?.name ?: "Other / not in project rooms" }, { r ->
-            roomId = r?.id; if (r != null) { roomName = r.name; r.lengthFt?.let { length = it.toPlainString() }; r.widthFt?.let { width = it.toPlainString() }; area = "" }
+            roomId = r?.id; if (r != null) { roomName = r.name; measure(r, surface) }
         }, fieldLabel = "Project room", placeholder = "Choose a room")
         BlTextField(roomName, { roomName = it; errors = errors - "room" }, label = "Room Name", required = true, placeholder = "e.g. Balcony", error = errors["room"])
-        BlSegmented(TileSurface.entries.map { it to it.label }, surface, { surface = it })
+        BlSegmented(TileSurface.entries.map { it to it.label }, surface, { on -> if (on != surface) { surface = on; s.rooms.firstOrNull { it.id == roomId }?.takeIf { entryId == 0L }?.let { measure(it, on) } } })
+        val wall = surface == TileSurface.WALL || surface == TileSurface.SKIRTING
         Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
-            BlTextField(length, { length = it; area = "" }, Modifier.weight(1f), label = "Length (ft)", style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal, placeholder = "12.0")
-            BlTextField(width, { width = it; area = "" }, Modifier.weight(1f), label = "Width (ft)", style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal, placeholder = "5.0")
+            BlTextField(length, { length = it; area = "" }, Modifier.weight(1f), label = if (wall) stringResource(R.string.tile_all_walls) else "Length (ft)", style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal, placeholder = "12.0")
+            BlTextField(width, { width = it; area = "" }, Modifier.weight(1f), label = if (wall) stringResource(R.string.tile_height) else "Width (ft)", style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal, placeholder = "5.0")
         }
         BlTextField(area.ifBlank { areaValue?.let { IndianFormat.quantity(it) } ?: "" }, { area = it; errors = errors - "area" }, label = "Area to tile", suffix = "sq ft", style = FieldStyle.MONO,
             keyboardType = KeyboardType.Decimal, error = errors["area"])
+        if (surface == TileSurface.WALL) BlText(stringResource(R.string.tile_wall_hint), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
         BlDropdown(s.tiles, tile, { "${it.name} (${it.lengthMm}×${it.widthMm} mm)" }, { tileId = it.id; errors = errors - "tile" }, fieldLabel = "Tile", required = true, error = errors["tile"],
             placeholder = if (s.tiles.isEmpty()) "No tiles in catalogue yet" else "Choose tile")
+        BlButton(stringResource(R.string.tile_new), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY, icon = "add") { addingTile = true }
         Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
             BlTextField(wastage, { wastage = it; errors = errors - "wastage" }, Modifier.weight(1f), label = "Wastage", suffix = "%", style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal,
                 error = errors["wastage"] ?: if (wastage.isNotBlank() && wastageValue == null) "Enter a number, e.g. 10" else null)
@@ -500,6 +512,8 @@ fun AddTileRoomScreen(nav: NavController, entryId: Long, vm: TilesViewModel = hi
             BlText("Boxes = ceil(area × (1 + wastage%) ÷ box coverage). Estimates only — not recorded as expenses.", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
         }
     }
+    // The tile that was just added is the one meant.
+    if (addingTile) TileSheet(vm, newTile().copy(surface = surface), onSaved = { tileId = it; errors = errors - "tile" }) { addingTile = false }
     if (confirmDelete && original != null) BlConfirmDialog("Remove ${original!!.roomName}?", "The room is removed from the tile schedule. Purchases and stock are not affected.", "Remove",
         onConfirm = { confirmDelete = false; vm.deleteEntry(original!!) { nav.popBackStack() } }, onDismiss = { confirmDelete = false })
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_all_walls">All walls (ft)</string>
+    <string name="tile_height">Tiled height (ft)</string>
+    <string name="tile_wall_hint">Length of all walls together, times the height that gets tiles. Take doors and windows off the area below.</string>
+    <string name="tile_new">Add a new tile</string>
+</resources>

@@ -103,6 +103,8 @@ data class WageLine(val epochDay: Long, val change: Money, val remaining: Money,
 
 object WorkforceMath {
     private val GENERAL = setOf(WorkerRole.LABOUR, WorkerRole.HELPER)
+    /** Labourers and helpers; everybody else is a mistri or another trade. */
+    fun isGeneral(role: WorkerRole): Boolean = role in GENERAL
 
     /** Money that counts as paid, by the engine's rules: live payments and advances minus refunds; reversed/deleted ignored. */
     fun paid(payments: List<PaymentLine>): Money {

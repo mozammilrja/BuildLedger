@@ -63,6 +63,16 @@ class MaterialCostTest {
     private suspend fun projectCost() = finance.observeFinance(project).first().summary.totalCost
     private suspend fun stock() = materials.observeStock(project).first().first { it.material.id == cement }
 
+    /** Bought for one work (page 298): the bill counts once, what arrived whole is used there at once, and a second tap changes nothing. */
+    @Test fun boughtForAWork_isUsedThere_andCostsOnce(): Unit = runBlocking {
+        db.projectDao().insertCategory(com.buildledger.core.database.entity.WorkCategoryEntity(name = "Tiles", icon = "texture", defaultPricing = com.buildledger.core.model.PricingMethod.AREA))
+        val work = db.openHelper.writableDatabase.run { execSQL("INSERT INTO work_accounts (projectId, categoryId, code, name, pricing, unitRatePaise, unit, contractAmountPaise, scopeLabel, status, progressPercent, notes, createdAt, updatedAt) SELECT $project, id, 'T', 'Tiles', 'DAILY_WAGE', 0, 'day', 0, '', 'ACTIVE', 0, '', 0, 0 FROM work_categories LIMIT 1"); query("SELECT id FROM work_accounts WHERE code = 'T' AND projectId = $project").use { it.moveToFirst(); it.getLong(0) } }
+        suspend fun buy() = materials.savePurchase(PurchaseEntity(projectId = project, supplierId = supplier, status = PurchaseStatus.DELIVERED, epochDay = today, createdAt = 0, updatedAt = 0), listOf(PurchaseItemEntity(purchaseId = 0, materialId = cement, quantity = BigDecimal(10), ratePaise = 90_000, damagedQuantity = BigDecimal(2))), "one bill", usedOn = work)
+        val before = projectCost(); val first = buy() as Outcome.Success; val second = buy() as Outcome.Success; assertEquals(first.value, second.value)
+        assertEquals("the bill once", before + Money.rupees(9_000), projectCost()); assertEquals("two boxes broken, eight laid, none in the store", 0, stock().stock.signum())
+        val used = db.materialDao().movements(cement).filter { it.workAccountId == work }; assertEquals(1, used.size); assertEquals(0, BigDecimal(8).compareTo(used.single().quantity)); assertEquals(StockMovementType.OUT_CONSUMPTION, used.single().type)
+    }
+
     @Test fun order_receive_consume_archive_countsCostOnce(): Unit = runBlocking {
         val po = (materials.savePurchase(PurchaseEntity(projectId = project, supplierId = supplier, billNumber = "PO-001", isPurchaseOrder = true, status = PurchaseStatus.ORDERED,
             epochDay = today, createdAt = 0, updatedAt = 0), listOf(PurchaseItemEntity(purchaseId = 0, materialId = cement, quantity = BigDecimal(50), ratePaise = 39_000, receivedQuantity = BigDecimal.ZERO)))

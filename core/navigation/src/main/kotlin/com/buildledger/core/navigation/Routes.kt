@@ -353,7 +353,8 @@ import kotlinx.serialization.Serializable
 /** 171 — Tiling Site Checklist. Design: 171_tiling_site_checklist */
 @Serializable data object S171TilingSiteChecklist
 /** 172 — Add Tile Room Entry. Design: 172_add_tile_room_entry */
-@Serializable data class S172AddTileRoomEntry(val entryId: Long = 0)
+/** [roomId], [surface] (name of a TileSurface): filled in for a new entry. */
+@Serializable data class S172AddTileRoomEntry(val entryId: Long = 0, val roomId: Long = 0, val surface: String = "")
 /** 173 — Tile Delivery & Breakage. Design: 173_tile_delivery_breakage */
 @Serializable data object S173TileDeliveryBreakage
 /** 174 — Filter Tile Schedule. Design: 174_filter_tile_schedule */
@@ -367,9 +368,10 @@ import kotlinx.serialization.Serializable
 /** 178 — Material Detail. Design: 178_material_detail */
 @Serializable data class S178MaterialDetail(val materialId: Long)
 /** 179 — Record Material Purchase. Design: 179_record_material_purchase */
-@Serializable data class S179RecordMaterialPurchase(val materialId: Long = 0)
+/** [accountId]: bought for this work and used there at once. */
+@Serializable data class S179RecordMaterialPurchase(val materialId: Long = 0, val accountId: Long = 0)
 /** 180 — Record Site Consumption. Design: 180_record_site_consumption */
-@Serializable data class S180RecordSiteConsumption(val materialId: Long = 0)
+@Serializable data class S180RecordSiteConsumption(val materialId: Long = 0, val accountId: Long = 0)
 /** 181 — Low Stock Alerts. Design: 181_low_stock_alerts */
 @Serializable data object S181LowStockAlerts
 /** 182 — Stock Movement Log. Design: 182_stock_movement_log */
@@ -573,12 +575,18 @@ import kotlinx.serialization.Serializable
 @Serializable data object S295WagesToPay
 /** Payments for wages that don't say who got them. [accountId] 0 = of every work. */
 @Serializable data class S296PaidToWhom(val accountId: Long = 0)
+/** Tiles, plaster, electrical: labour, mistri, material and how far each is. */
+@Serializable data object S297WorkByCategory
+@Serializable data class S298WorkCategory(val categoryId: Long)
+
+/** Saved state of the page that opens a form without arguments (092): the work it is for. */
+const val FOR_WORK = "for.work"
 
 /** Screens added after 1.0.0, in the same visual style. */
 val ADDED_ROUTE_CLASSES: List<kotlin.reflect.KClass<*>> = listOf(S261RecoverySetup::class, S262AutomaticBackup::class, S263CloudBackup::class, S264CloudBackups::class, S265Sync::class, S266SyncQuestions::class, S267SyncDecision::class, S268EaseOfUse::class, S269GuidedEntry::class, S270SimpleMoney::class, S271SimpleMore::class,
     S272PlanHub::class, S273Journey::class, S274Stage::class, S275BudgetForecast::class, S276Funding::class, S277FundingSource::class, S278CashFlow::class, S279EmiCalculator::class,
     S280Quotations::class, S281Quotation::class, S282CompareQuotations::class, S283Estimate::class, S284RoomPlans::class, S285RoomPlan::class, S286Quality::class, S287Inspection::class, S288WarrantyMaintenance::class, S289Handover::class, S290Formulas::class, S291HouseEstimate::class, S292RestoreCheck::class,
-    S293WorkerAccount::class, S294PayWorker::class, S295WagesToPay::class, S296PaidToWhom::class)
+    S293WorkerAccount::class, S294PayWorker::class, S295WagesToPay::class, S296PaidToWhom::class, S297WorkByCategory::class, S298WorkCategory::class)
 
 val ALL_ROUTE_CLASSES: List<kotlin.reflect.KClass<*>> = listOf(
     S001SplashScreen::class,

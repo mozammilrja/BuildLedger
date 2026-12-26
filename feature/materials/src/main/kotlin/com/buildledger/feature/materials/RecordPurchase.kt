@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -21,6 +22,8 @@ import com.buildledger.core.common.Outcome
 import com.buildledger.core.common.TimeSource
 import com.buildledger.core.data.repo.MaterialRepository
 import com.buildledger.core.data.repo.ProjectRepository
+import com.buildledger.core.database.entity.WorkAccountEntity
+import com.buildledger.core.designsystem.component.BlSwitchRow
 import com.buildledger.core.database.entity.MaterialEntity
 import com.buildledger.core.database.entity.PurchaseEntity
 import com.buildledger.core.database.entity.PurchaseItemEntity
@@ -53,6 +56,7 @@ data class PurchaseFormState(
     val loaded: Boolean = false,
     val projectId: Long = 0,
     val materials: List<MaterialEntity> = emptyList(),
+    val works: List<WorkAccountEntity> = emptyList(),
     val suppliers: List<SupplierEntity> = emptyList(),
 )
 
@@ -70,14 +74,14 @@ class RecordPurchaseViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     val state = projects.observeActiveProject().flatMapLatest { p ->
         if (p == null) flowOf(PurchaseFormState(loaded = true))
-        else combine(repo.observeMaterials(p.id), repo.observeSuppliers()) { m, s -> PurchaseFormState(true, p.id, m.filter { it.archivedAt == null }, s.filter { it.isActive }) }
+        else combine(repo.observeMaterials(p.id), repo.observeSuppliers(), projects.observeAccounts(p.id)) { m, s, w -> PurchaseFormState(true, p.id, m.filter { it.archivedAt == null }, w, s.filter { it.isActive }) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PurchaseFormState())
 
     /**
      * Records a delivered supplier bill with one line. The bill is the cost (once, on the supplier's account) and the
      * quantity enters stock; later consumption only moves stock. A new supplier name creates the supplier first.
      */
-    fun save(materialId: Long, newMaterial: Triple<String, String, String>?, quantity: BigDecimal, rate: Money, supplierId: Long?, newSupplier: String, done: (Outcome<Long>) -> Unit) = viewModelScope.launch {
+    fun save(materialId: Long, newMaterial: Triple<String, String, String>?, quantity: BigDecimal, rate: Money, supplierId: Long?, newSupplier: String, usedOn: Long? = null, done: (Outcome<Long>) -> Unit) = viewModelScope.launch {
         val mid = if (newMaterial == null) materialId else when (val r = repo.saveMaterial(MaterialEntity(projectId = state.value.projectId, name = newMaterial.first,
             unit = newMaterial.second, category = newMaterial.third.ifBlank { "General" }, defaultRatePaise = rate.paise, createdAt = 0, updatedAt = 0))) {
             is Outcome.Success -> r.value
@@ -91,7 +95,7 @@ class RecordPurchaseViewModel @Inject constructor(
         }
         done(repo.savePurchase(
             PurchaseEntity(projectId = state.value.projectId, supplierId = sid, status = PurchaseStatus.DELIVERED, epochDay = time.today().toEpochDay(), createdAt = 0, updatedAt = 0),
-            listOf(PurchaseItemEntity(purchaseId = 0, materialId = mid, quantity = quantity, ratePaise = rate.paise)), operationId,
+            listOf(PurchaseItemEntity(purchaseId = 0, materialId = mid, quantity = quantity, ratePaise = rate.paise)), operationId, usedOn,
         ))
     }
 }
@@ -101,8 +105,10 @@ private const val NEW_MATERIAL = -1L
 
 /** 179_record_material_purchase — "Record purchase / Stock In". */
 @Composable
-fun RecordPurchaseScreen(nav: NavController, materialId: Long, vm: RecordPurchaseViewModel = hiltViewModel()) {
+fun RecordPurchaseScreen(nav: NavController, materialId: Long, accountId: Long = 0, vm: RecordPurchaseViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
+    // Opened from a kind of work (298): what is bought belongs to it, unless that is switched off.
+    val work = s.works.firstOrNull { it.id == accountId }; var forWork by rememberSaveable { mutableStateOf(true) }
     var material by rememberSaveable { mutableStateOf(materialId) }
     var quantity by rememberSaveable { mutableStateOf("") }
     var rate by rememberSaveable { mutableStateOf("") }
@@ -134,7 +140,7 @@ fun RecordPurchaseScreen(nav: NavController, materialId: Long, vm: RecordPurchas
             }
             if (errors.isNotEmpty()) return@BlButton
             saving = true
-            vm.save(m?.id ?: 0, if (isNew) Triple(newName.trim(), newUnit.trim(), newCategory.trim()) else null, q!!, r!!, supplier.takeIf { it != NEW_SUPPLIER }, newSupplier.trim()) { o ->
+            vm.save(m?.id ?: 0, if (isNew) Triple(newName.trim(), newUnit.trim(), newCategory.trim()) else null, q!!, r!!, supplier.takeIf { it != NEW_SUPPLIER }, newSupplier.trim(), work?.id?.takeIf { forWork }) { o ->
                 saving = false
                 when (o) { is Outcome.Success -> nav.popBackStack(); is Outcome.Invalid -> errors = o.errors; is Outcome.Failure -> errors = mapOf("material" to o.message) }
             }
@@ -158,7 +164,8 @@ fun RecordPurchaseScreen(nav: NavController, materialId: Long, vm: RecordPurchas
         BlDropdown(s.suppliers.map { it.id } + NEW_SUPPLIER, supplier, { id -> s.suppliers.firstOrNull { it.id == id }?.name ?: "New supplier…" }, { supplier = it; errors = errors - "supplier" },
             fieldLabel = "Supplier", error = if (supplier == NEW_SUPPLIER) null else errors["supplier"])
         if (supplier == NEW_SUPPLIER) BlTextField(newSupplier, { newSupplier = it; errors = errors - "supplier" }, label = "New supplier name", required = true, error = errors["supplier"])
-        BlText("The bill is added once to the supplier's account and the quantity enters stock. Using material on site later does not add cost again.",
+        if (work != null) BlSwitchRow(stringResource(R.string.mat_for_work, work.code, work.name), forWork, { forWork = it }, subtitle = stringResource(if (forWork) R.string.mat_for_work_on else R.string.mat_for_work_off))
+        if (work == null || !forWork) BlText("The bill is added once to the supplier's account and the quantity enters stock. Using material on site later does not add cost again.",
             BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary)
     }
 }

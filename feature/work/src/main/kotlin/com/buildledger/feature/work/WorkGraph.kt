@@ -6,6 +6,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.buildledger.core.navigation.S026AllConstructionWork
 import com.buildledger.core.navigation.S027WorkCategoryGrid
 import com.buildledger.core.navigation.S028CustomWorkCategory
@@ -21,6 +22,8 @@ import com.buildledger.core.navigation.S037WorkPhotosTab
 import com.buildledger.core.navigation.S038WorkDocumentsTab
 import com.buildledger.core.navigation.S039WorkHistoryTab
 import com.buildledger.core.navigation.S040EditWorkAccount
+import com.buildledger.core.navigation.S297WorkByCategory
+import com.buildledger.core.navigation.S298WorkCategory
 
 /** Registers this feature's screens (026–040). */
 fun NavGraphBuilder.workGraph(nav: NavController) {
@@ -43,4 +46,6 @@ fun NavGraphBuilder.workGraph(nav: NavController) {
     composable<S038WorkDocumentsTab> { WorkDocumentsTabScreen(nav) }
     composable<S039WorkHistoryTab> { WorkHistoryTabScreen(nav) }
     composable<S040EditWorkAccount> { EditWorkAccountScreen(nav) }
+    composable<S297WorkByCategory> { WorkByCategoryScreen(nav) }
+    composable<S298WorkCategory> { WorkCategoryScreen(nav, it.toRoute<S298WorkCategory>().categoryId) }
 }

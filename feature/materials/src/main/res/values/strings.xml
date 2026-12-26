@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mat_for_work">Used for Account %1$s — %2$s</string>
+    <string name="mat_for_work_on">The cost counts for this work at once. In the project\'s totals the bill counts once, on the supplier\'s account.</string>
+    <string name="mat_for_work_off">It goes into the store. You can use it for any work later.</string>
+</resources>

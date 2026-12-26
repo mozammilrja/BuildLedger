@@ -272,6 +272,10 @@ class ExpenseFormViewModel @Inject constructor(
 
     fun edit(f: (ExpenseFormState) -> ExpenseFormState) = _s.update(f)
 
+    private var asked = false
+    /** Opened from a kind of work (298): the work is filled in once. What was chosen since stays. */
+    fun forWork(accountId: Long) { if (asked || expenseId > 0 || kept.entries != null) return; asked = true; viewModelScope.launch { val a = snapshot.first { it.loaded }.account(accountId); _s.update { if (it.account == null) it.copy(account = a) else it } } }
+
     fun save(force: Boolean, onSaved: (Long) -> Unit) = viewModelScope.launch {
         val f = _s.value
         val amount = Money.parse(f.amount)
@@ -314,6 +318,7 @@ fun ExpenseFormScreen(nav: NavController, editing: Boolean, vm: ExpenseFormViewM
     }
     val recorded by vm.recorded.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(recorded) { recorded?.let(onSaved) }
+    val work = remember { nav.previousBackStackEntry?.savedStateHandle?.get<Long>(com.buildledger.core.navigation.FOR_WORK) }; androidx.compose.runtime.LaunchedEffect(work) { work?.let(vm::forWork) }
     val accounts: List<WorkAccountEntity?> = listOf<WorkAccountEntity?>(null) + (s.finance.activeWorkAccounts.map { it.first } + listOfNotNull(f.account)).distinctBy { it.id }
     val purchases: List<PurchaseEntity?> = listOf<PurchaseEntity?>(null) + s.finance.ledger.purchases.filter { it.status != PurchaseStatus.CANCELLED && !it.isPurchaseOrder }
     BlScreen(
