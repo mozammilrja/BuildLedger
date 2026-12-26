@@ -1,6 +1,8 @@
 package com.buildledger.feature.workforce
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -144,9 +146,9 @@ data class WorkforceSnapshot(
     val openPayments: List<Pair<PaymentEntity, Money>> by lazy { FinanceRepository.openPayments(finance, accounts.filter { it.pricing.isWage }.map { it.id }.toSet()) }
     /** What of [openPayments] is probably one worker's, by the name on it or because nobody else worked there, by worker and work. Not counted before a person says so. */
     private val carriesName: Map<Pair<Long, Long>, Money> by lazy {
-        val people = HashMap<Long, List<WorkerEntity>>(); val meant = HashMap<Pair<Long, String>, Long>()
+        val people = HashMap<Long, List<WorkerEntity>>(); val meant = HashMap<Triple<Long, String, String>, Long>()
         openPayments.filter { (p, open) -> open.isPositive && p.type != PaymentType.REFUND }.groupBy { (p, _) -> val a = p.workAccountId!!
-            meant.getOrPut(a to p.nameOnIt()) { PayeeNames.likely(p.payeeName, p.noteOnIt(), people.getOrPut(a) { workersOn(a) }) { it.name }?.id ?: 0 } to a }.filterKeys { it.first > 0 }.mapValues { (_, l) -> l.sumOfMoney { it.second } } }
+            meant.getOrPut(Triple(a, p.payeeName, p.noteOnIt())) { PayeeNames.likely(p.payeeName, p.noteOnIt(), people.getOrPut(a) { workersOn(a) }) { it.name }?.id ?: 0 } to a }.filterKeys { it.first > 0 }.mapValues { (_, l) -> l.sumOfMoney { it.second } } }
     /** What was probably paid to this worker and isn't counted for them yet, on one work or on all. */
     fun notCounted(workerId: Long, accountId: Long? = null): Money = carriesName.entries.filter { (k, _) -> k.first == workerId && (accountId == null || k.second == accountId) }.sumOfMoney { it.value }
     private fun workersOn(accountId: Long): List<WorkerEntity> { val there = facts.filter { it.accountId == accountId }.map { it.workerId }.toSet() + assignments.filter { it.workAccountId == accountId }.map { it.workerId }; val contractor = account(accountId)?.contractorId
@@ -324,7 +326,7 @@ internal fun SheetFrame(onDismiss: () -> Unit, content: @Composable ColumnScope.
         BlScrim(onDismiss)
         Column(
             Modifier.align(Alignment.BottomCenter).widthIn(max = BlWindow.READING).fillMaxWidth().clip(RoundedCornerShape(topStart = BlRadius.xl, topEnd = BlRadius.xl))
-                .background(c.surfaceElevated).blConsumeTaps().windowInsetsPadding(WindowInsets.navigationBars).padding(BlSpace.page),
+                .background(c.surfaceElevated).blConsumeTaps().windowInsetsPadding(WindowInsets.navigationBars).verticalScroll(rememberScrollState()).padding(BlSpace.page),
             verticalArrangement = Arrangement.spacedBy(BlSpace.md),
         ) {
             Box(Modifier.align(Alignment.CenterHorizontally).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(c.border))
@@ -339,7 +341,7 @@ internal fun DialogFrame(onDismiss: () -> Unit, icon: String? = null, iconTint: 
     val c = BlTheme.colors
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         BlScrim(onDismiss)
-        BlCard(Modifier.padding(horizontal = BlSpace.page).widthIn(max = BlWindow.DIALOG).fillMaxWidth().blConsumeTaps(), background = c.surface, radius = BlRadius.lg, padding = PaddingValues(BlSpace.xl)) {
+        BlCard(Modifier.padding(horizontal = BlSpace.page).widthIn(max = BlWindow.DIALOG).fillMaxWidth().blConsumeTaps().verticalScroll(rememberScrollState()), background = c.surface, radius = BlRadius.lg, padding = PaddingValues(BlSpace.xl)) {
             if (icon != null) Box(Modifier.size(48.dp).clip(CircleShape).background(iconTint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                 BlIcon(icon, size = 24.dp, tint = iconTint)
             }

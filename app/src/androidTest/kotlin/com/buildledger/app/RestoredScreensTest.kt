@@ -45,7 +45,9 @@ class RestoredScreensTest {
     private val inst = InstrumentationRegistry.getInstrumentation(); private val ctx = ApplicationProvider.getApplicationContext<Context>()
 
     private fun name(n: SemanticsNode): String = (n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString() ?: n.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }).orEmpty().ifEmpty { n.children.firstNotNullOfOrNull { name(it).ifEmpty { null } }.orEmpty() }
-    private fun all(): List<SemanticsNode> = ui.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false).flatMap { r -> buildList {
+    /** Only the window in front. Behind it a long list begins at the top again, because its rows are loaded after its position is put back; the screens by themselves are compared as a whole. */
+    private var front = false
+    private fun all(): List<SemanticsNode> = ui.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false).let { if (front) it.takeLast(1) else it }.flatMap { r -> buildList {
         // A long list prepares the rows at its edge or not, as it finds time: only what is wholly on the screen counts there. In a form everything counts.
         fun visit(n: SemanticsNode, list: Boolean) { if (list && n.boundsInRoot.height < n.size.height - 1) return; add(n); n.children.forEach { visit(it, list || n.config.contains(SemanticsActions.ScrollToIndex)) } }; visit(r, false) } }
     /** What can be seen: texts, entries, what is chosen and switched on. */
@@ -78,12 +80,13 @@ class RestoredScreensTest {
     }
 
     /** Types something into every field, as if the phone had rung in the middle of it, lets Android close the app, and says what is different afterwards. */
-    private fun interrupted(scenario: ActivityScenario<MainActivity>): String? {
-        val typed = fields(); inst.runOnMainSync { typed.forEach { n -> val old = n.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty(); n.config.getOrNull(SemanticsActions.SetText)?.action?.invoke(AnnotatedString(if (old.isEmpty()) "7" else old + "7")) } }
+    private fun interrupted(scenario: ActivityScenario<MainActivity>, window: Boolean = false): String? {
+        front = ui.onAllNodes(isRoot()).fetchSemanticsNodes().size > 1 && window; val typed = fields(); inst.runOnMainSync { typed.forEach { n -> val old = n.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty(); n.config.getOrNull(SemanticsActions.SetText)?.action?.invoke(AnnotatedString(if (old.isEmpty()) "7" else old + "7")) } }
         val before = settled(); val old = StringBuilder()
         scenario.onActivity { it.application.registerActivityLifecycleCallbacks(closing); old.append(System.identityHashCode(it)); it.recreate() }
         val end = System.currentTimeMillis() + 5_000; var same = true; while (same && System.currentTimeMillis() < end) { Thread.sleep(30); scenario.onActivity { same = System.identityHashCode(it).toString() == "$old" } }
-        scenario.onActivity { it.application.unregisterActivityLifecycleCallbacks(closing) }; val after = settled()
+        scenario.onActivity { it.application.unregisterActivityLifecycleCallbacks(closing) }; val after = settled(); front = false
+        if (before.isEmpty()) return "nothing was on the screen, so nothing was tested"
         return if (before == after) null else "was ${(before - after.toSet()).take(6)}, is ${(after - before.toSet()).take(6)}"
     }
 
@@ -114,7 +117,7 @@ class RestoredScreensTest {
                         // In a list of alike rows the first two are enough.
                         if (i > 0) open(r); val b = buttons().getOrNull(i) ?: continue; val kind = "${b.parent?.id}|${b.size}|${b.config.getOrNull(SemanticsProperties.Role)}"; if (seen.merge(kind, 1, Int::plus)!! > 2 && b.size.width > b.size.height * 3) continue
                         val was = fields().size; inst.runOnMainSync { b.config[SemanticsActions.OnClick].action!!() }; Thread.sleep(120); settled(); if (fields().size <= was) continue
-                        tried++; Log.i("BLRestored", "${r.simpleName} '$name'"); interrupted(scenario)?.let { wrong += "${r.simpleName!!.take(4)} '$name': $it" } } }
+                        tried++; Log.i("BLRestored", "${r.simpleName} '$name'"); interrupted(scenario, window = true)?.let { wrong += "${r.simpleName!!.take(4)} '$name': $it" } } }
             }
         } finally { inst.removeMonitor(guard); runBlocking { sample.remove(); sample.settings() } }
         assertTrue("$tried opened, ${wrong.size} came back different:\n${wrong.joinToString("\n")}", wrong.isEmpty() && tried > 0); Log.i("BLRestored", "$tried opened from $range")

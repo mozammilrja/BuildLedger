@@ -30,6 +30,7 @@
 
 ## When Android closes the app in the background
 - What you typed into a form is there again. A small window that only asks something ("Delete?", "Save anyway?") is closed; nothing happens until you ask again. **Passwords and PINs are never kept** and have to be typed again.
+- A long list begins at the top again.
 - Force-stopping the app, or swiping it out of the recent apps, ends the entry you were in, as in any app. Saved records are not affected.
 
 ## Other

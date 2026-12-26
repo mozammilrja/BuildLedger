@@ -597,7 +597,7 @@ fun TilingChecklistScreen(nav: NavController, vm: TilesViewModel = hiltViewModel
         item {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
                 BlTextField(newItem, { newItem = it }, Modifier.weight(1f), label = "Add check", placeholder = "e.g. Skirting height agreed")
-                BlIconButton("add", "Add check", primary = true) { vm.addChecklistItem(newItem); newItem = "" }
+                BlIconButton("add", "Add check", primary = true, enabled = newItem.isNotBlank()) { vm.addChecklistItem(newItem); newItem = "" }
             }
         }
     }

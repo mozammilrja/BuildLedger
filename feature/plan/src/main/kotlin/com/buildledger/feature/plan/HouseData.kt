@@ -88,7 +88,7 @@ internal fun Item(title: String, line: String?, open: (() -> Unit)? = null, remo
         if (remove != null) BlIconButton("delete", stringResource(R.string.remove_item, title)) { remove() } }
 }
 @Composable internal fun Primary(text: Int, icon: String? = null, onClick: () -> Unit) = BlButton(stringResource(text), Modifier.fillMaxWidth(), icon = icon, onClick = onClick)
-@Composable internal fun Second(text: Int, icon: String? = null, onClick: () -> Unit) = BlButton(stringResource(text), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY, icon = icon, onClick = onClick)
+@Composable internal fun Second(text: Int, icon: String? = null, enabled: Boolean = true, onClick: () -> Unit) = BlButton(stringResource(text), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY, icon = icon, enabled = enabled, onClick = onClick)
 @Composable internal fun Quiet(text: Int, onClick: () -> Unit) = BlButton(stringResource(text), Modifier.fillMaxWidth(), style = BlButtonStyle.OUTLINED, onClick = onClick)
 @Composable internal fun Field(label: Int, v: String, error: String? = null, number: Boolean = false, set: (String) -> Unit) = BlTextField(v, set, label = stringResource(label), error = error, keyboardType = if (number) KeyboardType.Decimal else KeyboardType.Text)
 internal fun decimal(v: String): BigDecimal = v.replace(",", "").trim().toBigDecimalOrNull() ?: BigDecimal.ZERO

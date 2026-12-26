@@ -137,7 +137,7 @@ fun BlIconButton(icon: String, contentDescription: String, modifier: Modifier = 
         modifier = modifier
             .size(BlSpace.iconButton)
             .clip(CircleShape)
-            .background(if (primary) c.primary else c.surfaceElevated)
+            .background((if (primary) c.primary else c.surfaceElevated).let { if (enabled) it else it.copy(alpha = 0.4f) })
             .then(if (!primary && !c.isDark) Modifier.border(1.dp, c.border, CircleShape) else Modifier)
             .blClickable(enabled) { onClick() }
             .semantics { this.contentDescription = contentDescription },

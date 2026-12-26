@@ -319,14 +319,16 @@ fun BeforeAfterScreen(nav: NavController, vm: VaultViewModel = hiltViewModel()) 
         var name by rememberSaveable { mutableStateOf("") }
         var before by rememberOpen(s.photos) { it.id }
         var after by rememberOpen(s.photos) { it.id }
+        // What is missing is said at the field itself: a message at the bottom of the screen would lie behind this sheet.
+        var tried by rememberSaveable { mutableStateOf(false) }
         fun label(p: AttachmentEntity) = "${IndianFormat.date(p.day())} • ${p.caption.ifBlank { p.tags.ifBlank { "Photo #${p.id}" } }}"
         BlBottomSheet("New comparison", onDismiss = { creating = false }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
-                BlTextField(name, { name = it }, label = "Spot", required = true, placeholder = "e.g. Living Hall West Wall")
-                BlDropdown(s.photos, before, ::label, { before = it }, fieldLabel = "Before photo", placeholder = "Choose photo")
-                BlDropdown(s.photos.filter { it.id != before?.id }, after, ::label, { after = it }, fieldLabel = "After photo", placeholder = "Choose photo")
+                BlTextField(name, { name = it }, label = "Spot", required = true, placeholder = "e.g. Living Hall West Wall", error = if (tried && name.isBlank()) "Name the spot" else null)
+                BlDropdown(s.photos, before, ::label, { before = it }, fieldLabel = "Before photo", placeholder = "Choose photo", required = true, error = if (tried && before == null) "Choose a photo" else null)
+                BlDropdown(s.photos.filter { it.id != before?.id }, after, ::label, { after = it }, fieldLabel = "After photo", placeholder = "Choose photo", required = true, error = if (tried && after == null) "Choose a photo" else null)
                 BlButton("Save comparison", Modifier.fillMaxWidth()) {
-                    if (name.isBlank() || before == null || after == null) vm.messages.tryEmit("Name the spot and choose both photos")
+                    if (name.isBlank() || before == null || after == null) tried = true
                     else vm.setGroup(listOf(before!!.id, after!!.id), name) { group = name.trim(); creating = false }
                 }
             }
@@ -435,12 +437,15 @@ private fun DocumentSheet(a: AttachmentEntity, d: DocumentEntity?, s: VaultState
     var revision by rememberSaveable { mutableStateOf(d?.revision ?: "") }
     var signed by rememberSaveable { mutableStateOf(d?.signed ?: false) }
     var notes by rememberSaveable { mutableStateOf(d?.notes ?: "") }
+    // Said in the sheet: a message at the bottom of the screen would lie behind it.
+    var problem by rememberSaveable { mutableStateOf<String?>(null) }
     BlBottomSheet("Document details", onDismiss = onDone) {
         Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
             DocumentFields(a.kind, title, { title = it }, number, { number = it }, party, { party = it }, amount, { amount = it }, date, { date = it }, revision, { revision = it }, signed, { signed = it }, notes, { notes = it })
+            problem?.let { BlText(it, BlTheme.type.bodySm, color = BlTheme.colors.error) }
             BlButton("Save details", Modifier.fillMaxWidth()) {
                 val m = if (amount.isBlank()) null else Money.parse(amount)
-                if (amount.isNotBlank() && m == null) vm.messages.tryEmit("Enter a valid amount")
+                problem = null; if (amount.isNotBlank() && m == null) problem = "Enter a valid amount"
                 else vm.saveDocument((d ?: DocumentEntity(attachmentId = a.id, projectId = a.projectId ?: s.project?.id ?: 0, title = "", createdAt = 0)).copy(title = title.trim(),
                     documentNumber = number.trim(), partyName = party.trim(), amountPaise = m?.paise, epochDay = date.toEpochDay(), revision = revision.trim(), signed = signed, notes = notes.trim()), onDone)
             }

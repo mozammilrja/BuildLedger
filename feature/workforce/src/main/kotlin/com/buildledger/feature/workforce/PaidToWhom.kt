@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -158,7 +156,7 @@ fun PaidToWhomScreen(nav: NavController, vm: PaidToWhomViewModel = hiltViewModel
     }
     choosing?.let { r -> val back = r.payment.type == PaymentType.REFUND
         BlBottomSheet(stringResource(if (back) R.string.who_ask_back else R.string.who_ask, r.open.inr()), onDismiss = { choosing = null }) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = BlSpace.page)) {
+            Column(Modifier.padding(horizontal = BlSpace.page)) {
                 BlText(listOf(onDay(r), typed(r.payment), r.account.label()).joinToString(" · "), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                 if (r.people.isEmpty()) BlText(stringResource(R.string.who_nobody), BlTheme.type.bodyMd, Modifier.padding(vertical = BlSpace.md))
                 r.people.forEach { p -> BlNavRow(p.name, icon = "person", subtitle = if (p.role == null) stringResource(R.string.who_contractor) else stringResource(R.string.who_role, p.role, p.due.inr())) { choosing = null; vm.say(listOf(r to p)) } }

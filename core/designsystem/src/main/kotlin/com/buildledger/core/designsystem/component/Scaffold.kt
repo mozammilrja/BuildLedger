@@ -134,6 +134,7 @@ fun BlScreen(
             }
             if (bottomBar != null) BlBottomActionBar(Modifier.windowInsetsPadding(WindowInsets.navigationBars), content = bottomBar)
         }
+        if (snackbar != null) BlSpeaks(snackbar)
         if (snackbar != null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 88.dp))
     }
 }
@@ -166,6 +167,7 @@ fun BlListScreen(
             )
             if (bottomBar != null) BlBottomActionBar(Modifier.windowInsetsPadding(WindowInsets.navigationBars), content = bottomBar)
         }
+        if (snackbar != null) BlSpeaks(snackbar)
         if (snackbar != null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 88.dp))
     }
 }

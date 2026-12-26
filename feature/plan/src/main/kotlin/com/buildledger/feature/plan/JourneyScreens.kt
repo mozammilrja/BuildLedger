@@ -146,7 +146,7 @@ private fun dates(a: Long?, b: Long?): String? = if (a == null && b == null) nul
 /** 273 — All stages from planning to handover. */
 @Composable
 fun JourneyScreen(nav: NavController, vm: PlanViewModel = hiltViewModel()) = PlanScreen(stringResource(R.string.plan_journey), nav, vm, wide = true) { p ->
-    var adding by remember { mutableStateOf(false) }; var name by remember { mutableStateOf("") }; var error by remember { mutableStateOf<String?>(null) }; var ordering by remember { mutableStateOf(false) }; var planning by remember { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }; var name by rememberSaveable { mutableStateOf("") }; var error by remember { mutableStateOf<String?>(null) }; var ordering by remember { mutableStateOf(false) }; var planning by remember { mutableStateOf(false) }
     val c = BlTheme.colors; val today = vm.today.toEpochDay()
     if (p.stages.isEmpty()) BlEmptyState("timeline", stringResource(R.string.journey_empty), stringResource(R.string.journey_empty_body))
     BlCards(p.rows.indices.toList()) { i -> val row = p.rows[i]

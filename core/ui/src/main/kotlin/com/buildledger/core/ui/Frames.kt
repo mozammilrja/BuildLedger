@@ -68,7 +68,7 @@ fun BlDialogFrame(onDismiss: () -> Unit, icon: String? = null, iconTint: Color =
         Modifier.fillMaxSize(), contentAlignment = Alignment.Center,
     ) {
         BlScrim(onDismiss)
-        BlCard(Modifier.imePadding().padding(horizontal = BlSpace.page).widthIn(max = BlWindow.DIALOG).fillMaxWidth().blConsumeTaps(), background = c.surface, radius = BlRadius.lg, padding = PaddingValues(BlSpace.xl)) {
+        BlCard(Modifier.imePadding().padding(horizontal = BlSpace.page).widthIn(max = BlWindow.DIALOG).fillMaxWidth().blConsumeTaps().verticalScroll(rememberScrollState()), background = c.surface, radius = BlRadius.lg, padding = PaddingValues(BlSpace.xl)) {
             if (icon != null) Box(Modifier.size(48.dp).clip(CircleShape).background(iconTint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                 BlIcon(icon, size = 24.dp, tint = iconTint)
             }

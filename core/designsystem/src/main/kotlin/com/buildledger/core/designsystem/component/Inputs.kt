@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -295,7 +297,10 @@ fun BlSearchField(value: String, onValueChange: (String) -> Unit, modifier: Modi
     BlTextField(value, onValueChange, modifier, placeholder = placeholder, leadingIcon = "search", imeAction = ImeAction.Search, onDone = onSearch)
 }
 
-/** Modal bottom sheet on the elevated surface with a title row (filter sheets, export sheets). */
+/**
+ * Modal bottom sheet on the elevated surface with a title row (filter sheets, export sheets). It scrolls when it is taller than the screen, as many are in landscape
+ * or with large text; a list inside it needs a greatest height of its own.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BlBottomSheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
@@ -312,8 +317,9 @@ fun BlBottomSheet(title: String, onDismiss: () -> Unit, content: @Composable () 
         shape = RoundedCornerShape(topStart = BlRadius.xl, topEnd = BlRadius.xl),
     ) {
         HideWindowWhileLocked()
-        Column(Modifier.fillMaxWidth().padding(bottom = BlSpace.xl), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = BlSpace.xl), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
             BlText(title, BlTheme.type.headlineSm, Modifier.padding(horizontal = BlSpace.page))
+            BlWindowMessage(Modifier.padding(horizontal = BlSpace.page))
             content()
         }
     }

@@ -37,6 +37,7 @@ import com.buildledger.core.designsystem.component.FieldStyle
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.PurchaseStatus
+import com.buildledger.core.navigation.S184SupplierDetail
 import com.buildledger.core.navigation.S185AddSupplier
 import com.buildledger.core.navigation.S188CreatePurchaseOrder
 import com.buildledger.core.navigation.S189VerifyDeliveryChallan
@@ -66,7 +67,8 @@ fun PurchaseOrdersScreen(nav: NavController, vm: MaterialsViewModel = hiltViewMo
                 else "${IndianFormat.date(p.epochDay)}${if (p.challanVerified) " • Verified" else ""}${if (p.challanNumber.isNotBlank()) " • ${p.challanNumber}" else ""}"
             BlListCard("${p.billNumber ?: "PO"} • $what", subtitle = sub, trailing = null,
                 badge = { BlBadge(if (pending) "Pending" else p.status.label, tone = if (pending) BadgeTone.WARNING else if (p.status == PurchaseStatus.CANCELLED) BadgeTone.NEUTRAL else BadgeTone.SUCCESS) },
-                onClick = { if (pending) nav.navigate(S189VerifyDeliveryChallan(p.id)) })
+                // A bill that was never an order has no challan page; it is listed with its supplier.
+                onClick = { if (p.isPurchaseOrder) nav.navigate(S189VerifyDeliveryChallan(p.id)) else nav.navigate(S184SupplierDetail(p.supplierId)) })
         }
     }
 }

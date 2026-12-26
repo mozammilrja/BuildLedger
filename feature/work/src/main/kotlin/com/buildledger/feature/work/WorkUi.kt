@@ -157,6 +157,7 @@ internal fun AccountScaffold(
                 content = content,
             )
         }
+        if (snackbar != null) com.buildledger.core.designsystem.component.BlSpeaks(snackbar)
         if (snackbar != null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = BlSpace.xl))
     }
 }

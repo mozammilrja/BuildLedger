@@ -16,6 +16,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.buildledger.core.data.prefs.UserPreferencesRepository
+import androidx.work.Configuration
+import androidx.work.WorkManager
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.runBlocking
@@ -78,6 +80,8 @@ class EveryButtonTest {
         val ctx = ApplicationProvider.getApplicationContext<Context>(); fun intent(r: KClass<*>) = Intent(ctx, MainActivity::class.java).putExtra("bl_route", r.simpleName).putExtra("bl_args", sample.args(r))
         val guard = object : Instrumentation.ActivityMonitor() { override fun onStartActivity(i: Intent): Instrumentation.ActivityResult? = if (i.component?.className == MainActivity::class.java.name) null else { leaving = i.action ?: i.component?.className ?: "?"; Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null) } }
         inst.addMonitor(guard)
+        // The app starts Android's work scheduler itself; the test application that takes its place doesn't, and "Daily alerts" needs it.
+        if (!WorkManager.isInitialized()) WorkManager.initialize(ctx, Configuration.Builder().build())
         try {
             runBlocking { sample.settings(); sample.build(); sample.addCosts() }; var written = sample.changes(); val settings = runBlocking { prefs.current() }.copy(activeProjectId = 0)
             ActivityScenario.launch<MainActivity>(intent(HOME)).use { scenario ->
@@ -90,7 +94,10 @@ class EveryButtonTest {
                     val end = System.currentTimeMillis() + 3_000; do { Thread.sleep(40); v = runCatching { view() }.getOrDefault(old) } while (v.look == old.look && leaving == null && System.currentTimeMillis() < end); v = settled() }; return old to v }
                 // On a screen that is itself a window over another one, only its own buttons can be reached.
                 for (r in routes) {
-                    val screen = r.simpleName!!.take(4); val first = open(r); val kinds = first.buttons.associate { (b, n) -> b to "${n.parent?.id}|${n.size.width}|${n.config.getOrNull(SemanticsProperties.Role)}|" }; val same = HashMap<Pair<String, String>, Int>(); val todo = ArrayDeque(first.buttons.filter { it.first.layer == first.layers }.map { listOf(it.first) }.filter { it.single().name !in TABS || screen in TAB_SCREENS }.take(MOST))
+                    val screen = r.simpleName!!.take(4); val first = open(r)
+                    // Every screen has at least a way back. Without one nothing was there to be tested, for example because the phone's screen has gone dark.
+                    if (first.buttons.isEmpty()) { empty += "$screen shows nothing to press: ${first.words.take(5)}"; out.appendText("$screen | NOTHING TO PRESS\n"); continue }
+                    val kinds = first.buttons.associate { (b, n) -> b to "${n.parent?.id}|${n.size.width}|${n.config.getOrNull(SemanticsProperties.Role)}|" }; val same = HashMap<Pair<String, String>, Int>(); val todo = ArrayDeque(first.buttons.filter { it.first.layer == first.layers }.map { listOf(it.first) }.filter { it.single().name !in TABS || screen in TAB_SCREENS }.take(MOST))
                     while (todo.isNotEmpty()) {
                         val path = todo.removeFirst(); val kind = kinds[path.first()].orEmpty() + path.size
                         // The tenth row of a list that opens the same kind of screen as the first three isn't opened.
@@ -99,14 +106,14 @@ class EveryButtonTest {
                         Log.i("BLButtons", what); val seen = go(r, path); pressed++
                         if (seen == null) { gone += what; continue }
                         val (old, now) = seen; val left = leaving
-                        val result = when { left != null -> { outside += left; "asks Android: $left" }; now.look == old.look && sample.changes() == written -> { nothing += what; "NOTHING" }; now.words.count { it.isNotBlank() } < 3 -> { empty += "$what: ${now.words}"; "EMPTY ${now.words}" }; now.layers > old.layers -> "opens a dialog"; now.look == old.look -> "stored"; else -> "-> ${now.words.firstOrNull { it.length > 2 && it != "Back" }.orEmpty().take(40)}" }
+                        val result = when { left != null -> { outside += left; "asks Android: $left" }; now.look == old.look && sample.changes() == written -> { nothing += what; "NOTHING" }; now.words.count { it.isNotBlank() } < 3 && now.buttons.none { it.first.name != "Back" } -> { empty += "$what: ${now.words}"; "EMPTY ${now.words}" }; now.layers > old.layers -> "opens a dialog"; now.look == old.look -> "stored"; else -> "-> ${now.words.firstOrNull { it.length > 2 && it != "Back" }.orEmpty().take(40)}" }
                         out.appendText("$what | $result\n"); if (result.startsWith("->")) same.merge(kind to result, 1, Int::plus)
                         // What a dialog or sheet offers, one level deep.
                         if (path.size == 1 && now.layers > old.layers) now.buttons.map { it.first }.filter { it.layer == now.layers }.take(12).forEach { todo.addFirst(path + it) }
                     }
                 }
             }
-        } finally { inst.removeMonitor(guard); runBlocking { runCatching { sample.remove() }; sample.settings() } }
+        } finally { WorkManager.getInstance(ctx).cancelAllWork(); inst.removeMonitor(guard); runBlocking { runCatching { sample.remove() }; sample.settings() } }
         val summary = "$pressed pressed on ${routes.size} screens, $alike more like others in the same list. Asked Android for: $outside\nNOTHING HAPPENS (${nothing.size}):\n${nothing.joinToString("\n")}\nEMPTY SCREEN (${empty.size}):\n${empty.joinToString("\n")}\nNOT FOUND AGAIN (${gone.size}):\n${gone.joinToString("\n")}"
         out.appendText("== $summary\n"); assertTrue(summary, nothing.isEmpty() && empty.isEmpty())
     }

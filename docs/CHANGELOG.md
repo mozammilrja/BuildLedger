@@ -7,9 +7,12 @@ The first public version of BuildLedger 2. Same key, installs over 2.0.0, 2.0.1 
 - **The payment form** counts a payment for the worker whose name is typed, if nobody else can be meant. It says so before saving, and it can be switched off.
 - Two equal payments are no possible duplicate any more once it is said that two people got them. A finding that is gone is resolved by itself, also when others remain, and comes back if it is there again.
 - **The records are there much faster after starting.** The database works out its key from 256,000 rounds of a formula, and did that anew for each of its connections. BuildLedger now does it once and keeps the result, protected by the phone's Keystore.
-- **On Android 12 and 12L, restoring a backup (since 1.0.0) and photos and papers (since 1.1.0) failed** on phones without newer system updates, because of a function that came with Android 13. The whole test suite now also runs on Android 12.
+- **On Android 12 and 12L, restoring a backup (since 1.0.0) and photos and papers (since 1.1.0) failed** on phones without newer system updates, because of functions that came with Android 13; so did the three staircase calculators and roots in own formulas. The whole test suite now also runs on Android 12, and every Java call of the finished app is looked up in Android's list.
 - **A photo taken in the evening** by a camera that doesn't note its time zone was filed 5½ hours late, sometimes under the next day. Now its own time counts. Only new photos are affected.
 - **English on every phone.** On a phone set to another language, names of months and weekdays appeared in that language, digits could change, and in Urdu or Arabic the whole app ran from right to left.
+- **Messages no longer hide behind the window they belong to.** "Recovery exceeds the open advance" or "Choose both photos" appeared at the lower edge of the screen, underneath the open window, so Save seemed to do nothing.
+- **Windows that are taller than the screen can be scrolled,** for example a form in landscape or with large text, whose Save button couldn't be reached, and the licence texts in About.
+- **Two taps that did nothing:** a delivered bill in "Purchase orders" now opens its supplier, and adding a check to a list is greyed out until something is written.
 - **If the records can't be opened** (a storage fault, or the phone lost its key), the app no longer closes again and again. It says that nothing was deleted, and offers to try again or to restore a backup.
 
 ## 2.1.0 (7), signed 26/12/2026, not published

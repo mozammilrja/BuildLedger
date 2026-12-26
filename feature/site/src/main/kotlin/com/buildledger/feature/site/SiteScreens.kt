@@ -258,10 +258,9 @@ fun StageProgressScreen(nav: NavController, vm: SiteViewModel = hiltViewModel())
                 Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
                     listOf(0, 25, 50, 75, 100).forEach { p -> BlButton("$p%", Modifier.weight(1f), style = if (v == "$p") BlButtonStyle.PRIMARY else BlButtonStyle.SECONDARY, height = 40.dp) { v = "$p" } }
                 }
-                BlTextField(v, { v = it }, label = "Progress", suffix = "%", style = FieldStyle.MONO, keyboardType = KeyboardType.Number)
-                BlButton("Save progress", Modifier.fillMaxWidth()) {
-                    val n = v.toIntOrNull()
-                    if (n == null || n !in 0..100) vm.messages.tryEmit("Enter 0–100%") else { vm.setProgress(st, n); editing = null }
+                BlTextField(v, { v = it }, label = "Progress", suffix = "%", style = FieldStyle.MONO, keyboardType = KeyboardType.Number, error = if (v.isNotEmpty() && v.toIntOrNull() !in 0..100) "Enter 0 to 100" else null)
+                BlButton("Save progress", Modifier.fillMaxWidth(), enabled = v.toIntOrNull() in 0..100) {
+                    v.toIntOrNull()?.let { vm.setProgress(st, it); editing = null }
                 }
             }
         }
@@ -462,7 +461,7 @@ fun QualityChecklistScreen(nav: NavController, vm: SiteViewModel = hiltViewModel
         item {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
                 BlTextField(newItem, { newItem = it }, Modifier.weight(1f), label = "Add check", placeholder = "e.g. Electrical chases filled before plaster")
-                BlIconButton("add", "Add check", primary = true) { vm.addCheck(newItem); newItem = "" }
+                BlIconButton("add", "Add check", primary = true, enabled = newItem.isNotBlank()) { vm.addCheck(newItem); newItem = "" }
             }
         }
     }

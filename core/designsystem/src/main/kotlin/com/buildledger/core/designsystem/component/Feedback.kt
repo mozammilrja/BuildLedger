@@ -114,6 +114,7 @@ fun BlConfirmDialog(
             BlText(title, BlTheme.type.headlineSm)
             BlText(body, BlTheme.type.bodyMd, color = c.onSurfaceSecondary)
             extraContent?.invoke()
+            BlWindowMessage()
             Spacer(Modifier.height(BlSpace.xs))
             Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
                 BlButton("Cancel", Modifier.weight(1f), style = BlButtonStyle.SECONDARY, onClick = onDismiss)
