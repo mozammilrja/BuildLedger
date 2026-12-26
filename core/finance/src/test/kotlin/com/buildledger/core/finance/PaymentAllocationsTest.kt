@@ -133,6 +133,11 @@ class PaymentAllocationsTest {
         assertEquals(b.netRecorded, b.allocated + b.unallocated)
     }
 
+    @Test fun oneWhoGotAllOfIt() {
+        assertEquals(ramesh, AllocationMath.wholeTo(r(500), mapOf(ramesh to r(500)))); assertEquals(null, AllocationMath.wholeTo(r(500), mapOf(ramesh to r(400)))); assertEquals(null, AllocationMath.wholeTo(r(500), mapOf(ramesh to r(400), suresh to r(100))))
+        assertEquals(null, AllocationMath.wholeTo(r(500), emptyMap())); assertEquals("counted twice", null, AllocationMath.wholeTo(r(500), mapOf(ramesh to r(500), suresh to r(500))))
+    }
+
     @Test fun recipientKeyRoundTrip() {
         assertEquals(ramesh, Recipient.parse(ramesh.key)); assertEquals(gupta, Recipient.parse("C:9"))
         assertEquals(null, Recipient.parse("X:1")); assertEquals(null, Recipient.parse("W:"))

@@ -11,8 +11,13 @@
     <string name="wage_unverified">%1$s of what was paid still has to be verified.</string>
     <string name="wage_elsewhere">For other work: %1$s to pay.</string>
     <string name="wage_unlinked">%1$s was paid without naming a work. It belongs to no work account, so it isn\'t counted here.</string>
-    <string name="wage_unnamed">%1$s paid without a name</string>
-    <string name="wage_unnamed_body">It was recorded for %1$s without saying who got it. If it went to one of these workers, open that payment here and allocate it first. Otherwise they are paid twice.</string>
+    <string name="wage_not_counted">%1$s not counted yet</string>
+    <string name="wage_not_counted_mine">Payments with the name %1$s were recorded without choosing the worker. Tap to count them, so that nothing is paid twice.</string>
+    <string name="wage_not_counted_nobody">%1$s not counted for anybody</string>
+    <string name="wage_not_counted_work">Payments for %1$s were recorded without saying who got them. Tap to say it, so that nobody is paid twice.</string>
+    <string name="wage_not_counted_any">Payments for daily wages were recorded without saying who got them. Tap to say it, so that nobody is paid twice.</string>
+    <string name="wage_counted_twice">%1$s counted twice</string>
+    <string name="wage_counted_twice_body">More is counted for the workers than was paid. Tap to put it right.</string>
     <string name="wage_agreed">%1$s has an agreed price. Attendance is kept for reference there, so no daily wage is owed.</string>
     <string name="wage_lines">Attendance and payments</string>
     <string name="wage_line_paid">Paid, %1$s</string>
@@ -53,6 +58,7 @@
     <string name="pay_error_work">Add a work first, for example with daily wages</string>
     <string name="pay_ask">Please check</string>
     <string name="pay_ask_similar">%1$s was already recorded for %2$s on %3$s.</string>
+    <string name="pay_ask_unnamed">%1$s was already recorded for this work on %2$s, without saying who got it.</string>
     <string name="pay_ask_ahead">%1$s more than remains to be paid. This part is recorded as an advance.</string>
     <string name="pay_ask_account">%1$s as a whole is paid %2$s more than it cost with this payment, because of payments that name nobody or somebody else. It will be shown as an overpayment to verify.</string>
     <string name="pay_ask_yes">Save anyway</string>
@@ -74,4 +80,43 @@
     <string name="wages_empty">No workers yet</string>
     <string name="wages_empty_body">Add your labourers and mistris with their daily wage and mark their attendance. What each of them still gets shows up here.</string>
     <string name="wages_add">Add worker</string>
+
+    <!-- 296: payments for daily wages that don\'t say who got them -->
+    <string name="who_title">Who got this money?</string>
+    <string name="who_total">Not counted for anybody</string>
+    <plurals name="who_caption">
+        <item quantity="one">%1$d payment for daily wages was recorded without the worker. Say who got it, and what remains for each worker is right. The totals don\'t change.</item>
+        <item quantity="other">%1$d payments for daily wages were recorded without the worker. Say who got them, and what remains for each worker is right. The totals don\'t change.</item>
+    </plurals>
+    <string name="who_all">Count all %1$d with a name</string>
+    <string name="who_all_ask">Is this right?</string>
+    <string name="who_all_line">“%1$s” is %2$s</string>
+    <plurals name="who_all_sum">
+        <item quantity="one">%1$s</item>
+        <item quantity="other">%1$s in %2$d payments</item>
+    </plurals>
+    <string name="who_all_yes">Yes, count</string>
+    <string name="who_on">%1$s on %2$s</string>
+    <string name="who_on_back">%1$s returned on %2$s</string>
+    <string name="who_part">%1$s of it is still open</string>
+    <string name="who_typed">Paid to “%1$s”</string>
+    <string name="who_untyped">No name</string>
+    <string name="who_yes">It was %1$s</string>
+    <string name="who_other">Somebody else</string>
+    <string name="who_choose">Choose who it was</string>
+    <string name="who_ask">Who got %1$s?</string>
+    <string name="who_ask_back">Who returned %1$s?</string>
+    <string name="who_role">%1$s, remaining %2$s</string>
+    <string name="who_contractor">Contractor</string>
+    <string name="who_several">Several people</string>
+    <string name="who_several_hint">Share it out on the page of this payment</string>
+    <string name="who_nobody">Nobody has attendance for this work yet. Mark the attendance first, then choose here.</string>
+    <string name="who_twice">%1$s counted twice</string>
+    <string name="who_twice_body">%1$s: more is counted for the people who got it than was paid. Tap to put it right.</string>
+    <string name="who_said">%1$s counted for %2$s</string>
+    <string name="who_said_all">%1$s counted for the workers named</string>
+    <string name="who_back">Take back</string>
+    <string name="who_problem">That didn\'t work</string>
+    <string name="who_none">Every payment has its worker</string>
+    <string name="who_none_body">What remains for each labourer and mistri includes all payments for daily wages.</string>
 </resources>

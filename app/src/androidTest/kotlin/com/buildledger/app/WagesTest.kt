@@ -16,20 +16,27 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.buildledger.core.data.repo.AllocationRepository
 import com.buildledger.core.data.repo.AttendanceDraft
 import com.buildledger.core.data.repo.FinanceRepository
 import com.buildledger.core.data.repo.LedgerRepository
 import com.buildledger.core.data.repo.WorkforceRepository
+import com.buildledger.core.database.BuildLedgerDatabase
 import com.buildledger.core.database.entity.PaymentEntity
+import com.buildledger.core.finance.Recipient
 import com.buildledger.core.finance.WorkforceMath
 import com.buildledger.core.model.AttendanceStatus
+import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.PaymentMode
 import com.buildledger.core.model.PaymentType
 import com.buildledger.core.navigation.S056DailyAttendanceSheet
+import com.buildledger.core.navigation.S073AddPayment
 import com.buildledger.core.navigation.S293WorkerAccount
 import com.buildledger.core.navigation.S294PayWorker
 import com.buildledger.core.navigation.S295WagesToPay
+import com.buildledger.core.navigation.S296PaidToWhom
+import com.buildledger.core.ui.inr
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.flow.first
@@ -54,6 +61,7 @@ class WagesTest {
     @Inject lateinit var finance: FinanceRepository
     @Inject lateinit var workforce: WorkforceRepository
     @Inject lateinit var ledger: LedgerRepository
+    @Inject lateinit var db: BuildLedgerDatabase
     private var project = 0L; private val today = LocalDate.now().toEpochDay()
 
     @Before fun setUp(): Unit = runBlocking { hilt.inject(); sample.settings(); project = sample.build() }
@@ -114,6 +122,56 @@ class WagesTest {
             see("For other work: ₹2,500 to pay"); see("Remaining ₹0"); press("B · Mistri work"); see("Pay ₹2,500")
         }
         assertEquals(Money.rupees(2_500), position(ganesh).due)
+    }
+
+    private fun paid(rupees: Long) = now().ledger.payments.filter { it.projectId == project && it.amountPaise == rupees * 100 }.sortedBy { it.epochDay }
+    private fun on(p: PaymentEntity) = "${Money(p.amountPaise).inr()} on ${IndianFormat.date(p.epochDay)}"
+
+    /** Every payment of the first versions is like this. What remains is too high until somebody says whose money it was; that is one tap each, or one for all names. */
+    @Test fun paymentsOfTheFirstVersions_countWhenSomebodySaysWhoGotThem() {
+        val ganesh = worker("Ganesh Mistri"); val suresh = worker("Suresh Labour"); val ramesh = worker("Ramesh Mistri"); val wanted = listOf(ganesh, suresh, ramesh).map(::position); val before = now().summary
+        sample.asInTheFirstVersions(); assertEquals(listOf(7_000L, 2_250L, 10_000L).map(Money::rupees), listOf(ganesh, suresh, ramesh).map { position(it).due }); assertEquals("nobody's, but paid", before, now().summary)
+        open(S295WagesToPay::class).use {
+            see("₹19,250"); see("₹4,500 not counted yet"); see("₹17,300 not counted yet"); press("₹23,800 not counted for anybody"); see("Who got this money?"); see("4 payments for daily wages")
+            press("It was Ganesh Mistri, ${on(paid(4_500)[0])}"); see("₹4,500 counted for Ganesh Mistri"); assertEquals(Money.rupees(2_500), position(ganesh).due)
+            press("Take back"); ui.waitUntil(8_000) { position(ganesh).due == Money.rupees(7_000) }
+            press("Count all 3 with a name"); see("Ramesh Mistri: ₹17,300 in 2 payments"); see("Ganesh Mistri: ₹4,500"); press("Yes, count"); see("₹21,800 counted for the workers named"); see("₹2,000")
+            press("Choose who it was, ${on(paid(2_000)[0])}"); see("Who got ₹2,000?"); see("Labour, remaining ₹2,250"); press("Suresh Labour"); see("₹2,000 counted for Suresh Labour"); see("Every payment has its worker")
+        }
+        assertEquals("as if the workers had been chosen from the start", wanted, listOf(ganesh, suresh, ramesh).map(::position)); assertEquals("the totals never moved", before, now().summary)
+    }
+
+    /** The same amount twice looks like a payment entered twice, until it is said that two people got it. */
+    @Test fun somebodyElseGotIt_andItIsNoDuplicateAnyMore() {
+        val suresh = worker("Suresh Labour"); sample.asInTheFirstVersions(); val (first, second) = paid(8_650)
+        fun open() = now().ledger.issues.count { it.type.name == "DUPLICATE_PAYMENT" && it.status.name == "OPEN" }
+        assertEquals(1, open())
+        open(S296PaidToWhom::class).use { press("It was Ramesh Mistri, ${on(first)}"); see("₹8,650 counted for Ramesh Mistri"); press("Somebody else, ${on(second)}"); see("Who got ₹8,650?"); press("Suresh Labour"); see("₹8,650 counted for Suresh Labour"); ui.waitUntil(8_000) { open() == 0 } }
+        assertEquals(Money.rupees(8_650 - 2_250), position(suresh).paidOver)
+    }
+
+    /** Two phones say it apart, and both answers arrive: that isn't hidden, and the page of the payment puts it right. */
+    @Test fun countedForTwo_isShown_andPutRight() {
+        val ganesh = worker("Ganesh Mistri"); val suresh = worker("Suresh Labour"); val p = paid(4_500)[0]
+        runBlocking { db.allocationDao().insert(listOf(AllocationRepository.row(p, Recipient.worker(suresh), Money.rupees(4_500), Money.rupees(4_500), "other phone", "", 0))) }
+        open(S293WorkerAccount::class, "{\"workerId\":$ganesh}").use { press("₹4,500 counted twice"); see("${on(p)}: more is counted"); press("₹4,500 counted twice"); see("Received by"); see("Suresh Labour") }
+    }
+
+    /** Paying somebody whose money may already have been paid: the page says so, before and when saving. Several people: shared on the page of the payment. */
+    @Test fun moneyOnTheWork_isMentionedBeforePayingAgain() {
+        val ganesh = worker("Ganesh Mistri"); sample.asInTheFirstVersions(); val p = paid(4_500)[0]; val count = now().ledger.payments.size
+        open(S294PayWorker::class, "{\"workerId\":$ganesh}").use { see("₹4,500 not counted yet"); amount("4500"); press("Save Payment"); see("₹4,500 was already recorded for this work on ${IndianFormat.date(p.epochDay)}, without saying who got it."); press("Cancel"); assertEquals(count, now().ledger.payments.size) }
+        open(S296PaidToWhom::class).use { press("Somebody else, ${on(paid(8_650)[0])}"); press("Several people"); see("Received by") }
+    }
+
+    /** The ordinary payment form: a name that can only mean one worker of this work counts for them. The form says so before saving, and it can be switched off. */
+    @Test fun aNameTypedInThePaymentForm_counts_unlessItIsSwitchedOff() {
+        val ganesh = worker("Ganesh Mistri"); val b = now().ledger.accounts.first { it.code == "B" }.id
+        fun type(field: String, v: String) = ui.onNode(hasSetTextAction() and hasContentDescription(field)).performTextReplacement(v)
+        fun pay(rupees: Long, name: String, look: () -> Unit): PaymentEntity { open(S073AddPayment::class, "{\"accountId\":$b}").use { see("Mistri work"); type("Amount (₹)", "$rupees"); type("Paid to", name); look(); press("Save Payment"); ui.waitUntil(8_000) { paid(rupees).isNotEmpty() } }; return paid(rupees).single() }
+        assertEquals(ganesh, pay(300, "ganesh") { see("Count it for Ganesh Mistri") }.workerId); assertEquals(Money.rupees(2_200), position(ganesh).due)
+        assertEquals("switched off it is only a text", null, pay(400, "Ganesh Mistri") { press("Count it for Ganesh Mistri") }.workerId); assertEquals(Money.rupees(2_200), position(ganesh).due)
+        assertEquals("nobody of this work", null, pay(500, "Gupta Traders") { ui.waitForIdle(); assertEquals(0, ui.onAllNodes(hasText("Count it for", substring = true)).fetchSemanticsNodes().size) }.workerId)
     }
 
     @Test fun payDay_theSameWageForTwo_isNoDuplicate_theSamePersonTwiceIsAsked() {

@@ -34,10 +34,10 @@ import androidx.navigation.NavController
 import androidx.navigation.toRoute
 import com.buildledger.core.common.Outcome
 import com.buildledger.core.common.TimeSource
-import com.buildledger.core.data.repo.FinanceRepository
 import com.buildledger.core.data.repo.LedgerRepository
 import com.buildledger.core.database.entity.PaymentEntity
 import com.buildledger.core.database.entity.WorkAccountEntity
+import com.buildledger.core.database.entity.WorkerEntity
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.component.BlAlertBanner
@@ -76,9 +76,9 @@ import com.buildledger.core.navigation.S044WorkerProfile
 import com.buildledger.core.navigation.S057MarkSingleAttendance
 import com.buildledger.core.navigation.S065EditAttendanceEntry
 import com.buildledger.core.navigation.S075PaymentDetail
-import com.buildledger.core.navigation.S082AccountLedgerDetail
 import com.buildledger.core.navigation.S293WorkerAccount
 import com.buildledger.core.navigation.S294PayWorker
+import com.buildledger.core.navigation.S296PaidToWhom
 import com.buildledger.core.navigation.navigateReplacing
 import com.buildledger.core.ui.KeptForm
 import com.buildledger.core.ui.Storing
@@ -107,11 +107,15 @@ fun WorkforceSnapshot.wageAccount(workerId: Long, asked: Long = 0): WorkAccountE
 /** The accounts a worker has worked on or was paid for, and the one a new day would go to. */
 private fun WorkforceSnapshot.accountsOf(workerId: Long, shown: WorkAccountEntity?): List<WorkAccountEntity> = (position(workerId).accounts.mapNotNull { account(it.accountId) } + listOfNotNull(shown)).distinctBy { it.id }
 
-/** Money paid for a work without saying to whom. It can't be taken off anybody's wages. */
-private fun WorkforceSnapshot.unnamed(accountId: Long): Money = FinanceRepository.allocationBalance(finance, accountId).unallocated.coerceAtLeastZero()
-
+/** Wages were paid without saying who got them (for one work, or for any). It leads to the page where that is said; before, somebody could be paid twice. */
 @Composable
-private fun Unnamed(amount: Money, a: WorkAccountEntity, nav: NavController) = BlAlertBanner(stringResource(R.string.wage_unnamed, amount.inr()), stringResource(R.string.wage_unnamed_body, a.label()), onClick = { nav.navigate(S082AccountLedgerDetail(a.id)) })
+private fun NotCounted(s: WorkforceSnapshot, nav: NavController, work: WorkAccountEntity? = null, worker: WorkerEntity? = null) {
+    val open = s.openPayments.filter { work == null || it.first.workAccountId == work.id }; if (open.isEmpty()) return
+    val mine = if (worker == null || work == null) Money.ZERO else s.notCounted(worker.id, work.id); val missing = open.map { it.second }.filter { it.isPositive }.sumOfMoney { it }
+    val title = when { mine.isPositive -> stringResource(R.string.wage_not_counted, mine.inr()); missing.isPositive -> stringResource(R.string.wage_not_counted_nobody, missing.inr()); else -> stringResource(R.string.wage_counted_twice, (-open.sumOfMoney { it.second }).inr()) }
+    val body = when { mine.isPositive -> stringResource(R.string.wage_not_counted_mine, worker!!.name); !missing.isPositive -> stringResource(R.string.wage_counted_twice_body); work != null -> stringResource(R.string.wage_not_counted_work, work.label()); else -> stringResource(R.string.wage_not_counted_any) }
+    BlAlertBanner(title, body, onClick = { nav.navigate(S296PaidToWhom(work?.id ?: 0)) })
+}
 
 /** What remains for a worker, in a few words: "Remaining ₹2,100", "Paid ahead ₹500", "Nothing to pay". */
 @Composable
@@ -152,8 +156,7 @@ fun WorkerAccountScreen(nav: NavController, workerId: Long, asked: Long, vm: Wor
         }),
     ) {
         if (w == null) { if (s.loaded) item { BlEmptyState("person_off", stringResource(R.string.wage_gone), stringResource(R.string.wage_gone_body)) }; return@BlListScreen }
-        val unnamed = if (byDay) s.unnamed(account!!.id) else Money.ZERO
-        if (unnamed.isPositive) item { Unnamed(unnamed, account!!, nav) }
+        if (byDay && s.openPayments.any { it.first.workAccountId == account!!.id }) item { NotCounted(s, nav, account, w) }
         if (all.unlinkedPaid.isPositive) item { BlInfoNote(stringResource(R.string.wage_unlinked, all.unlinkedPaid.inr()), icon = "info") }
         if (lines.isEmpty()) item { BlEmptyState("event_available", stringResource(R.string.wage_empty), stringResource(R.string.wage_empty_body)) } else item { BlOverline(stringResource(R.string.wage_lines)) }
         items(lines, key = { l -> l.attendance?.let { "d${it.id}" } ?: "p${l.payment!!.id}" }) { l -> StatementLine(l, s, byDay) { l.attendance?.let { nav.navigate(S065EditAttendanceEntry(it.id)) } ?: nav.navigate(S075PaymentDetail(l.payment!!.id)) } }
@@ -178,7 +181,7 @@ private fun StatementLine(l: WageLine, s: WorkforceSnapshot, byDay: Boolean, ope
 // ---------------------------------------------------------------- 294 Pay one worker
 
 /** Something to look at before a payment is stored. */
-sealed interface PayQuestion { data class Similar(val day: Long) : PayQuestion; data class Ahead(val amount: Money) : PayQuestion; data class Account(val label: String, val over: Money) : PayQuestion }
+sealed interface PayQuestion { data class Similar(val day: Long, /** false: it doesn't say who got it. */ val named: Boolean = true) : PayQuestion; data class Ahead(val amount: Money) : PayQuestion; data class Account(val label: String, val over: Money) : PayQuestion }
 
 data class PayForm(
     val account: Long = 0, /** null until something else than the remaining amount is typed. */ val amount: String? = null, val date: LocalDate, val mode: PaymentMode = PaymentMode.CASH, val note: String = "",
@@ -222,7 +225,7 @@ class PayWorkerViewModel @Inject constructor(handle: SavedStateHandle, data: Wor
         val p = PaymentEntity(projectId = s.projectId, workAccountId = a.id, workerId = w.id, type = PaymentType.PAYMENT, amountPaise = amount.paise, epochDay = f.date.toEpochDay(), mode = f.mode, payeeName = w.name, notes = f.note.trim(), verification = VerificationStatus.VERIFIED, createdAt = 0, updatedAt = 0)
         if (!sure) {
             val questions = buildList {
-                ledger.similarPayments(p).firstOrNull()?.let { add(PayQuestion.Similar(it.epochDay)) }
+                val similar = ledger.similarPayments(p).map { it.epochDay to (ledger.personOf(it) != null) }; (similar.firstOrNull { it.second } ?: similar.firstOrNull())?.let { (day, named) -> add(PayQuestion.Similar(day, named)) }
                 if (ahead.isPositive) add(PayQuestion.Ahead(ahead))
                 // The account may already be paid by money that names nobody. What is paid ahead to this worker is said above.
                 val over = (amount - (s.summary(a.id)?.balance ?: Money.ZERO)).coerceAtLeastZero(); if (over > ahead) add(PayQuestion.Account(a.label(), over))
@@ -254,6 +257,7 @@ fun PayWorkerScreen(nav: NavController, vm: PayWorkerViewModel = hiltViewModel()
         val works = (s.accountsOf(vm.workerId, account) + s.accounts.filter { it.pricing.isWage && it.archivedAt == null }).distinctBy { it.id }
         val lineFor: @Composable (WorkAccountEntity) -> String = { a -> val d = wages.accounts.firstOrNull { it.accountId == a.id }?.due ?: Money.ZERO; if (d.isPositive) stringResource(R.string.pay_work_due, a.label(), d.inr()) else a.label() }
         val labels = works.associate { it.id to lineFor(it) }
+        if (account?.pricing?.isWage == true) NotCounted(s, nav, account, w)
         if (works.size > 1) BlDropdown(works, account, { labels[it.id].orEmpty() }, { a -> vm.edit { it.copy(account = a.id, amount = null) } }, fieldLabel = stringResource(R.string.pay_work))
         BlTextField(text, { v -> vm.edit { it.copy(amount = v) } }, label = stringResource(R.string.pay_amount), required = true, placeholder = "0", style = FieldStyle.DISPLAY, keyboardType = KeyboardType.Decimal, error = f.error?.let { stringResource(it) })
         if (due.isPositive && amount != due) BlButton(stringResource(R.string.pay_all, due.inr()), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY) { vm.edit { it.copy(amount = null) } }
@@ -270,7 +274,7 @@ fun PayWorkerScreen(nav: NavController, vm: PayWorkerViewModel = hiltViewModel()
         }
     }
     if (f.questions.isNotEmpty()) { val amount = Money.parse(vm.amountText(f, due))?.inr().orEmpty()
-        val lines = f.questions.map { q -> when (q) { is PayQuestion.Similar -> stringResource(R.string.pay_ask_similar, amount, name, IndianFormat.date(q.day)); is PayQuestion.Ahead -> stringResource(R.string.pay_ask_ahead, q.amount.inr()); is PayQuestion.Account -> stringResource(R.string.pay_ask_account, q.label, q.over.inr()) } }
+        val lines = f.questions.map { q -> when (q) { is PayQuestion.Similar -> if (q.named) stringResource(R.string.pay_ask_similar, amount, name, IndianFormat.date(q.day)) else stringResource(R.string.pay_ask_unnamed, amount, IndianFormat.date(q.day)); is PayQuestion.Ahead -> stringResource(R.string.pay_ask_ahead, q.amount.inr()); is PayQuestion.Account -> stringResource(R.string.pay_ask_account, q.label, q.over.inr()) } }
         BlConfirmDialog(stringResource(R.string.pay_ask), lines.joinToString("\n\n"), stringResource(R.string.pay_ask_yes), onConfirm = { vm.save(sure = true) }, onDismiss = vm::dismiss, icon = "warning", destructive = false) }
 }
 
@@ -280,7 +284,7 @@ fun PayWorkerScreen(nav: NavController, vm: PayWorkerViewModel = hiltViewModel()
 @Composable
 fun WagesToPayScreen(nav: NavController, vm: WorkforceViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle(); val c = BlTheme.colors; var roleName by rememberSaveable { mutableStateOf("") }; val role = WorkerRole.entries.firstOrNull { it.name == roleName }
-    val rows = remember(s) { s.workers.map { it to s.wages(it.id) }.filter { (w, p) -> w.isActive || p.due.isPositive || p.paidOver.isPositive }.sortedWith(compareByDescending<Pair<com.buildledger.core.database.entity.WorkerEntity, WorkerPosition>> { it.second.due.paise }.thenBy { it.first.name }) }
+    val rows = remember(s) { s.workers.map { it to s.wages(it.id) }.filter { (w, p) -> w.isActive || p.due.isPositive || p.paidOver.isPositive }.sortedWith(compareByDescending<Pair<WorkerEntity, WorkerPosition>> { it.second.due.paise }.thenBy { it.first.name }) }
     val shown = rows.filter { role == null || it.first.role == role }; val total = shown.sumOfMoney { it.second.due }; val ahead = shown.sumOfMoney { it.second.paidOver }
     BlListScreen(stringResource(R.string.wages_title), subtitle = s.project?.name, onBack = { nav.popBackStack() }, header = if (rows.isEmpty()) null else ({
         Column(Modifier.padding(horizontal = BlSpace.page)) { HeroCard(stringResource(R.string.wages_total), total.inr(), caption = stringResource(R.string.wages_people, shown.count { it.second.due.isPositive }, shown.size)) { if (ahead.isPositive) BlText(stringResource(R.string.wages_ahead, ahead.inr()), BlTheme.type.bodySm, color = c.warning) } }
@@ -289,7 +293,7 @@ fun WagesToPayScreen(nav: NavController, vm: WorkforceViewModel = hiltViewModel(
             BlChip(stringResource(R.string.wages_all, rows.size), role == null) { roleName = "" }; roles.forEach { r -> BlChip(stringResource(R.string.wages_role, r.label, rows.count { it.first.role == r }), role == r) { roleName = if (role == r) "" else r.name } } }
     })) {
         if (s.loaded && rows.isEmpty()) item { BlEmptyState("groups", stringResource(R.string.wages_empty), stringResource(R.string.wages_empty_body), primaryAction = stringResource(R.string.wages_add), onPrimary = { nav.navigate(S042AddWorker()) }) }
-        s.accounts.filter { it.pricing.isWage }.map { it to s.unnamed(it.id) }.filter { it.second.isPositive }.forEach { (a, m) -> item(key = "u${a.id}") { Unnamed(m, a, nav) } }
+        if (s.openPayments.isNotEmpty()) item(key = "open") { NotCounted(s, nav) }
         items(shown, key = { it.first.id }) { (w, p) ->
             BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S293WorkerAccount(w.id)) }, padding = PaddingValues(BlSpace.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -298,6 +302,7 @@ fun WagesToPayScreen(nav: NavController, vm: WorkforceViewModel = hiltViewModel(
                         BlText(stringResource(R.string.wages_line, w.role.label, IndianFormat.quantity(p.days), p.earned.inr(), (p.paid - p.unlinkedPaid).inr()), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                         BlText(wagesText(p), BlTheme.type.titleSm, color = if (p.due.isPositive) c.onSurface else if (p.paidOver.isPositive) c.warning else c.success)
                         if (p.due.isPositive && p.paidOver.isPositive) BlText(stringResource(R.string.wage_line_ahead, p.paidOver.inr()), BlTheme.type.bodySm, color = c.warning)
+                        s.notCounted(w.id).let { if (it.isPositive) BlText(stringResource(R.string.wage_not_counted, it.inr()), BlTheme.type.bodySm, color = c.warning) }
                     }
                     val pay = stringResource(R.string.pay_title, w.name)
                     if (p.due.isPositive) BlButton(stringResource(R.string.wage_pay), Modifier.semantics { contentDescription = pay }, icon = "payments") { nav.navigate(S294PayWorker(w.id)) }

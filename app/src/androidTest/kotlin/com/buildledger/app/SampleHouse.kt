@@ -199,6 +199,11 @@ class SampleHouse @Inject constructor(
         ids["expenseId"] = ledger.saveExpense(ExpenseEntity(projectId = project, category = ExpenseCategory.TOOLS, title = "Trowels and buckets", vendor = "Hardware shop", amountPaise = 120_000, paidPaise = 100_000, epochDay = today - 3, billNumber = "88", createdAt = 0, updatedAt = 0)).ok()
     }
 
+    /** The wages as the first versions recorded them: paid for a work, with the name typed at best (one has none) and no worker chosen. The totals stay what they are. */
+    fun asInTheFirstVersions() = db.openHelper.writableDatabase.run {
+        val wages = "SELECT p.id FROM payments p JOIN work_accounts a ON a.id = p.workAccountId WHERE p.projectId = $project AND a.pricing = 'DAILY_WAGE'"
+        listOf("DELETE FROM payment_recipient_allocations WHERE paymentId IN ($wages)", "UPDATE payments SET workerId = NULL WHERE id IN ($wages)", "UPDATE payments SET payeeName = '' WHERE projectId = $project AND payeeName = 'Suresh Labour'").forEach(::execSQL) }
+
     suspend fun remove() { projects.deleteProject(project); removeShared(); prefs.setActiveProject(id("SELECT id FROM projects WHERE id = $before")); cache.listFiles { f -> f.name.startsWith("sample-") }?.forEach { it.delete() } }
 
     /** Every setting a button can change, as on a new phone. Tests that press buttons call this, so that no later test finds other units or another theme. */
@@ -213,12 +218,13 @@ class SampleHouse @Inject constructor(
     /** Arguments that open [route] on something that exists, as JSON for `bl_args`. */
     @OptIn(InternalSerializationApi::class)
     fun args(route: KClass<*>): String {
-        val screen = route.simpleName!!.take(4); val special = mapOf("S212" to mapOf("attachmentId" to "bill"), "S219" to mapOf("attachmentId" to "bill"), "S215" to mapOf("attachmentId" to "drawing"), "S120" to mapOf("calculationId" to "saved"), "S149" to mapOf("calculationId" to "saved"),
+        val screen = route.simpleName!!.take(4); if (screen == "S296") asInTheFirstVersions()
+        val special = mapOf("S212" to mapOf("attachmentId" to "bill"), "S219" to mapOf("attachmentId" to "bill"), "S215" to mapOf("attachmentId" to "drawing"), "S120" to mapOf("calculationId" to "saved"), "S149" to mapOf("calculationId" to "saved"),
             "S032" to mapOf("accountId" to "labour"), "S060" to mapOf("accountId" to "labour"), "S066" to mapOf("accountId" to "labour"), "S082" to mapOf("accountId" to "labour"),
             // A payment is for a work or for a supplier, not both; and this one is the day without attendance.
             "S073" to mapOf("supplierId" to ""), "S089" to mapOf("supplierId" to ""), "S069" to mapOf("epochDay" to ""),
             // A worker's page opens with the work where most is owed to them, not with the plastering, which has an agreed price.
-            "S293" to mapOf("accountId" to ""), "S294" to mapOf("accountId" to ""))[screen].orEmpty(); val d = route.serializer().descriptor
+            "S293" to mapOf("accountId" to ""), "S294" to mapOf("accountId" to ""), "S296" to mapOf("accountId" to ""))[screen].orEmpty(); val d = route.serializer().descriptor
         return (0 until d.elementsCount).mapNotNull { i -> val n = d.getElementName(i); val id = ids[special[n] ?: n]
             when { d.getElementDescriptor(i).kind == PrimitiveKind.STRING -> when { n == "subject" && screen == "S282" -> "\"$n\":\"Painting\""; n == "reportKey" -> "\"$n\":\"project_summary\""; d.isElementOptional(i) -> null; else -> "\"$n\":\"x\"" }
                 id != null -> "\"$n\":$id"; d.isElementOptional(i) -> null; else -> "\"$n\":1" } }.joinToString(",", "{", "}")

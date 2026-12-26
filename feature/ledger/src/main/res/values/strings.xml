@@ -2,5 +2,7 @@
 <resources>
     <string name="ledger_wages">Wages to pay</string>
     <string name="ledger_wages_hint">Each labourer and mistri, with what remains</string>
+    <string name="ledger_count">Count it for %1$s</string>
+    <string name="ledger_count_hint">It is on this person\'s page and taken off the wages that remain</string>
     <string name="ledger_one_worker">Paying one labourer or mistri?</string>
 </resources>

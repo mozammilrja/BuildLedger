@@ -20,12 +20,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.buildledger.core.data.prefs.UserPreferencesRepository
 import com.buildledger.core.data.repo.FinanceRepository
+import com.buildledger.core.data.repo.ProjectRepository
 import com.buildledger.core.database.BuildLedgerDatabase
 import com.buildledger.core.model.Money
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -46,7 +48,15 @@ class ConstructionWorkflowTest {
     @Inject lateinit var db: BuildLedgerDatabase
     @Inject lateinit var finance: FinanceRepository
     @Inject lateinit var prefs: UserPreferencesRepository
-    @Before fun setUp() = hilt.inject()
+    @Inject lateinit var projects: ProjectRepository
+    @Before fun setUp() { hilt.inject(); clean() }
+    @After fun tearDown() = clean()
+
+    /** Removes everything this test enters, also after a run that was stopped half way: the names are taken otherwise, and its worker stays in everybody's list. */
+    private fun clean(): Unit = runBlocking {
+        db.openHelper.readableDatabase.query("SELECT id FROM projects WHERE name = 'E2E Villa'").use { c -> while (c.moveToNext()) projects.deleteProject(c.getLong(0)) }
+        listOf("workers" to "LIKE 'E2E %'", "contractors" to "LIKE 'E2E %'", "suppliers" to "= 'Gupta Building Materials'").forEach { (table, name) -> db.openHelper.writableDatabase.execSQL("DELETE FROM $table WHERE name $name") }
+    }
 
     private fun shown(m: SemanticsMatcher) = ui.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     private fun await(what: String, check: () -> Boolean) {
@@ -128,7 +138,8 @@ class ConstructionWorkflowTest {
         }
         form("S092", "{}", "expenses") { type("Expense title", "Tractor sand delivery"); pick("Category", "Transport"); type("Amount (₹)", "1,200"); button("Save Expense") }
         form("S179", "{}", "purchases") {
-            type("Material name", "UltraTech Cement"); type("Unit", "bag"); type("Category", "Cement"); type("Quantity", "50"); type("Rate (₹)", "390"); type("New supplier name", "Gupta Building Materials"); button("Save Purchase")
+            type("Material name", "UltraTech Cement"); type("Unit", "bag"); type("Category", "Cement"); type("Quantity", "50"); type("Rate (₹)", "390"); if (!shown(hasSetTextAction() and hasContentDescription("New supplier name"))) pick("Supplier", "New supplier")   // when there are suppliers already
+            type("New supplier name", "Gupta Building Materials"); button("Save Purchase")
         }
         val material = lastId("materials")
         form("S180", "{\"materialId\":$material}", "stock_movements") { type("Issued Quantity", "20"); button("Deduct from Stock") }

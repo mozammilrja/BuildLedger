@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.buildledger.core.common.Outcome
 import com.buildledger.core.common.TimeSource
+import com.buildledger.core.data.repo.AllocationRepository
 import com.buildledger.core.data.repo.FinanceRepository
 import com.buildledger.core.data.repo.LedgerRepository
 import com.buildledger.core.data.repo.MaterialRepository
@@ -77,6 +78,7 @@ class OnceOnlyTest {
     @Inject lateinit var projects: ProjectRepository
     @Inject lateinit var finance: FinanceRepository
     @Inject lateinit var ledger: LedgerRepository
+    @Inject lateinit var payees: AllocationRepository
     @Inject lateinit var workforce: WorkforceRepository
     @Inject lateinit var site: SiteRepository
     @Inject lateinit var materials: MaterialRepository
@@ -125,7 +127,7 @@ class OnceOnlyTest {
         val account = id(S031WorkOverview::class, "accountId")
         // Payment: the app is closed after the payment was stored, but Android still has the form.
         SavedStateHandle(mapOf("accountId" to account, "supplierId" to 0L)).let { h ->
-            fun form(h: SavedStateHandle) = main { PaymentFormViewModel(h, projects, finance, ledger, time) }
+            fun form(h: SavedStateHandle) = main { PaymentFormViewModel(h, projects, finance, ledger, payees, time) }
             val f = form(h); until("account chosen") { f.state.value.target != null }; main { f.edit { it.copy(amount = "111", reference = "once") } }; until("entry kept") { h.get<Map<String, String>>("kept.entries")?.get("amount") == "111" }; val old = kept(h)
             // Closed before it was saved: the form is there with its entries.
             val back = form(SavedStateHandle(old)); until("entries back") { back.state.value.amount == "111" && back.state.value.target?.workAccountId == account }; assertNull(back.recorded.value)

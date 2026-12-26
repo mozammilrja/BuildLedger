@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.buildledger.core.common.Outcome
 import com.buildledger.core.data.repo.AllocationRepository
+import com.buildledger.core.data.repo.LedgerRepository
 import com.buildledger.core.database.entity.PaymentEntity
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
@@ -54,7 +55,7 @@ import java.math.BigDecimal
 import javax.inject.Inject
 
 @HiltViewModel
-class AllocationViewModel @Inject constructor(private val repo: AllocationRepository) : ViewModel() {
+class AllocationViewModel @Inject constructor(private val repo: AllocationRepository, private val ledger: LedgerRepository) : ViewModel() {
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 2)
     val eligible = MutableStateFlow<Set<Recipient>>(emptySet())
     fun entries(paymentId: Long) = repo.observePayment(paymentId)
@@ -62,7 +63,8 @@ class AllocationViewModel @Inject constructor(private val repo: AllocationReposi
     fun newOperationId() = repo.newOperationId()
     fun allocate(paymentId: Long, targets: Map<Recipient, Money>, reason: String, operationId: String, done: (String?) -> Unit) = viewModelScope.launch {
         when (val r = repo.allocate(paymentId, targets, reason, operationId)) {
-            is Outcome.Success -> { messages.tryEmit("Allocation saved"); done(null) }
+            // Two equal payments are no duplicate once they went to two people.
+            is Outcome.Success -> { ledger.payment(paymentId)?.let { p -> p.workAccountId?.let { ledger.detectDiscrepancies(p.projectId, it) } }; messages.tryEmit("Allocation saved"); done(null) }
             is Outcome.Invalid -> done(r.errors.values.first())
             is Outcome.Failure -> done(r.message)
         }

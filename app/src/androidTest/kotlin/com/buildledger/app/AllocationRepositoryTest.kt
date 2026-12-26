@@ -120,6 +120,29 @@ class AllocationRepositoryTest {
         assertReconciles()
     }
 
+    /** Page 296: one tap gives what is open to one person, a second tap nothing more, and it can be taken back as long as nobody changed it. */
+    @Test fun givingWhatIsOpen_andTakingItBack(): Unit = runBlocking {
+        fun <T> Outcome<T>.ok() = (this as Outcome.Success).value
+        val p = pay(10_000); val w = Recipient.worker(ramesh); val v = Recipient.worker(suresh)
+        assertTrue(alloc.allocate(p, mapOf(w to r(4_000)), "", "part") is Outcome.Success)
+        val g = alloc.give(p, v).ok(); assertEquals(AllocationRepository.Given(p, v, r(0), r(6_000)), g); assertEquals(r(4_000), workerPaid(ramesh)); assertEquals(r(6_000), workerPaid(suresh)); assertReconciles()
+        assertTrue("nothing is left", alloc.give(p, w) is Outcome.Invalid); assertTrue(alloc.takeBack(g) is Outcome.Success); assertEquals(r(0), workerPaid(suresh)); assertEquals("what was there before stays", r(4_000), workerPaid(ramesh))
+        val rest = alloc.give(p, w).ok(); assertEquals(r(10_000), workerPaid(ramesh)); assertTrue(alloc.takeBack(rest) is Outcome.Success); assertEquals(r(4_000), workerPaid(ramesh)); assertReconciles()
+        assertTrue("not on this work", alloc.give(p, Recipient.worker(outsider)) is Outcome.Invalid); val last = alloc.give(p, v).ok(); assertTrue(alloc.allocate(p, mapOf(v to r(1_000)), "Shared again", "later") is Outcome.Success)
+        assertTrue("changed since", alloc.takeBack(last) is Outcome.Invalid); assertEquals(r(1_000), workerPaid(suresh)); assertEquals("every step is in the history", 7, rows().size)
+        val gone = pay(500); ledger.deletePayment(gone, "Wrong"); assertTrue(alloc.give(gone, w) is Outcome.Invalid); assertTrue(alloc.give(-5, w) is Outcome.Failure)
+    }
+
+    /** The same wage for two people is no duplicate, also when it was said later who got it. */
+    @Test fun whoGotIt_countsForTheQuestionOfDuplicates(): Unit = runBlocking {
+        fun open() = runBlocking { pf().ledger.issues.count { it.type.name == "DUPLICATE_PAYMENT" && it.status.name == "OPEN" } }
+        val a = pay(700); val b = pay(700); assertEquals(1, open())
+        alloc.give(a, Recipient.worker(ramesh)); alloc.give(b, Recipient.worker(suresh)); ledger.detectDiscrepancies(project, account); assertEquals(0, open())
+        suspend fun similar(w: Long?) = ledger.similarPayments(PaymentEntity(projectId = project, workAccountId = account, workerId = w, type = PaymentType.PAYMENT, amountPaise = 70_000, epochDay = today, mode = PaymentMode.CASH, createdAt = 0, updatedAt = 0)).map { it.id }
+        assertEquals(listOf(a), similar(ramesh)); assertEquals(listOf(b), similar(suresh)); assertEquals(setOf(a, b), similar(null).toSet())
+        pay(900); pay(900); assertEquals(1, open()); val c = pay(700, worker = ramesh); assertEquals("a second time for the same one, beside the other pair", 2, open()); ledger.deletePayment(c, "Twice"); assertEquals("only what is gone is resolved", 1, open())
+    }
+
     @Test fun ineligibleRecipient_andOverAllocation_rejected(): Unit = runBlocking {
         val p = pay(5_000)
         assertTrue(alloc.allocate(p, mapOf(Recipient.worker(outsider) to r(1_000)), "", "x") is Outcome.Invalid)

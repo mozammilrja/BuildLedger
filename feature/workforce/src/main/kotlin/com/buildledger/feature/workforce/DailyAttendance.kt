@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -236,7 +235,10 @@ fun DailyAttendanceScreen(nav: NavController, entry: NavBackStackEntry, vm: Dail
                 // What this person still gets, and paying it, without leaving the list.
                 val wages = snap.wages(r.worker.id)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BlText(wagesText(wages), BlTheme.type.bodyMd, Modifier.weight(1f).heightIn(min = 48.dp).blClickable(onClick = { nav.navigate(S293WorkerAccount(r.worker.id)) }).wrapContentHeight(), color = if (wages.paidOver.isPositive && !wages.due.isPositive) c.warning else c.onSurfaceSecondary)
+                    Column(Modifier.weight(1f).heightIn(min = 48.dp).blClickable(onClick = { nav.navigate(S293WorkerAccount(r.worker.id)) }), verticalArrangement = Arrangement.Center) {
+                        BlText(wagesText(wages), BlTheme.type.bodyMd, color = if (wages.paidOver.isPositive && !wages.due.isPositive) c.warning else c.onSurfaceSecondary)
+                        snap.notCounted(r.worker.id).let { if (it.isPositive) BlText(stringResource(R.string.wage_not_counted, it.inr()), BlTheme.type.bodySm, color = c.warning) }
+                    }
                     val pay = stringResource(R.string.pay_title, r.worker.name)
                     if (wages.due.isPositive) BlButton(stringResource(R.string.wage_pay), Modifier.semantics { contentDescription = pay }, style = BlButtonStyle.SECONDARY, icon = "payments") { nav.navigate(S294PayWorker(r.worker.id)) }
                 }

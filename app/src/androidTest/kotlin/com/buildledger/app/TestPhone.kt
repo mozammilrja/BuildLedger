@@ -55,6 +55,7 @@ class Running(val ctx: Context) {
     val projects = ProjectRepository(db, db.projectDao(), prefs, rec, time)
     val finance = FinanceRepository(db.projectDao(), db.workforceDao(), db.ledgerDao(), db.materialDao(), db.siteDao(), db.retentionDao(), db.allocationDao(), Dispatchers.Default)
     val ledger = LedgerRepository(db, db.ledgerDao(), finance, rec, time); val vault = VaultRepository(db, db.siteDao(), files, rec, time)
+    val payees = com.buildledger.core.data.repo.AllocationRepository(db, db.allocationDao(), db.ledgerDao(), rec, time)
     private val reminders = ReminderRepository(db.siteDao(), ReminderScheduler(ctx), rec, time, prefs)
     val manager = BackupManager(ctx, db, keys, files, prefs, reminders, time, Dispatchers.IO)
     val engine = com.buildledger.core.data.sync.SyncEngine(ctx, db, time)

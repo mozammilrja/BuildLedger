@@ -37,6 +37,7 @@ import com.buildledger.core.data.repo.ProjectRepository
 import com.buildledger.core.data.repo.WorkforceRepository
 import com.buildledger.core.database.entity.AttendanceEntity
 import com.buildledger.core.database.entity.ContractorEntity
+import com.buildledger.core.database.entity.PaymentEntity
 import com.buildledger.core.database.entity.ProjectEntity
 import com.buildledger.core.database.entity.RateHistoryEntity
 import com.buildledger.core.database.entity.WorkAccountEntity
@@ -57,13 +58,16 @@ import com.buildledger.core.designsystem.component.blClickable
 import com.buildledger.core.finance.AccountSummary
 import com.buildledger.core.finance.AttendanceDiscrepancy
 import com.buildledger.core.finance.AttendanceFact
+import com.buildledger.core.finance.PayeeNames
 import com.buildledger.core.finance.WorkerPayment
 import com.buildledger.core.finance.WorkerPosition
 import com.buildledger.core.finance.WorkforceMath
 import com.buildledger.core.model.AttendanceStatus
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
+import com.buildledger.core.model.PaymentType
 import com.buildledger.core.model.PricingMethod
+import com.buildledger.core.model.sumOfMoney
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -134,6 +138,18 @@ data class WorkforceSnapshot(
         primaryAccount(workerId, epochDay) ?: accounts.firstOrNull { it.pricing.isWage } ?: accounts.firstOrNull()
 
     fun position(workerId: Long): WorkerPosition = positions.getOrPut(workerId) { WorkforceMath.position(workerId, facts, payments) }
+
+    /** Payments for daily wages that don't say which worker got them, newest first, with what is open of each. Nothing of them is taken off anybody's wages. */
+    val openPayments: List<Pair<PaymentEntity, Money>> by lazy { FinanceRepository.openPayments(finance, accounts.filter { it.pricing.isWage }.map { it.id }.toSet()) }
+    /** What of [openPayments] carries the name of somebody who works there, by worker and work: probably theirs, but not counted before a person says so. */
+    private val carriesName: Map<Pair<Long, Long>, Money> by lazy {
+        val people = HashMap<Long, List<WorkerEntity>>(); val meant = HashMap<Pair<Long, String>, Long>()
+        openPayments.filter { (p, open) -> open.isPositive && p.type != PaymentType.REFUND }.groupBy { (p, _) -> val a = p.workAccountId!!
+            meant.getOrPut(a to p.payeeName) { PayeeNames.meant(p.payeeName, people.getOrPut(a) { workersOn(a) }) { it.name }?.id ?: 0 } to a }.filterKeys { it.first > 0 }.mapValues { (_, l) -> l.sumOfMoney { it.second } } }
+    /** What was paid with this worker's name typed on it and isn't counted for them yet, on one work or on all. */
+    fun notCounted(workerId: Long, accountId: Long? = null): Money = carriesName.entries.filter { (k, _) -> k.first == workerId && (accountId == null || k.second == accountId) }.sumOfMoney { it.value }
+    private fun workersOn(accountId: Long): List<WorkerEntity> { val there = facts.filter { it.accountId == accountId }.map { it.workerId }.toSet() + assignments.filter { it.workAccountId == accountId }.map { it.workerId }; val contractor = account(accountId)?.contractorId
+        return workers.filter { it.id in there || contractor != null && it.contractorId == contractor } }
 
     /** Engine summaries of daily-wage and hourly accounts. */
     val wageAccounts: List<AccountSummary> get() = finance.workAccounts.filter { it.first.pricing.isWage }.map { it.second }

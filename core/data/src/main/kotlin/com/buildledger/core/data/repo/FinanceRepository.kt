@@ -24,6 +24,7 @@ import com.buildledger.core.database.entity.WorkAccountEntity
 import com.buildledger.core.finance.AccountInputs
 import com.buildledger.core.finance.AccountSummary
 import com.buildledger.core.finance.AdjustmentLine
+import com.buildledger.core.finance.AllocationMath
 import com.buildledger.core.finance.AttendanceFact
 import com.buildledger.core.finance.AttendanceLine
 import com.buildledger.core.finance.ExtraLine
@@ -32,6 +33,7 @@ import com.buildledger.core.finance.MeasurementMath
 import com.buildledger.core.finance.MilestoneLine
 import com.buildledger.core.finance.PaymentLine
 import com.buildledger.core.finance.ProjectSummary
+import com.buildledger.core.finance.Recipient
 import com.buildledger.core.finance.SupplierAccounts
 import com.buildledger.core.finance.WorkerPayment
 import com.buildledger.core.finance.WorkforceMath
@@ -43,6 +45,7 @@ import com.buildledger.core.model.PurchaseStatus
 import com.buildledger.core.model.ReconciliationStatus
 import com.buildledger.core.model.ReconciliationType
 import com.buildledger.core.model.WorkerRole
+import com.buildledger.core.model.sumOfMoney
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -78,6 +81,8 @@ data class ProjectLedger(
     val allocations: List<com.buildledger.core.database.entity.PaymentRecipientAllocationEntity> = emptyList(),
 ) {
     val allocationEntries: List<com.buildledger.core.finance.AllocationEntry> by lazy { allocations.map(AllocationRepository::entry) }
+    /** Who has how much of each payment now; payments nobody got anything of aren't in it. */
+    val received: Map<Long, Map<Recipient, Money>> by lazy { allocationEntries.groupBy { it.paymentId }.mapValues { (id, l) -> AllocationMath.current(l, id) }.filterValues { it.isNotEmpty() } }
 }
 
 /** Financial view of a project: per-account summaries (work, supplier, expenses) and the project totals. */
@@ -217,7 +222,7 @@ class FinanceRepository @Inject constructor(
             holdbacks = l.adjustments.filter { it.workAccountId == a.id && it.kind == com.buildledger.core.model.AdjustmentKind.RETENTION }
                 .map { com.buildledger.core.finance.Holdback(it.id, Money(it.amountPaise), it.contractId, it.milestoneId) },
             releases = l.retentionReleases.filter { it.workAccountId == a.id }.map(RetentionRepository::line),
-            payments = l.payments.filter { it.workAccountId == a.id }.map(::line),
+            payments = l.payments.filter { it.workAccountId == a.id }.map { line(it).copy(person = person(it, l.received[it.id])) },
             overpaymentReview = when {
                 review.any { it.status == ReconciliationStatus.VERIFIED } -> ReconciliationStatus.VERIFIED
                 else -> ReconciliationStatus.OPEN
@@ -266,8 +271,19 @@ class FinanceRepository @Inject constructor(
         }
 
         fun line(p: PaymentEntity) = PaymentLine(p.id, p.type, Money(p.amountPaise), p.epochDay, p.verification, p.reversesPaymentId, p.deletedAt != null, person(p))
-        /** The worker or contractor a payment names. */
-        fun person(p: PaymentEntity): String? = p.workerId?.let { "worker $it" } ?: p.contractorId?.let { "contractor $it" }
+        /** The one person who got a payment: all of it was given to them, or nothing was said and the payment names them. Null when it is shared or nobody is known. */
+        fun person(p: PaymentEntity, received: Map<Recipient, Money>? = null): String? = (if (received.isNullOrEmpty()) AllocationRepository.direct(p) else AllocationMath.wholeTo(Money(p.amountPaise), received))?.key
+
+        /**
+         * Payments for these [accounts] that don't say, or not completely, which worker or contractor got them, with what is open of each. Newest first. Payments and
+         * advances less returned money are the unallocated amount of [allocationBalance]. Below zero: two phones said it apart, and more is counted than was paid.
+         */
+        fun openPayments(pf: ProjectFinance, accounts: Set<Long>): List<Pair<PaymentEntity, Money>> {
+            val mine = pf.ledger.payments.filter { it.workAccountId in accounts }
+            val counted = FinancialEngine.effectivePayments(mine.map(::line)).filter { AllocationMath.allocatable(it.type) }.map { it.id }.toSet()
+            return mine.filter { it.id in counted }.map { p -> p to Money(p.amountPaise) - pf.ledger.received[p.id].orEmpty().values.sumOfMoney { it } }.filter { !it.second.isZero }
+                .sortedWith(compareByDescending<Pair<PaymentEntity, Money>> { it.first.epochDay }.thenByDescending { it.first.id })
+        }
         fun section(s: MeasurementSectionEntity) = MeasurementMath.Section(s.length, s.breadth, s.height, s.count, s.isDeduction)
         fun countsAsCost(p: PurchaseEntity) = !p.isPurchaseOrder && p.status != PurchaseStatus.CANCELLED && p.status != PurchaseStatus.ORDERED
         fun purchaseTotal(p: PurchaseEntity, items: List<PurchaseItemEntity>): Money =

@@ -18,6 +18,7 @@ import com.buildledger.core.database.entity.PaymentEntity
 import com.buildledger.core.database.entity.ReconciliationIssueEntity
 import com.buildledger.core.finance.AllocationMath
 import com.buildledger.core.finance.FinancialEngine
+import com.buildledger.core.finance.Finding
 import com.buildledger.core.finance.ReconciliationDetector
 import com.buildledger.core.model.AuditAction
 import com.buildledger.core.model.ContractStatus
@@ -58,10 +59,13 @@ class LedgerRepository @Inject constructor(
     }
 
     /** Payments with the same amount on the same account within 7 days — shown as a warning before saving. */
-    suspend fun similarPayments(p: PaymentEntity): List<PaymentEntity> =
-        dao.similarPayments(p.workAccountId, p.supplierId, p.amountPaise, p.epochDay, ReconciliationDetector.DUPLICATE_WINDOW_DAYS, p.id)
+    suspend fun similarPayments(p: PaymentEntity): List<PaymentEntity> { val b = personOf(p)
+        return dao.similarPayments(p.workAccountId, p.supplierId, p.amountPaise, p.epochDay, ReconciliationDetector.DUPLICATE_WINDOW_DAYS, p.id)
             // The same wage for two workers isn't a payment entered twice.
-            .filter { val a = FinanceRepository.person(it); val b = FinanceRepository.person(p); a == null || b == null || a == b }
+            .filter { val a = personOf(it); a == null || b == null || a == b } }
+
+    /** The one person who got [p], also when that was said later; null when it is shared or nobody is known. */
+    suspend fun personOf(p: PaymentEntity): String? = FinanceRepository.person(p, AllocationMath.current(db.allocationDao().forPayment(p.id).map(AllocationRepository::entry), p.id))
 
     /** What the operation with this number recorded, if it was carried out. */
     suspend fun recorded(operationId: String): Long? = db.syncDao().operation(operationId)?.resultId
@@ -191,8 +195,9 @@ class LedgerRepository @Inject constructor(
         val now = time.nowMillis()
         db.withTransaction {
             val existing = dao.accountIssues(accountId)
+            fun mark(f: Finding) = if (f.type == com.buildledger.core.model.ReconciliationType.OVERPAYMENT) "overpayment" else f.paymentIds.sorted().joinToString(",")
             findings.forEach { finding ->
-                val fingerprint = if (finding.type == com.buildledger.core.model.ReconciliationType.OVERPAYMENT) "overpayment" else finding.paymentIds.sorted().joinToString(",")
+                val fingerprint = mark(finding)
                 val current = existing.firstOrNull { it.type == finding.type && it.fingerprint == fingerprint }
                 if (current == null) {
                     dao.insertIssue(ReconciliationIssueEntity(projectId = projectId, workAccountId = accountId, type = finding.type, amountPaise = finding.amount.paise,
@@ -201,8 +206,8 @@ class LedgerRepository @Inject constructor(
                     dao.updateIssue(current.copy(amountPaise = finding.amount.paise, description = finding.description, relatedPaymentIds = finding.paymentIds.joinToString(",")))
                 }
             }
-            // An overpayment that no longer exists is resolved automatically, with a note saying why.
-            existing.filter { it.status == ReconciliationStatus.OPEN && findings.none { f2 -> f2.type == it.type } }.forEach {
+            // A finding that is no longer there is resolved automatically, with a note saying why: nothing is overpaid any more, or two equal payments turned out to be for two people.
+            existing.filter { it.status == ReconciliationStatus.OPEN && findings.none { f2 -> f2.type == it.type && mark(f2) == it.fingerprint } }.forEach {
                 dao.updateIssue(it.copy(status = ReconciliationStatus.RESOLVED, resolvedAt = now, resolutionNote = "No longer detected after ledger changes"))
             }
         }

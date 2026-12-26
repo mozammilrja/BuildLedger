@@ -38,6 +38,7 @@ import com.buildledger.core.navigation.S070AttendanceExportSheet
 import com.buildledger.core.navigation.S293WorkerAccount
 import com.buildledger.core.navigation.S294PayWorker
 import com.buildledger.core.navigation.S295WagesToPay
+import com.buildledger.core.navigation.S296PaidToWhom
 
 
 /** Workforce screens 041–070. */
@@ -75,4 +76,5 @@ fun NavGraphBuilder.workforceGraph(nav: NavController) {
     composable<S293WorkerAccount> { it.toRoute<S293WorkerAccount>().let { r -> WorkerAccountScreen(nav, r.workerId, r.accountId) } }
     composable<S294PayWorker> { PayWorkerScreen(nav) }
     composable<S295WagesToPay> { WagesToPayScreen(nav) }
+    composable<S296PaidToWhom> { PaidToWhomScreen(nav) }
 }

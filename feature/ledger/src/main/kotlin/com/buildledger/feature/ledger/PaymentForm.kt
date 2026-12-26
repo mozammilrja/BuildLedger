@@ -19,6 +19,7 @@ import androidx.navigation.toRoute
 import com.buildledger.core.common.Outcome
 import com.buildledger.core.common.TimeSource
 import com.buildledger.core.data.repo.FinanceRepository
+import com.buildledger.core.data.repo.AllocationRepository
 import com.buildledger.core.data.repo.LedgerRepository
 import com.buildledger.core.data.repo.ProjectRepository
 import com.buildledger.core.database.entity.PaymentEntity
@@ -36,6 +37,9 @@ import com.buildledger.core.designsystem.component.BlScreen
 import com.buildledger.core.designsystem.component.BlSegmented
 import com.buildledger.core.designsystem.component.BlTextField
 import com.buildledger.core.designsystem.component.FieldStyle
+import com.buildledger.core.finance.PayeeNames
+import com.buildledger.core.finance.Recipient
+import com.buildledger.core.finance.RecipientKind
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.PaymentMode
@@ -58,6 +62,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -81,7 +87,14 @@ data class PaymentFormState(
     val duplicates: List<PaymentEntity> = emptyList(),
     val overpayBy: Money? = null,
     val original: PaymentEntity? = null,
-)
+    /** Who worked on the chosen work, or its contractor. */
+    val people: List<Pair<Recipient, String>> = emptyList(),
+    /** Off: the name stays a mere text. */
+    val count: Boolean = true,
+) {
+    /** The one the typed name can only mean. A payment recorded before is given to somebody on its own page, with a history. */
+    val meant: Pair<Recipient, String>? get() = if (original != null || target?.workAccountId == null) null else PayeeNames.meant(payee, people) { it.second }
+}
 
 /** 073 Add payment / 074 Edit payment ("Log payment"). */
 @HiltViewModel
@@ -90,6 +103,7 @@ class PaymentFormViewModel @Inject constructor(
     projects: ProjectRepository,
     finance: FinanceRepository,
     private val ledger: LedgerRepository,
+    private val payees: AllocationRepository,
     private val time: TimeSource,
 ) : ViewModel() {
     /** One per form: a second tap or a retry can't record the money twice. */
@@ -116,6 +130,7 @@ class PaymentFormViewModel @Inject constructor(
             projectId = projects.observeActiveProject().first()?.id ?: 0
             kept.recorded(ledger::recorded)?.let { recorded.value = it; return@launch }
             load(); keep()
+            _s.map { it.target?.workAccountId }.distinctUntilChanged().collectLatest { a -> val people = a?.let { payees.named(it) }.orEmpty(); _s.update { it.copy(people = people) } }
         }
     }
 
@@ -135,9 +150,9 @@ class PaymentFormViewModel @Inject constructor(
         kept.entries?.let { e ->
             val account = e.id("account"); val supplier = e.id("supplier")
             val t = if (account != null || supplier != null) targets.first { it.isNotEmpty() }.firstOrNull { it.workAccountId == account && it.supplierId == supplier } else null
-            _s.update { it.copy(target = t, type = e.choice("type", it.type), amount = e.text("amount", it.amount), mode = e.choice("mode", it.mode), date = e.date("date") ?: it.date, reference = e.text("reference", it.reference), payee = e.text("payee", it.payee), verified = e.yes("verified", it.verified)) }
+            _s.update { it.copy(target = t, type = e.choice("type", it.type), amount = e.text("amount", it.amount), mode = e.choice("mode", it.mode), date = e.date("date") ?: it.date, reference = e.text("reference", it.reference), payee = e.text("payee", it.payee), verified = e.yes("verified", it.verified), count = e.yes("count", it.count)) }
         }
-        kept.keep(viewModelScope, _s) { mapOf("account" to it.target?.workAccountId, "supplier" to it.target?.supplierId, "type" to it.type.name, "amount" to it.amount, "mode" to it.mode.name, "date" to it.date, "reference" to it.reference, "payee" to it.payee, "verified" to it.verified) }
+        kept.keep(viewModelScope, _s) { mapOf("account" to it.target?.workAccountId, "supplier" to it.target?.supplierId, "type" to it.type.name, "amount" to it.amount, "mode" to it.mode.name, "date" to it.date, "reference" to it.reference, "payee" to it.payee, "verified" to it.verified, "count" to it.count) }
     }
 
     /** Emits (accountId, supplierId, amountPaise) when the amount exceeds the balance: the screen shows state 089. */
@@ -149,10 +164,13 @@ class PaymentFormViewModel @Inject constructor(
     private fun entity(s: PaymentFormState, amount: Money) = (s.original ?: PaymentEntity(projectId = projectId, type = s.type, amountPaise = 0, epochDay = 0, mode = s.mode, createdAt = 0, updatedAt = 0)).copy(
         projectId = s.original?.projectId ?: projectId, workAccountId = s.target?.workAccountId, supplierId = s.target?.supplierId, type = s.type,
         amountPaise = amount.paise, epochDay = s.date.toEpochDay(), mode = s.mode, reference = s.reference.trim(), payeeName = s.payee.trim(),
+        workerId = s.original?.workerId ?: paidTo(s, RecipientKind.WORKER), contractorId = s.original?.contractorId ?: paidTo(s, RecipientKind.CONTRACTOR),
         // An edit keeps a DISPUTED (or UNVERIFIED) status unless the user turns "Verified payment" on.
         verification = if (s.verified) VerificationStatus.VERIFIED
             else s.original?.verification?.takeIf { it != VerificationStatus.VERIFIED } ?: VerificationStatus.UNVERIFIED,
     )
+
+    private fun paidTo(s: PaymentFormState, kind: RecipientKind): Long? = s.meant?.first?.takeIf { s.count && it.kind == kind }?.id
 
     /**
      * The account's balance before this payment: on an edit the original entry is taken back out first, but only when it
@@ -290,7 +308,9 @@ fun PaymentFormScreen(nav: NavController, editing: Boolean, vm: PaymentFormViewM
         }
         BlDateField(s.date, { d -> vm.edit { it.copy(date = d, errors = it.errors - "date") } }, label = "Payment date", maxDate = vm.today, error = s.errors["date"])
         BlTextField(s.reference, { v -> vm.edit { it.copy(reference = v) } }, label = "Reference / Note", placeholder = "UPI Ref # or cash voucher note")
-        BlTextField(s.payee, { v -> vm.edit { it.copy(payee = v) } }, label = "Paid to", placeholder = "Name of the person who received it")
+        BlTextField(s.payee, { v -> vm.edit { it.copy(payee = v, count = true) } }, label = "Paid to", placeholder = "Name of the person who received it")
+        // Seen before it is saved: the name is only taken for somebody of this work when nobody else can be meant, and it can be switched off.
+        s.meant?.let { (_, name) -> com.buildledger.core.designsystem.component.BlSwitchRow(stringResource(R.string.ledger_count, name), s.count, { v -> vm.edit { it.copy(count = v) } }, subtitle = stringResource(R.string.ledger_count_hint)) }
         com.buildledger.core.designsystem.component.BlSwitchRow("Verified payment", s.verified, { v -> vm.edit { it.copy(verified = v) } },
             subtitle = "Turn off if you still need to confirm this payment with the receiver")
         if (s.target != null && s.target!!.balance.isNegative) BlAlertBanner("This account is already overpaid", "Overpaid by ${(-s.target!!.balance).inr()}. Recording more will increase the overpayment.", tone = BadgeTone.WARNING)

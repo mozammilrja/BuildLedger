@@ -66,6 +66,9 @@ object AllocationMath {
         entries.filter { it.paymentId == paymentId }.groupBy { it.recipient }
             .mapValues { (_, l) -> l.sumOfMoney { it.delta } }.filterValues { it.paise != 0L }
 
+    /** The one who got all of a payment, or null when it is shared or something of it is open. */
+    fun wholeTo(amount: Money, given: Map<Recipient, Money>): Recipient? = given.entries.singleOrNull { it.value == amount }?.key
+
     fun allocated(entries: List<AllocationEntry>, paymentId: Long): Money = current(entries, paymentId).values.sumOfMoney { it }
 
     fun unallocated(p: AllocatablePayment, entries: List<AllocationEntry>): Money = p.amount - allocated(entries, p.id)

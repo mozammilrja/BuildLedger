@@ -32,7 +32,7 @@ Implemented in `core/finance` (`FinancialEngine`, `ReconciliationDetector`, `Pay
 5. **History is preserved.** Wage rates are snapshotted onto each attendance row; rate changes add rows to `rate_history`.
    Deleting a payment is a soft delete; reversals are new rows referencing the original. All changes go to `audit_log`.
 6. **Nothing is corrected silently.** `ReconciliationDetector` raises findings (overpayment, possible duplicate = same amount on
-   the same account within 7 days); they stay "Pending verification" until the owner verifies, resolves or dismisses them with a note.
+   the same account within 7 days, unless the payments name different people); they stay "Pending verification" until the owner verifies, resolves or dismisses them with a note.
 7. **Allocations stay inside one account.** `PaymentAllocator` fills open dues oldest-first and reports the unallocated rest.
 
 ## Payment allocations (schema v5)
@@ -55,6 +55,14 @@ Implemented in `core/finance` (`FinancialEngine`, `ReconciliationDetector`, `Pay
   (payments + advances − refunds, excluding deleted and reversed).
 - Migration v4 → v5: each pre-v5 payment naming a worker (else a contractor) becomes exactly one allocation of its full
   amount (`migrated-<paymentId>`, idempotent); reversal entries get none.
+
+## Wages by person (2.1.0, screens 293 to 295; no change to the database)
+- **Remaining = wages earned − payments naming this person, for each work account on its own**, and only on accounts that pay by the day or hour. On work with an agreed price attendance is for reference; nothing is owed for it.
+- What one person was paid ahead on one work lowers neither what is owed to them for other work nor what others get. The total to pay is the sum of the remaining amounts only.
+- The statement (`WorkforceMath.statement`) lists days and payments by date, on one day the work before the money. Its last line always equals the balance (`position`), tested with random ledgers.
+- Paying a person (294) makes an ordinary payment of the work account that names the worker. What is more than the remaining amount becomes a separate advance, stored together with it or not at all. It asks first when the same amount
+  was just recorded for the same person, when something is paid ahead, and when the account as a whole is overpaid by it, for example because earlier payments name nobody.
+- Payments without a name can't be taken off anybody's wages. They are shown with a way to allocate them, so that nobody is paid twice.
 
 ## Sharma Residence reference (unit-tested)
 | Account | Cost | Paid | Result |
