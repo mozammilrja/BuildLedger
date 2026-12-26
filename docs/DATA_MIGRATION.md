@@ -22,7 +22,7 @@ and name: it installs **beside** your current app, and you carry your records ov
 1.0.0 and 1.1.0 can't write a backup larger than about 130 MB. If "Backup failed" appears, stop and ask; don't delete photos.
 
 ## 2. In BuildLedger 2
-1. Install it (`release/INSTALL.md`). Both icons are there now.
+1. Install the APK. Both icons are there now.
 2. Skip the introduction → Restore Local Backup (or More → App Settings → Local Backup & Restore) → choose the file → enter the password → Restart now.
 3. Nothing is replaced before the whole file was checked: encryption, a checksum of the database, settings and every photo, the database's structure and links. A wrong password or a damaged
    file changes nothing.

@@ -48,7 +48,7 @@ materials + inventory + suppliers) to keep Gradle configuration and build memory
 ## Navigation
 Type-safe Navigation Compose. Every design screen has a route class `SNNNName` generated from `design/screen_index.csv`
 (`scripts/generate_routes.py`). Sheets and dialogs from the design (quick add, project switcher...) are `dialog<>` destinations.
-See `docs/NAVIGATION.md`.
+See `core/navigation`.
 
 ## Dependency injection
 Hilt. `DataModule` provides the encrypted database, DAOs, dispatchers, `TimeSource` and the application scope.
@@ -76,6 +76,6 @@ Repositories are `@Singleton` with constructor injection; ViewModels are `@HiltV
 - **Security shell:** the lock is an overlay above a single NavController (navigation state survives locking). It uses
   FLAG_SECURE while locked and a monotonic-clock lockout.
 - **Release build:** ARM ABIs only, R8, and ML Kit's telemetry backend registry removed. Signing credentials come from
-  the environment or an untracked file (`RELEASE_SIGNING.md`).
+  the environment or an untracked file (never in the repository).
 - **Device verification tooling:** `scripts/adb_safe` plus `device_gate.sh` (expiring authorisation, halt on refusal,
-  exact Verify package), with a Claude Code hook blocking raw adb. See `DEVICE_TEST_LOG.md`.
+  exact Verify package), with a Claude Code hook blocking raw adb.

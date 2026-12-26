@@ -199,7 +199,7 @@ fun BudgetVsActualScreen(nav: NavController, vm: BudgetViewModel = hiltViewModel
     val sum = s.finance.summary
     // The category whose budget is being set; 0 = still to be chosen.
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val editing = editingId?.let { id -> s.categories.firstOrNull { it.id == id }.let { cat -> if (cat == null && id > 0) null else cat to (st.lines.firstOrNull { it.categoryId == id }?.budget ?: Money.ZERO) } }
+    val editing = editingId?.let { id -> s.categories.firstOrNull { it.id == id }.let { cat -> if (s.categories.isEmpty()) null else cat to (st.lines.firstOrNull { it.categoryId == id }?.budget ?: Money.ZERO) } }
     BlScreen("Budget vs actual", onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { BlIconButton("add", "Set a category budget", primary = true) { editingId = 0 } }) {
         if (sum.budget.isPositive) {

@@ -202,7 +202,7 @@ class AccountViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     val stock = projects.observeAccount(accountId).flatMapLatest { a -> if (a == null) flowOf(emptyList()) else materials.observeStock(a.projectId) }.held(emptyList())
 
-    fun attach(uri: Uri?, file: File?, kind: AttachmentKind, caption: String, onDone: (String?) -> Unit) = viewModelScope.launch { storing.once("attach") {
+    fun attach(uri: Uri?, file: File?, kind: AttachmentKind, caption: String, onDone: (String?) -> Unit) = viewModelScope.launch { storing.once("$uri $file") {
         val a = projects.account(accountId) ?: return@launch
         val owner = OwnerType.WORK_ACCOUNT to a.id
         val r = when {

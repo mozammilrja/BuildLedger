@@ -36,6 +36,11 @@
 
 A file you choose to open or share in another app is shown by that app, outside this lock.
 
+### What is typed and not saved yet
+So that a form is still there when Android closes the app in the background, Android keeps its entries in memory while the app is among the recent apps. They are not written to storage, leave with the screen, and are gone after the phone is
+switched off. Passwords, PINs, recovery keys and the word that confirms "Reset Local Data" are never kept: they have to be typed again (`RestoredScreensTest` leaves only these out). With app lock on, a form that comes back stays hidden
+until the app is unlocked.
+
 ## Portable backups (`.blbak`)
 - Format: `BLBAK1` | format version | PBKDF2 iterations | 16-byte salt | 12-byte IV | AES-256-GCM ciphertext of a ZIP.
 - Key: PBKDF2-HMAC-SHA256 (310,000 iterations) from a user recovery password (min. 8 characters). The device Keystore is
@@ -65,7 +70,7 @@ A file you choose to open or share in another app is shown by that app, outside 
 | Internet, network state | **google only** | The owner's own Drive | Not asked by Android |
 
 ## Signing
-From 2.0.0 the app is signed with a new key and has its own package id (`RELEASE_SIGNING.md`, `SIGNING_KEY_BACKUP.md`). The password of the first key is lost; there is no sign that anybody else has it.
+From 2.0.0 the app is signed with a new key and has its own package id (`DATA_MIGRATION.md`). The password of the first key is lost; there is no sign that anybody else has it.
 
 ## Other measures
 - Cloud backup and device transfer are disabled (`data_extraction_rules.xml`).
@@ -75,7 +80,7 @@ From 2.0.0 the app is signed with a new key and has its own package id (`RELEASE
 
 ## Verification of the packaged release APK (25/12/2026)
 Inspected (1.0.0): `app/build/outputs/apk/release/app-release-unsigned.apk` (31,615,765 bytes) and the AAB, with
-`scripts/inspect_release.py`; full output in `RELEASE_CANDIDATE.md`.
+`scripts/inspect_release.py`, repeated for every release.
 
 | Check | Result |
 |---|---|

@@ -255,7 +255,7 @@ class ImportViewModel @Inject constructor(
     }
 
     /** Writes a confirmed plan. Every record goes through its normal repository (same validation as manual entry). */
-    fun execute(plan: ImportPlan, source: ImportSource, fileName: String, done: (Long) -> Unit) = viewModelScope.launch {
+    fun execute(plan: ImportPlan, source: ImportSource, fileName: String, done: (Long) -> Unit) = viewModelScope.launch { storing.once("execute") {
         busy.value = true
         val pid = projectId()
         var created = 0; val failed = mutableListOf<String>()
@@ -282,7 +282,7 @@ class ImportViewModel @Inject constructor(
             duplicatesFound = plan.duplicates.size, summary = summary, importedAt = 0))
         busy.value = false
         done(h)
-    }
+    } }
 
     /** 225: reads a picked CSV (UTF-8). Unreadable or unsuitable files go to 230 with the reason. */
     fun openCsv(context: android.content.Context, uri: Uri, onOk: () -> Unit, onError: () -> Unit) = viewModelScope.launch {

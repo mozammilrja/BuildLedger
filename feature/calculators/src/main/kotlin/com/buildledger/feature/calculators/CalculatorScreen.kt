@@ -1,5 +1,7 @@
 package com.buildledger.feature.calculators
 
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.navigation.NavBackStackEntry
 
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -293,7 +295,7 @@ class CalcUi { var sheet by mutableStateOf(CalcSheet.NONE); var title by mutable
 @Composable
 fun rememberCalcUi(vm: CalculatorViewModel, snack: SnackbarHostState?): CalcUi {
     val context = LocalContext.current
-    val ui = remember { CalcUi() }
+    val ui = rememberSaveable(saver = listSaver<CalcUi, Any>(save = { listOf(it.sheet.name, it.title, it.copy) }, restore = { CalcUi().apply { sheet = CalcSheet.valueOf(it[0] as String); title = it[1] as String; copy = it[2] as Boolean } })) { CalcUi() }
     LaunchedEffect(vm) {
         vm.events.collect { e ->
             when (e) {

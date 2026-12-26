@@ -18,3 +18,9 @@ Only you can do this: it needs your Google account. It costs nothing. No secret 
 
 While the project is in "Testing", Google allows only the listed test users and ends their Drive access after 7 days. Before a public release it has to be set to
 "In production"; check then which verification Google asks for.
+
+## Before the Google edition is given to anyone
+The edition is on hold (owner, 26/12/2026); the Offline edition doesn't wait for it. Still to do, besides testing sign-in, backup, restore, sync and conflicts with a real account:
+- **Sentences that are only true offline.** With cloud backup switched on, encrypted copies do leave the phone, but these still say that nothing does: introduction ("never leave your phone"), photos and documents ("only on this phone"),
+  import and attendance export ("Nothing leaves"), camera, lock screen. In the Offline edition they are true.
+- **Privacy policy page** at a public address, which Google asks for before the project can be set to "In production".

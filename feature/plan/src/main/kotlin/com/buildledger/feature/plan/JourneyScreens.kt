@@ -235,7 +235,7 @@ private fun Waits(p: PlanSnapshot, stage: StageInput, vm: PlanViewModel) {
     }
     if (picking) BlBottomSheet(stringResource(R.string.stage_order_pick), { picking = false }) {
         LazyColumn(Modifier.heightIn(max = 480.dp)) { items(p.stages.filter { it.id != stage.id }) { o ->
-            BlSwitchRow(o.name, o.id in stage.dependsOn, { on -> vm.save({ m -> m.values.firstOrNull()?.let { picking = false; vm.messages.tryEmit(it) } }, {}) { vm.repo.setWaits(p.projectId, stage.id, o.id, on) } }) } }
+            BlSwitchRow(o.name, o.id in stage.dependsOn, { on -> vm.save({ m -> m.values.firstOrNull()?.let { picking = false; vm.messages.tryEmit(it) } }, {}, "waits for ${o.id}") { vm.repo.setWaits(p.projectId, stage.id, o.id, on) } }) } }
     }
 }
 

@@ -53,7 +53,7 @@ class PlanViewModel @Inject constructor(@ApplicationContext private val context:
     fun text(id: Int, vararg a: Any) = context.getString(id, *a)
     fun run(block: suspend () -> Unit) = viewModelScope.launch { block() }
     /** Errors by field; done only when it worked. */
-    fun <T> save(errors: (Map<String, String>) -> Unit, done: (T) -> Unit, block: suspend () -> Outcome<T>) = viewModelScope.launch { storing.once("save") {
+    fun <T> save(errors: (Map<String, String>) -> Unit, done: (T) -> Unit, what: String = "save", block: suspend () -> Outcome<T>) = viewModelScope.launch { storing.once(what) {
         when (val r = block()) { is Outcome.Success -> { errors(emptyMap()); done(r.value) }; is Outcome.Invalid -> errors(r.errors); is Outcome.Failure -> messages.tryEmit(r.message) }
     } }
 }

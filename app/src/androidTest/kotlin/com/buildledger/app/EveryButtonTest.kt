@@ -79,19 +79,18 @@ class EveryButtonTest {
         val guard = object : Instrumentation.ActivityMonitor() { override fun onStartActivity(i: Intent): Instrumentation.ActivityResult? = if (i.component?.className == MainActivity::class.java.name) null else { leaving = i.action ?: i.component?.className ?: "?"; Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null) } }
         inst.addMonitor(guard)
         try {
-            runBlocking { sample.build(); sample.addCosts() }; var written = sample.changes()
+            runBlocking { sample.settings(); sample.build(); sample.addCosts() }; var written = sample.changes(); val settings = runBlocking { prefs.current() }.copy(activeProjectId = 0)
             ActivityScenario.launch<MainActivity>(intent(HOME)).use { scenario ->
-                // The same route twice in a row isn't opened again: over the start screen in between.
-                fun open(r: KClass<*>): View { if (sample.changes() != written) { runBlocking { sample.remove(); sample.build(); sample.addCosts(); prefs.setEase(simple = false, textScale = 100, highContrast = false, reduceMotion = false) }; written = sample.changes() }
-                    // Each time it is waited for until the picture has changed: two requests at once would count as one.
-                    fun show(x: KClass<*>, most: Long) { val old = runCatching { view().look }.getOrNull(); scenario.onActivity { it.startActivity(intent(x)) }; val end = System.currentTimeMillis() + most; do Thread.sleep(30) while (runCatching { view().look }.getOrDefault(old) == old && System.currentTimeMillis() < end) }
-                    show(if (r == HOME) OTHER else HOME, 700); show(r, 2_000); val v = settled(); written = sample.changes(); return v }
+                fun open(r: KClass<*>): View { if (sample.changes() != written) { runBlocking { sample.remove(); sample.build(); sample.addCosts() }; written = sample.changes() }
+                    runBlocking { if (prefs.current().copy(activeProjectId = 0) != settings) sample.settings() }
+                    scenario.openAnew(ui, r, sample.args(r)); val v = settled(); written = sample.changes(); return v }
                 fun press(v: View, b: Button): Boolean { val a = v.find(b)?.config?.getOrNull(SemanticsActions.OnClick)?.action ?: return false; inst.runOnMainSync { a() }; return true }
                 /** Presses [path] one after the other; returns what was seen before and after the last one, or null if it isn't there. */
                 fun go(r: KClass<*>, path: List<Button>): Pair<View, View>? { var v = open(r); var old = v; for (b in path) { old = v; leaving = null; if (!press(v, b)) return null
                     val end = System.currentTimeMillis() + 3_000; do { Thread.sleep(40); v = runCatching { view() }.getOrDefault(old) } while (v.look == old.look && leaving == null && System.currentTimeMillis() < end); v = settled() }; return old to v }
+                // On a screen that is itself a window over another one, only its own buttons can be reached.
                 for (r in routes) {
-                    val screen = r.simpleName!!.take(4); val first = open(r); val kinds = first.buttons.associate { (b, n) -> b to "${n.parent?.id}|${n.size.width}|${n.config.getOrNull(SemanticsProperties.Role)}|" }; val same = HashMap<Pair<String, String>, Int>(); val todo = ArrayDeque(first.buttons.map { listOf(it.first) }.filter { it.single().name !in TABS || screen in TAB_SCREENS }.take(MOST))
+                    val screen = r.simpleName!!.take(4); val first = open(r); val kinds = first.buttons.associate { (b, n) -> b to "${n.parent?.id}|${n.size.width}|${n.config.getOrNull(SemanticsProperties.Role)}|" }; val same = HashMap<Pair<String, String>, Int>(); val todo = ArrayDeque(first.buttons.filter { it.first.layer == first.layers }.map { listOf(it.first) }.filter { it.single().name !in TABS || screen in TAB_SCREENS }.take(MOST))
                     while (todo.isNotEmpty()) {
                         val path = todo.removeFirst(); val kind = kinds[path.first()].orEmpty() + path.size
                         // The tenth row of a list that opens the same kind of screen as the first three isn't opened.
@@ -107,13 +106,13 @@ class EveryButtonTest {
                     }
                 }
             }
-        } finally { inst.removeMonitor(guard); runBlocking { runCatching { sample.remove() }; prefs.setEase(simple = false, textScale = 100, highContrast = false, reduceMotion = false) } }
+        } finally { inst.removeMonitor(guard); runBlocking { runCatching { sample.remove() }; sample.settings() } }
         val summary = "$pressed pressed on ${routes.size} screens, $alike more like others in the same list. Asked Android for: $outside\nNOTHING HAPPENS (${nothing.size}):\n${nothing.joinToString("\n")}\nEMPTY SCREEN (${empty.size}):\n${empty.joinToString("\n")}\nNOT FOUND AGAIN (${gone.size}):\n${gone.joinToString("\n")}"
         out.appendText("== $summary\n"); assertTrue(summary, nothing.isEmpty() && empty.isEmpty())
     }
 
     private companion object {
-        val HOME = SampleHouse.ROUTES.first { it.simpleName!!.startsWith("S072") }; val OTHER = SampleHouse.ROUTES.first { it.simpleName!!.startsWith("S106") }
+        val HOME = SampleHouse.ROUTES.first { it.simpleName!!.startsWith("S072") }
         const val MOST = 45
         /** The bar at the bottom is the same everywhere; pressed on these screens only. */
         val TABS = setOf("Home", "Work", "Ledger", "Tools", "More"); val TAB_SCREENS = setOf("S006", "S026", "S246")

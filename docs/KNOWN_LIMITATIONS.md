@@ -2,7 +2,7 @@
 
 ## Not proven yet
 - **On a phone only in part.** On a Nothing Phone (2a) with Android 17, 2.0.0 was installed, started and measured, and all screens were opened in both themes. The remaining automatic tests ran on an Android 16 emulator, and so did
-  everything in 2.0.1. Fingerprint, camera with paper, speech, TalkBack by ear and reminders over hours are still to be tried by hand: `PHONE_CHECKLIST.md`.
+  everything in 2.0.1. Fingerprint, camera with paper, speech, TalkBack by ear and reminders over hours are still to be tried by hand.
 - **Google edition: sign-in, Drive backup, restore and sync have only run against a stand-in for Google's servers.** Not for real records until tested with a real account.
 
 ## Moving from 1.x

@@ -21,6 +21,7 @@ import com.buildledger.core.calculations.CalcResult
 import com.buildledger.core.calculations.Calculator
 import com.buildledger.core.calculations.CalculatorRegistry
 import com.buildledger.core.calculations.InputKind
+import com.buildledger.core.data.prefs.AppPreferences
 import com.buildledger.core.data.prefs.UserPreferencesRepository
 import com.buildledger.core.data.repo.SiteRepository
 import com.buildledger.feature.calculators.CalcRoutes
@@ -50,7 +51,8 @@ class CalculatorWorkflowTest {
     @get:Rule(order = 1) val ui = createEmptyComposeRule()
     @Inject lateinit var site: SiteRepository
     @Inject lateinit var prefs: UserPreferencesRepository
-    @Before fun setUp() = hilt.inject()
+    /** The expected figures are in feet and CFT, so these are the units, whatever was chosen before. */
+    @Before fun setUp(): Unit = runBlocking { hilt.inject(); val new = AppPreferences(); prefs.setLengthUnit(new.lengthUnit); prefs.setBulkUnit(new.bulkUnit) }
 
     private fun shown(m: SemanticsMatcher) = ui.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     private fun await(what: String, check: () -> Boolean) {

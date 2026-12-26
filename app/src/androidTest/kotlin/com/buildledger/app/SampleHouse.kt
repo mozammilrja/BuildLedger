@@ -8,6 +8,7 @@ import android.graphics.pdf.PdfDocument
 import androidx.test.platform.app.InstrumentationRegistry
 import com.buildledger.core.calculations.CalculatorRegistry
 import com.buildledger.core.common.Outcome
+import com.buildledger.core.data.prefs.AppPreferences
 import com.buildledger.core.data.prefs.UserPreferencesRepository
 import com.buildledger.core.data.repo.CostItem
 import com.buildledger.core.data.repo.DemoDataSeeder
@@ -199,6 +200,12 @@ class SampleHouse @Inject constructor(
     }
 
     suspend fun remove() { projects.deleteProject(project); removeShared(); prefs.setActiveProject(id("SELECT id FROM projects WHERE id = $before")); cache.listFiles { f -> f.name.startsWith("sample-") }?.forEach { it.delete() } }
+
+    /** Every setting a button can change, as on a new phone. Tests that press buttons call this, so that no later test finds other units or another theme. */
+    suspend fun settings() = AppPreferences().run {
+        prefs.setTheme(theme); prefs.setDotMatrix(dotMatrixNumbers); prefs.setLengthUnit(lengthUnit); prefs.setBulkUnit(bulkUnit); prefs.setCompactAmounts(compactAmounts); prefs.setShowPaise(showPaise); prefs.setDateFormat(dateFormat)
+        prefs.setWastageDefaults(wastageDefaultsJson); prefs.setRatePresets(ratePresetsJson); prefs.setLockAfter(lockAfterSeconds); prefs.setBiometric(biometricEnabled); prefs.setNotifyPrivately(notifyPrivately); prefs.setVoiceEntry(voiceEntry)
+        prefs.setNotifications(notifyReminders, notifyLowStock, notifyDues, notifyDailyAttendance, dailyAttendanceHour); prefs.setAutoBackup(autoBackup, autoBackupFolder, autoBackupDays, autoBackupKeep, autoBackupChargingOnly); prefs.setEase(simpleMode, textScale, highContrast, reduceMotion) }
 
     /** Goes up with every row that is added, changed or deleted (the change log of schema v8). */
     fun changes() = id("SELECT MAX(seq) FROM sync_changes")

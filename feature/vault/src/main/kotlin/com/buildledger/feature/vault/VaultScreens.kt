@@ -170,7 +170,7 @@ class VaultViewModel @Inject constructor(
      * stored once per project: if it already has document details it is opened instead of duplicated; otherwise the
      * existing attachment takes the chosen type and link and gets these details.
      */
-    fun attach(uri: Uri, kind: AttachmentKind, doc: DocumentEntity, owner: Pair<OwnerType, Long>?, done: (Long, AttachmentKind) -> Unit) = viewModelScope.launch { storing.once("attach") {
+    fun attach(uri: Uri, kind: AttachmentKind, doc: DocumentEntity, owner: Pair<OwnerType, Long>?, done: (Long, AttachmentKind) -> Unit) = viewModelScope.launch { storing.once("$uri") {
         val pid = state.value.project?.id ?: return@launch run { messages.tryEmit("Create a project first") }
         when (val r = vault.importUri(uri, pid, kind, doc.title.trim(), owner)) {
             is Outcome.Success -> {

@@ -187,7 +187,7 @@ class ExpenseAttachmentsViewModel @Inject constructor(private val vault: VaultRe
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 2)
     fun owned(type: OwnerType, id: Long): Flow<List<AttachmentEntity>> = vault.observeOwned(type, id)
     fun file(a: AttachmentEntity): File = vault.file(a)
-    fun attach(uri: Uri, projectId: Long, owner: Pair<OwnerType, Long>, caption: String) = viewModelScope.launch { storing.once("attach") {
+    fun attach(uri: Uri, projectId: Long, owner: Pair<OwnerType, Long>, caption: String) = viewModelScope.launch { storing.once("$uri") {
         when (val r = vault.importUri(uri, projectId, AttachmentKind.BILL, caption, owner)) {
             is Outcome.Success -> messages.tryEmit("Attached")
             is Outcome.Invalid -> messages.tryEmit(r.errors.values.firstOrNull() ?: "Couldn't attach the file")

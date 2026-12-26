@@ -113,7 +113,7 @@ class PhotosViewModel @Inject constructor(
         .onEach { detailLoaded.value = true }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     fun file(a: AttachmentEntity): File = vault.file(a)
 
-    fun save(file: File?, uri: Uri?, caption: String, account: WorkAccountEntity?, stage: String, onDone: (Outcome<Long>) -> Unit) = viewModelScope.launch { storing.once("save") {
+    fun save(file: File?, uri: Uri?, caption: String, account: WorkAccountEntity?, stage: String, onDone: (Outcome<Long>) -> Unit) = viewModelScope.launch { storing.once("$file $uri") {
         val p = projects.observeActiveProject().first() ?: return@launch onDone(Outcome.Failure("Create a project first"))
         val tags = listOfNotNull(stage.takeIf { it.isNotBlank() }, account?.let { "Account ${it.code}" }).joinToString(",")
         val owner = account?.let { OwnerType.WORK_ACCOUNT to it.id }

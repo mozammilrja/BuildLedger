@@ -6,8 +6,10 @@ The first public version of BuildLedger 2. It corrects what the checks on a real
 - **The Home button leads home again.** After opening something from Home (Attend, "View all", Projects), pressing Home did nothing, and even by way of another tab it brought back the screen that had just been
   left. In every version since 1.0.0.
 - **Forms keep what you typed when Android closes the app in the background,** for example while you look something up in another app: payments, advances, settlements, expenses, contracts, attendance, workers, contractors,
-  projects, buildings, floors, rooms, work accounts, and the windows that open on top of a screen. Until now some came back empty, and in others the dates silently became today or a choice was gone. Filters and the month in the attendance calendar are kept too. Passwords and PINs are never kept.
-- **Something you were just saving is recorded once,** even if the app was closed at that very moment and you press Save again: payments, expenses, purchases, advances, stock, one question at a time.
+  projects, buildings, floors, rooms, work accounts, and the windows that open on top of a screen. Until now some came back empty, and in others the dates silently became today or a choice was gone. Filters and the month in
+  the attendance calendar are kept too. Passwords and PINs are never kept.
+- **Everything is stored once.** A double tap on Save could not double payments, expenses, purchases and stock before; now neither extra work, money held back, milestones, loans, tiles, people and all other records. If Android
+  closes the app at the very moment a payment was stored, the form says so when you come back, instead of showing its entries as if they weren't saved.
 - **"Fix by" of a snag and "Expected delivery" of an order** showed today although no date was set, and none was saved. They are empty until you choose one.
 - **Screen readers say which option is chosen:** filters, payment method, attendance, lists, export format, pricing, theme, day in the calendar, and what is ticked off. Until now only the colour or a sign showed it. Days in
   calendars are read as dates ("26/12/2026, full day").
@@ -68,4 +70,4 @@ Contains what was planned as 1.3.0 and 1.4.0: both use the same storage layer an
 - Same database version as 1.0.0. Backups from 1.0.0 and older restore into it.
 
 ## 1.0.0 (1), 25/12/2026
-First production release. See `release/RELEASE_NOTES.md`.
+First production release.

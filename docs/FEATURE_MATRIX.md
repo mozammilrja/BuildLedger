@@ -1,10 +1,10 @@
-# Feature matrix (26/12/2026, 2.0.0, branch `develop/2.0`)
+# Feature matrix (26/12/2026, 2.0.1, branch `develop/2.0`)
 
 "Done" means implemented and tested in this repository. Nothing here is a promise about a date.
 
 | Phase | Area | Already there | Missing |
 |---|---|---|---|
-| 0 | Audit | Done: this file, `ROADMAP.md`, `LICENSE_AUDIT.md`, `SYNC_ARCHITECTURE.md` | |
+| 0 | Audit | Done: this file, `ROADMAP.md`, `SYNC_ARCHITECTURE.md`, licences | |
 | 1 | Google account | Written, in a build of its own: sign-in, separate permission for the hidden Drive folder, sign-out, change of account. Without an account everything works. Firebase reviewed and not used (`AUTHENTICATION.md`) | Test with a real account (needs `GOOGLE_SETUP.md`) |
 | 2 | Backup | Manual, automatic and cloud backups, all encrypted; recovery password and key that can be changed with a new encryption key; retention, history, checks, failure notice, Wi-Fi rule, cleanup of unused cloud files, crash-safe restore, comparison after a restore, backups of all earlier versions | Real Drive test |
 | 3 | Sync | Works offline, encrypted, several phones, conflicts decided by the owner, an offer accepted on two phones is one account, joining with own records, interruptions, retries | Real Drive test |
@@ -22,7 +22,7 @@
 | 15 | Open source | GPL-3.0-or-later with a permission for the Google libraries, contributor files, CI, clean export, original icon | Build without ML Kit (F-Droid) |
 | 16 | Database | 79 tables, foreign keys, migrations 1 to 12 tested, audit log, permanent ids | |
 | 17 | Tests | 346 computer and 128 device tests per edition, among them accessibility of every screen and random sync histories | Real account, real phone, screenshot comparison |
-| 18 | Performance | Large-data and scroll measurements on the emulator | Phone measurements, baseline profile |
-| 19 | Release | 1.0.0, 1.1.0, 1.2.0 signed and unchanged; 2.0.0 packaged for both editions with a new key | A phone, the real Google account |
+| 18 | Performance | Large-data measurements on the emulator; starts, scrolling, memory and battery on a Nothing Phone (2a) | Bill scan, export and backup times on the phone, baseline profile |
+| 19 | Release | 1.0.0, 1.1.0, 1.2.0 signed and unchanged; 2.0.0 signed with a new key, not published; 2.0.1 @SHORT@ | Hand checks on the phone, the real Google account |
 
 **Languages:** English only, settled by the owner on 25/12/2026. No translations are built; new texts go into string resources so languages can be added later.

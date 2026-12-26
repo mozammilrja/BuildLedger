@@ -135,7 +135,10 @@ class SettingsViewModel @Inject constructor(
     private val files: FileStore,
     private val reset: LocalDataReset,
     private val time: TimeSource,
+    account: java.util.Optional<com.buildledger.core.backup.CloudAccount>,
 ) : ViewModel() {
+    /** Only the Google edition has this. */
+    val hasCloud = account.isPresent
     private val storing = Storing()
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val today: LocalDate get() = time.today()
@@ -483,16 +486,15 @@ fun StorageScreen(nav: NavController, vm: SettingsViewModel = hiltViewModel()) {
 }
 
 @Composable
-fun AboutScreen(nav: NavController) {
+fun AboutScreen(nav: NavController, vm: SettingsViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0.0" }
-    val online = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions }.getOrNull().orEmpty().contains(Manifest.permission.INTERNET) }
     val licences = remember { runCatching { context.assets.list("licenses")?.sorted() }.getOrNull().orEmpty() }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     BlScreen("About BuildLedger", subtitle = "Every work. Every rupee.", onBack = { nav.popBackStack() }) {
         BlCard(Modifier.fillMaxWidth()) {
             BlText("BuildLedger v$version", BlTheme.type.titleMd)
-            BlText(androidx.compose.ui.res.stringResource(if (online) R.string.about_google else R.string.about_offline),
+            BlText(androidx.compose.ui.res.stringResource(if (vm.hasCloud) R.string.about_google else R.string.about_offline),
                 BlTheme.type.bodyMd, color = BlTheme.colors.onSurfaceSecondary)
         }
         BlOverline("Open-source licences")

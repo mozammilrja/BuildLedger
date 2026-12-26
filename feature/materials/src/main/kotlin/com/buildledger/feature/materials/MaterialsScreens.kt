@@ -289,6 +289,7 @@ fun RecordConsumptionScreen(nav: NavController, materialId: Long, vm: MaterialsV
     var date by rememberSaveable { mutableStateOf(vm.today) }
     var note by rememberSaveable { mutableStateOf("") }
     val st = s.stockOf(material)
+    LaunchedEffect(Unit) { if (vm.recorded()) nav.popBackStack() }
     BlScreen("Record site usage", subtitle = "Stock Out", onBack = { nav.popBackStack() }, snackbar = snack, bottomBar = {
         BlButton("Deduct from Stock", Modifier.weight(1f)) {
             val n = qty.replace(",", "").toBigDecimalOrNull()

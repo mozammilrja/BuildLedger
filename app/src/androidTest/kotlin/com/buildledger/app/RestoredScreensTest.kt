@@ -46,8 +46,8 @@ class RestoredScreensTest {
 
     private fun name(n: SemanticsNode): String = (n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString() ?: n.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }).orEmpty().ifEmpty { n.children.firstNotNullOfOrNull { name(it).ifEmpty { null } }.orEmpty() }
     private fun all(): List<SemanticsNode> = ui.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false).flatMap { r -> buildList {
-        // A long list prepares some rows below the edge or not, as it finds time: only what is on the screen counts there. In a form everything counts.
-        fun visit(n: SemanticsNode, list: Boolean) { if (list && n.boundsInRoot.isEmpty) return; add(n); n.children.forEach { visit(it, list || n.config.contains(SemanticsActions.ScrollToIndex)) } }; visit(r, false) } }
+        // A long list prepares the rows at its edge or not, as it finds time: only what is wholly on the screen counts there. In a form everything counts.
+        fun visit(n: SemanticsNode, list: Boolean) { if (list && n.boundsInRoot.height < n.size.height - 1) return; add(n); n.children.forEach { visit(it, list || n.config.contains(SemanticsActions.ScrollToIndex)) } }; visit(r, false) } }
     /** What can be seen: texts, entries, what is chosen and switched on. */
     private fun look() = all().flatMap { n -> n.config.run { getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + listOfNotNull(getOrNull(SemanticsProperties.EditableText)?.let { "field: ${it.text}" }, if (getOrNull(SemanticsProperties.Selected) == true) "chosen: ${name(n)}" else null, getOrNull(SemanticsProperties.ToggleableState)?.let { "$it: ${name(n)}" }) } }
     private fun fields() = all().filter { n -> n.config.getOrNull(SemanticsActions.SetText) != null && !n.config.contains(SemanticsProperties.Disabled) && !n.config.contains(SemanticsProperties.Password) }
@@ -55,7 +55,6 @@ class RestoredScreensTest {
     private fun settled(): List<String> { var last = runCatching { look() }.getOrDefault(emptyList()); var since = System.currentTimeMillis(); val end = since + 5_000
         while (System.currentTimeMillis() < end) { Thread.sleep(50); val now = runCatching { look() }.getOrNull() ?: continue; if (now != last || now.isEmpty() || now.any { "Building report" in it || "Rendering" in it || "Loading" in it }) { last = now; since = System.currentTimeMillis() } else if (System.currentTimeMillis() - since > 300) return now }
         return last }
-    private fun intent(r: KClass<*>) = Intent(ctx, MainActivity::class.java).putExtra("bl_route", r.simpleName).putExtra("bl_args", sample.args(r))
     /** Without the question before everything is deleted (259): the word that confirms it has to be typed again, on purpose. */
     private fun routes(range: String) = SampleHouse.ROUTES.filter { it.simpleName!!.take(4).let { n -> n in range.substringBefore('-')..range.substringAfter('-') && n != "S259" } }
 
@@ -94,7 +93,7 @@ class RestoredScreensTest {
             runBlocking { sample.build(); sample.addCosts() }
             // Started without a route: a rebuilt activity gets this first request again and must not open anything by itself.
             ActivityScenario.launch<MainActivity>(Intent(ctx, MainActivity::class.java)).use { scenario ->
-                for (r in routes) { scenario.onActivity { it.startActivity(intent(r)) }; Thread.sleep(150); settled(); interrupted(scenario)?.let { wrong += "${r.simpleName}: $it" } }
+                for (r in routes) { scenario.openAnew(ui, r, sample.args(r)); settled(); interrupted(scenario)?.let { wrong += "${r.simpleName}: $it" } }
             }
         } finally { runBlocking { sample.remove() } }
         assertTrue("${wrong.size} of ${routes.size} screens came back different:\n${wrong.joinToString("\n")}", wrong.isEmpty())
@@ -108,9 +107,8 @@ class RestoredScreensTest {
         try {
             runBlocking { sample.build(); sample.addCosts() }; var written = sample.changes()
             ActivityScenario.launch<MainActivity>(Intent(ctx, MainActivity::class.java)).use { scenario ->
-                fun open(r: KClass<*>) { if (sample.changes() != written) { runBlocking { sample.remove(); sample.build(); sample.addCosts() } }
-                    for (x in listOf(HOME, r)) { val old = runCatching { look() }.getOrNull(); scenario.onActivity { it.startActivity(intent(x)) }; val end = System.currentTimeMillis() + 1_500; do Thread.sleep(30) while (runCatching { look() }.getOrDefault(old) == old && System.currentTimeMillis() < end) }
-                    settled(); written = sample.changes() }
+                fun open(r: KClass<*>) { if (sample.changes() != written) { runBlocking { sample.remove(); sample.build(); sample.addCosts() } }; runBlocking { sample.settings() }
+                    scenario.openAnew(ui, r, sample.args(r)); settled(); written = sample.changes() }
                 for (r in routes(range!!)) { open(r); val names = buttons().map(::name); val seen = HashMap<String, Int>()
                     for ((i, name) in names.withIndex()) { if (name in LEAVE || i > 40) continue
                         // In a list of alike rows the first two are enough.
@@ -118,10 +116,10 @@ class RestoredScreensTest {
                         val was = fields().size; inst.runOnMainSync { b.config[SemanticsActions.OnClick].action!!() }; Thread.sleep(120); settled(); if (fields().size <= was) continue
                         tried++; Log.i("BLRestored", "${r.simpleName} '$name'"); interrupted(scenario)?.let { wrong += "${r.simpleName!!.take(4)} '$name': $it" } } }
             }
-        } finally { inst.removeMonitor(guard); runBlocking { sample.remove() } }
+        } finally { inst.removeMonitor(guard); runBlocking { sample.remove(); sample.settings() } }
         assertTrue("$tried opened, ${wrong.size} came back different:\n${wrong.joinToString("\n")}", wrong.isEmpty() && tried > 0); Log.i("BLRestored", "$tried opened from $range")
     }
 
     private companion object { val FORMS = setOf("S013", "S018", "S020", "S023", "S040", "S043", "S049", "S059", "S065", "S074", "S093", "S099", "S172", "S186", "S188", "S199", "S204", "S250", "S274", "S281")
-        val HOME = SampleHouse.ROUTES.first { it.simpleName!!.startsWith("S072") }; val LEAVE = setOf("Back", "Home", "Work", "Ledger", "Tools", "More", "Quick add", "Restart now", "Load demo project") }
+        val LEAVE = setOf("Back", "Home", "Work", "Ledger", "Tools", "More", "Quick add", "Restart now", "Load demo project") }
 }

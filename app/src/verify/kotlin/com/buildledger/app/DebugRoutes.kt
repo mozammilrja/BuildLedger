@@ -26,5 +26,8 @@ object DebugRoutes {
             .getOrNull()
     }
 
-    fun log(message: String, error: Boolean = false) { if (error) android.util.Log.e(TAG, message) else android.util.Log.i(TAG, message) }
+    /** Goes up each time a screen was opened this way, for tests that wait for it. */
+    @Volatile var opened = 0; private set
+
+    fun log(message: String, error: Boolean = false) { if (message.startsWith("navigated")) opened++; if (error) android.util.Log.e(TAG, message) else android.util.Log.i(TAG, message) }
 }
