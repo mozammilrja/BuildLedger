@@ -140,6 +140,8 @@ fun BlAttendanceToggle(selected: AttendanceStatus?, onSelect: (AttendanceStatus)
             val shape = RoundedCornerShape(BlRadius.default)
             Box(
                 Modifier.weight(1f).heightIn(min = 40.dp).clip(shape).background(bg, shape)
+                    // White on a white card: in the light theme only the outline shows that this can be pressed.
+                    .then(if (!sel && !c.isDark) Modifier.border(1.dp, c.border, shape) else Modifier)
                     .blClickable(role = Role.RadioButton, selected = sel) { onSelect(status) },
                 contentAlignment = Alignment.Center,
             ) { BlText(label, BlTheme.type.labelMd.copy(fontSize = BlTheme.type.labelMd.fontSize * 1.05f), color = fg, maxLines = 1) }

@@ -53,6 +53,7 @@ import com.buildledger.core.navigation.S029CreateWorkAccount
 import com.buildledger.core.navigation.S075PaymentDetail
 import com.buildledger.core.navigation.S094ExpenseDetail
 import com.buildledger.core.navigation.S269GuidedEntry
+import com.buildledger.core.navigation.S295WagesToPay
 import com.buildledger.core.navigation.navigateReplacing
 import com.buildledger.core.ui.KeptForm
 import com.buildledger.core.ui.inr
@@ -161,6 +162,7 @@ fun GuidedEntryScreen(nav: NavController, kind: String, vm: GuidedViewModel = hi
         when (s.step) {
             GuideStep.WORK -> {
                 question(R.string.guide_who)
+                if (vm.payment) BigAction("groups", stringResource(R.string.guide_worker), stringResource(R.string.guide_worker_hint)) { nav.navigateReplacing(S295WagesToPay) }
                 if (d.works.isEmpty()) { BlEmptyState("construction", stringResource(R.string.guide_no_work), stringResource(R.string.guide_no_work_body)); BlButton(stringResource(R.string.guide_add_work), Modifier.fillMaxWidth(), icon = "add", height = 60.dp) { nav.navigate(S029CreateWorkAccount()) } }
                 d.works.forEach { w -> BigAction("construction", w.name, if (w.due.isPositive) stringResource(R.string.guide_due, w.due.inr()) else stringResource(R.string.guide_nothing_due)) { vm.work(w.id) } }
             }

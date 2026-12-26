@@ -60,6 +60,8 @@ class LedgerRepository @Inject constructor(
     /** Payments with the same amount on the same account within 7 days — shown as a warning before saving. */
     suspend fun similarPayments(p: PaymentEntity): List<PaymentEntity> =
         dao.similarPayments(p.workAccountId, p.supplierId, p.amountPaise, p.epochDay, ReconciliationDetector.DUPLICATE_WINDOW_DAYS, p.id)
+            // The same wage for two workers isn't a payment entered twice.
+            .filter { val a = FinanceRepository.person(it); val b = FinanceRepository.person(p); a == null || b == null || a == b }
 
     /** What the operation with this number recorded, if it was carried out. */
     suspend fun recorded(operationId: String): Long? = db.syncDao().operation(operationId)?.resultId

@@ -18,4 +18,7 @@ class ContrastTest {
     @Test fun highContrast_reachesWhatItPromises() { check("dark", DarkBlColors.highContrast(), 7.0, 4.5); check("light", LightBlColors.highContrast(), 7.0, 4.5) }
     /** The approved colours: main and secondary text reach AA. */
     @Test fun approvedThemes_textIsReadable() { listOf(DarkBlColors, LightBlColors).forEach { c -> listOf(c.background, c.surface).forEach { bg -> assertTrue(ratio(c.onSurface, bg) >= 7); assertTrue(ratio(c.onSurfaceSecondary, bg) >= 4.5) } } }
+
+    /** The label of the open tab is small text in the same red as its icon, on every tab. */
+    @Test fun activeTab_isReadable() { listOf(DarkBlColors, LightBlColors).forEach { c -> assertTrue(ratio(c.activeTab, c.background) >= 4.5); assertTrue(ratio(c.highContrast().activeTab, c.highContrast().background) >= 7) } }
 }

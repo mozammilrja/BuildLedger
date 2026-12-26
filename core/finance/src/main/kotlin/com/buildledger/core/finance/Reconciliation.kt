@@ -17,7 +17,7 @@ data class Finding(
 )
 
 object ReconciliationDetector {
-    /** Payments of the same amount on the same account within this many days are flagged as possible duplicates. */
+    /** Payments of the same amount on the same account within this many days are flagged as possible duplicates, unless they name different people. */
     const val DUPLICATE_WINDOW_DAYS = 7L
 
     fun duplicatePayments(accountId: Long, payments: List<PaymentLine>): List<Finding> {
@@ -30,8 +30,9 @@ object ReconciliationDetector {
         for (i in sorted.indices) {
             val list = sameAmount.getValue(sorted[i].amount); val at = position.merge(sorted[i].amount, 1, Int::plus)!! - 1
             if (sorted[i].id in seen) continue
-            val group = ArrayList<PaymentLine>(); var k = at
-            while (k < list.size && list[k].epochDay - sorted[i].epochDay <= DUPLICATE_WINDOW_DAYS) group += list[k++]
+            var group: List<PaymentLine> = ArrayList<PaymentLine>().also { g -> var k = at; while (k < list.size && list[k].epochDay - sorted[i].epochDay <= DUPLICATE_WINDOW_DAYS) g += list[k++] }
+            // Two workers get the same wage on the same day. Only when everybody is named: a payment without a name may be anybody's.
+            if (group.all { it.person != null }) group = group.filter { it.person == sorted[i].person }
             if (group.size > 1) {
                 group.forEach { seen += it.id }
                 findings += Finding(

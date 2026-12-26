@@ -2,7 +2,7 @@
 
 A list to tick off, with a table for your figures: `MIGRATION_RUNBOOK.md`.
 
-BuildLedger 2 (from 2.0.0; the first public version is 2.0.1) is signed with a **new key**, because the password of the old one is lost. Android never lets an app with another key update an installed one. So it is a separate app, with its own id
+BuildLedger 2 (from 2.0.0; the first public version is 2.1.0) is signed with a **new key**, because the password of the old one is lost. Android never lets an app with another key update an installed one. So it is a separate app, with its own id
 and name: it installs **beside** your current app, and you carry your records over once, with an encrypted backup. Nothing in this guide changes or removes the old app.
 
 | App on the phone | Name | Package | Can make the backup? |
@@ -15,7 +15,7 @@ and name: it installs **beside** your current app, and you carry your records ov
 
 ## 1. In the old app
 1. For each project, write down the five figures on the home screen (cost, paid, dues, unverified overpayment, net difference).
-2. Settings → Local Backup & Restore → Create Encrypted Local Backup. Choose a password you will not lose. Nobody can recover it.
+2. More → App Settings → Local Backup & Restore → Create Encrypted Local Backup. (A test build without App Settings: `MIGRATION_RUNBOOK.md`, step 2.) Choose a password you will not lose. Nobody can recover it.
 3. Copy the `.blbak` file to a second place, such as a computer or USB drive.
 4. From now on enter nothing new in the old app until you have finished step 3 below.
 

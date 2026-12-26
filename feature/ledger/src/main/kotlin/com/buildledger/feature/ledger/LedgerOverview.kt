@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,6 +47,7 @@ import com.buildledger.core.navigation.S087BudgetVsActualComparison
 import com.buildledger.core.navigation.S088RetentionHoldbackList
 import com.buildledger.core.navigation.S091ExpensesList
 import com.buildledger.core.navigation.S096FixedContractsList
+import com.buildledger.core.navigation.S295WagesToPay
 import com.buildledger.core.ui.SummaryCell
 import com.buildledger.core.ui.inr
 
@@ -107,6 +109,7 @@ fun LedgerOverviewScreen(nav: NavController, vm: LedgerViewModel = hiltViewModel
         Column(verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
             BlSectionHeader("Ledger tools")
             BlCard(Modifier.fillMaxWidth(), verticalSpacing = 0.dp) {
+                BlNavRow(stringResource(R.string.ledger_wages), icon = "groups", subtitle = stringResource(R.string.ledger_wages_hint)) { nav.navigate(S295WagesToPay) }
                 BlNavRow("Payment methods", icon = "pie_chart") { nav.navigate(S080PaymentMethodBreakdown) }
                 BlNavRow("Cash flow timeline", icon = "bar_chart") { nav.navigate(S081CashFlowTimeline) }
                 BlNavRow("Budget vs actual", icon = "trending_up") { nav.navigate(S087BudgetVsActualComparison) }

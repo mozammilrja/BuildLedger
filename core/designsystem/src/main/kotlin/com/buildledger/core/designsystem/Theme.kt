@@ -87,6 +87,12 @@ val LightBlColors = BlColors(
     scrim = Color(0x99000000),
 )
 
+/**
+ * Icon and label of the tab that is open, the same on every tab. In the dark theme the red is a touch lighter than [BlColors.primary], which is too dark there for a label
+ * this small (4.3:1 instead of the 4.5:1 that text needs).
+ */
+val BlColors.activeTab: Color get() = if (primary == DarkBlColors.primary) Color(0xFFE8303F) else primary
+
 /** Stronger text, lines and fills for poor sight and bright sun. Text on [BlColors.background] and [BlColors.surface] reaches at least 7:1 (`ContrastTest`). */
 fun BlColors.highContrast(): BlColors = if (isDark) copy(
     background = Color.Black, backgroundSecondary = Color(0xFF0B0B0B), surface = Color(0xFF0B0B0B), surfaceSecondary = Color(0xFF0B0B0B), surfaceElevated = Color(0xFF1C1C1C),

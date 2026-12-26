@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -16,6 +18,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -38,6 +44,8 @@ import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlAttendanceToggle
 import com.buildledger.core.designsystem.component.BlBottomSheet
+import com.buildledger.core.designsystem.component.BlButton
+import com.buildledger.core.designsystem.component.BlButtonStyle
 import com.buildledger.core.designsystem.component.BlCard
 import com.buildledger.core.designsystem.component.BlEmptyState
 import com.buildledger.core.designsystem.component.BlIconButton
@@ -72,6 +80,9 @@ import com.buildledger.core.navigation.S067DailySiteHeadcountReport
 import com.buildledger.core.navigation.S068AttendanceDatePickerSheet
 import com.buildledger.core.navigation.S069AttendanceEmptyState
 import com.buildledger.core.navigation.S070AttendanceExportSheet
+import com.buildledger.core.navigation.S293WorkerAccount
+import com.buildledger.core.navigation.S294PayWorker
+import com.buildledger.core.navigation.S295WagesToPay
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -222,6 +233,13 @@ fun DailyAttendanceScreen(nav: NavController, entry: NavBackStackEntry, vm: Dail
                     if (!r.worker.isActive) "Inactive worker" else null,
                 )
                 if (notes.isNotEmpty()) BlText(notes.joinToString(" • "), BlTheme.type.monoSm, color = c.warning)
+                // What this person still gets, and paying it, without leaving the list.
+                val wages = snap.wages(r.worker.id)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BlText(wagesText(wages), BlTheme.type.bodyMd, Modifier.weight(1f).heightIn(min = 48.dp).blClickable(onClick = { nav.navigate(S293WorkerAccount(r.worker.id)) }).wrapContentHeight(), color = if (wages.paidOver.isPositive && !wages.due.isPositive) c.warning else c.onSurfaceSecondary)
+                    val pay = stringResource(R.string.pay_title, r.worker.name)
+                    if (wages.due.isPositive) BlButton(stringResource(R.string.wage_pay), Modifier.semantics { contentDescription = pay }, style = BlButtonStyle.SECONDARY, icon = "payments") { nav.navigate(S294PayWorker(r.worker.id)) }
+                }
             }
         }
     }
@@ -229,6 +247,7 @@ fun DailyAttendanceScreen(nav: NavController, entry: NavBackStackEntry, vm: Dail
         Column(Modifier.padding(horizontal = BlSpace.page)) {
             val day = s.date.toEpochDay()
             listOf<Triple<String, String, Any>>(
+                Triple("payments", stringResource(R.string.wages_title), S295WagesToPay),
                 Triple("groups", "Workers & crew", S041AllWorkersContractors),
                 Triple("engineering", "Contractors", S047AllContractorsList),
                 Triple("person_add", "Mark single attendance", S057MarkSingleAttendance(epochDay = day)),

@@ -1,7 +1,18 @@
 # Changelog
 
-## 2.0.1 (6)
-The first public version of BuildLedger 2. It corrects what the checks on a real phone (Nothing Phone (2a), Android 17) and a test that presses every button of every screen found in 2.0.0. Same key, installs over
+## 2.1.0 (7)
+The first public version of BuildLedger 2. Same key, installs over 2.0.0 and 2.0.1 and keeps the data. Database version 12, unchanged.
+- **Every labourer and mistri has an account of their own:** each day worked and each payment with its date, and what remained to be paid after it. Money paid ahead is shown apart and never lowers what is owed for other work or to others.
+- **Pay one person:** the remaining amount is filled in; amount, day, method and a note can be changed, and it says before saving what will remain. What is more than that becomes an advance. BuildLedger asks when the same amount was
+  just recorded for the same person, and when the work account as a whole is overpaid by it.
+- **Wages to pay:** everybody with days, wages, payments and what remains, whoever gets most first. From the attendance list, the workers, the ledger, the payment form and Simple Mode.
+- **In the daily attendance** you see next to each name what remains, with a Pay button.
+- Money paid for a work without saying to whom is pointed out before anybody is paid twice.
+- The same wage paid to two people within a week is no longer reported as a possible duplicate; the same person twice still is.
+- **The active tab has one colour,** icon and word, on Home and on all other tabs, light and dark. In the light theme the choices "Full", "Half" and "Absent" have an outline.
+
+## 2.0.1 (6), signed 26/12/2026, not published
+It corrects what the checks on a real phone (Nothing Phone (2a), Android 17) and a test that presses every button of every screen found in 2.0.0. Same key, installs over
 2.0.0 and keeps the data. Database version 12, unchanged.
 - **The Home button leads home again.** After opening something from Home (Attend, "View all", Projects), pressing Home did nothing, and even by way of another tab it brought back the screen that had just been
   left. In every version since 1.0.0.

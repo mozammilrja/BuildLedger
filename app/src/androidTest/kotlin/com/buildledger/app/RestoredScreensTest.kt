@@ -120,6 +120,6 @@ class RestoredScreensTest {
         assertTrue("$tried opened, ${wrong.size} came back different:\n${wrong.joinToString("\n")}", wrong.isEmpty() && tried > 0); Log.i("BLRestored", "$tried opened from $range")
     }
 
-    private companion object { val FORMS = setOf("S013", "S018", "S020", "S023", "S040", "S043", "S049", "S059", "S065", "S074", "S093", "S099", "S172", "S186", "S188", "S199", "S204", "S250", "S274", "S281")
+    private companion object { val FORMS = setOf("S013", "S018", "S020", "S023", "S040", "S043", "S049", "S059", "S065", "S074", "S093", "S099", "S172", "S186", "S188", "S199", "S204", "S250", "S274", "S281", "S294")
         val LEAVE = setOf("Back", "Home", "Work", "Ledger", "Tools", "More", "Quick add", "Restart now", "Load demo project") }
 }

@@ -47,6 +47,8 @@ data class PaymentLine(
     val verification: VerificationStatus = VerificationStatus.VERIFIED,
     val reversesPaymentId: Long? = null,
     val deleted: Boolean = false,
+    /** Whom the payment names (a worker or a contractor), if anybody: money to two different people is never one payment entered twice. */
+    val person: String? = null,
 )
 
 data class AdjustmentLine(val kind: AdjustmentKind, val amount: Money)

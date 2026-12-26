@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ledger_wages">Wages to pay</string>
+    <string name="ledger_wages_hint">Each labourer and mistri, with what remains</string>
+    <string name="ledger_one_worker">Paying one labourer or mistri?</string>
+</resources>

@@ -48,6 +48,8 @@
     <string name="guide_step">Step %1$d of %2$d</string>
     <string name="guide_next">Next</string>
     <string name="guide_who">For which work?</string>
+    <string name="guide_worker">One worker or mistri</string>
+    <string name="guide_worker_hint">Daily wages, with what remains for each</string>
     <string name="guide_no_work">There is no work yet</string>
     <string name="guide_no_work_body">Add the work first, for example plastering, with its contractor or mistri.</string>
     <string name="guide_add_work">Add a work</string>

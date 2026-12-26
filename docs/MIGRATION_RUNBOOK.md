@@ -5,11 +5,12 @@ A list to print or tick off. Your current BuildLedger is not changed, stopped or
 You do the steps yourself on the phone, because they show your records and need your password. Nobody who helps you needs to see either.
 
 ## Before
-- [ ] BuildLedger 2 is installed (2.0.1 or later) and you have tried it with a test house. **Everything in it is replaced** by your records.
+- [ ] BuildLedger 2 is installed (2.1.0 or later) and you have tried it with a test house. **Everything in it is replaced** by your records.
 - [ ] A computer or a USB drive for a second copy of the backup.
 
 ## 1. Note what is there (old app)
-Which app holds your records? Open it, More → App Settings: the first line shows the version. Any version can be moved, from the first test build on.
+Which app holds your records? Open it, More → App Settings: the first line shows the version. Any version can be moved, from the first test build on. (Test builds before 1.0.0 have no App Settings yet, and "More" may close them; that harms
+nothing.)
 
 | | Project 1 | Project 2 | Project 3 |
 |---|---|---|---|
@@ -23,6 +24,9 @@ Which app holds your records? Open it, More → App Settings: the first line sho
 Workers: ____  Photos and documents: ____  Last payment (date, amount): ____________
 
 ## 2. Make the backup (old app)
+**No "App Settings" in your version?** Test builds before 1.0.0 have the backup page, but no menu entry for it. Connect the phone to a computer; this one command opens the page and changes nothing:
+`adb shell "am start -n com.buildledger.app.debug/com.buildledger.app.MainActivity --es bl_route S254LocalBackupRestore --es bl_args '{}'"`
+
 - [ ] More → App Settings → Local Backup & Restore → Create Encrypted Local Backup. In 1.2.0 with recovery set up it uses that password and key; otherwise choose a password and **save it in your password manager first**.
 - [ ] It says "Backup saved: … project(s), … file(s)". The numbers fit your notes.
 - [ ] Copy the `.blbak` file to the computer or drive. Both copies must give the same line: `sha256sum <file>`.

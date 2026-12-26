@@ -265,7 +265,9 @@ class FinanceRepository @Inject constructor(
             return com.buildledger.core.finance.AllocationMath.balance(pf.ledger.payments.filter { it.id in ids }.map(::line), pf.ledger.allocationEntries.filter { it.paymentId in ids })
         }
 
-        fun line(p: PaymentEntity) = PaymentLine(p.id, p.type, Money(p.amountPaise), p.epochDay, p.verification, p.reversesPaymentId, p.deletedAt != null)
+        fun line(p: PaymentEntity) = PaymentLine(p.id, p.type, Money(p.amountPaise), p.epochDay, p.verification, p.reversesPaymentId, p.deletedAt != null, person(p))
+        /** The worker or contractor a payment names. */
+        fun person(p: PaymentEntity): String? = p.workerId?.let { "worker $it" } ?: p.contractorId?.let { "contractor $it" }
         fun section(s: MeasurementSectionEntity) = MeasurementMath.Section(s.length, s.breadth, s.height, s.count, s.isDeduction)
         fun countsAsCost(p: PurchaseEntity) = !p.isPurchaseOrder && p.status != PurchaseStatus.CANCELLED && p.status != PurchaseStatus.ORDERED
         fun purchaseTotal(p: PurchaseEntity, items: List<PurchaseItemEntity>): Money =

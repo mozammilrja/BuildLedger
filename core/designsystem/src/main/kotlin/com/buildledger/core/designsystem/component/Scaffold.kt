@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.activeTab
 
 /**
  * Sub-screen top app bar from the designs: 44dp circular back button, title (headline-sm), optional mono subtitle,
@@ -92,9 +93,9 @@ fun BlBottomNav(items: List<BlNavItem>, selectedKey: String?, onSelect: (BlNavIt
                     Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = sel }.blClickable(role = androidx.compose.ui.semantics.Role.Tab) { onSelect(item) }.padding(vertical = BlSpace.xs),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
-                    BlIcon(item.icon, size = 22.dp, tint = if (sel) c.primary else c.onSurfaceSecondary, filled = sel)
+                    BlIcon(item.icon, size = 22.dp, tint = if (sel) c.activeTab else c.onSurfaceSecondary, filled = sel)
                     BlText(item.label, BlTheme.type.labelSm.copy(fontWeight = if (sel) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium),
-                        color = if (sel) c.onSurface else c.onSurfaceSecondary, maxLines = 1)
+                        color = if (sel) c.activeTab else c.onSurfaceSecondary, maxLines = 1)
                 }
             }
         }

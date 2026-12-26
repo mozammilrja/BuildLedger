@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 293: one labourer or mistri -->
+    <string name="wage_remaining">Remaining to pay</string>
+    <string name="wage_ahead">Paid ahead</string>
+    <string name="wage_days">Days</string>
+    <string name="wage_earned">Earned</string>
+    <string name="wage_paid">Paid</string>
+    <string name="wage_rate">%1$s per day</string>
+    <string name="wage_ahead_hint">%1$s more was paid here than was earned. It is kept apart and not taken off what you owe for other work.</string>
+    <string name="wage_unverified">%1$s of what was paid still has to be verified.</string>
+    <string name="wage_elsewhere">For other work: %1$s to pay.</string>
+    <string name="wage_unlinked">%1$s was paid without naming a work. It belongs to no work account, so it isn\'t counted here.</string>
+    <string name="wage_unnamed">%1$s paid without a name</string>
+    <string name="wage_unnamed_body">It was recorded for %1$s without saying who got it. If it went to one of these workers, open that payment here and allocate it first. Otherwise they are paid twice.</string>
+    <string name="wage_agreed">%1$s has an agreed price. Attendance is kept for reference there, so no daily wage is owed.</string>
+    <string name="wage_lines">Attendance and payments</string>
+    <string name="wage_line_paid">Paid, %1$s</string>
+    <string name="wage_line_advance">Advance, %1$s</string>
+    <string name="wage_line_refund">Money returned, %1$s</string>
+    <string name="wage_line_unverified">to be verified</string>
+    <string name="wage_line_overtime">+ %1$s h overtime</string>
+    <string name="wage_line_remaining">Remaining %1$s</string>
+    <string name="wage_line_ahead">Paid ahead %1$s</string>
+    <string name="wage_line_reference">For reference</string>
+    <string name="wage_empty">Nothing here yet</string>
+    <string name="wage_empty_body">Mark a day or record a payment, and you see here what remains to be paid.</string>
+    <string name="wage_attendance">Attendance</string>
+    <string name="wage_pay">Pay</string>
+    <string name="wage_pay_amount">Pay %1$s</string>
+    <string name="wage_profile">Worker\'s page</string>
+    <string name="wage_open">Attendance, payments and remaining</string>
+    <string name="wage_gone">Worker not found</string>
+    <string name="wage_gone_body">This worker may have been removed.</string>
+
+    <!-- 294: pay one labourer or mistri -->
+    <string name="pay_title">Pay %1$s</string>
+    <string name="pay_work">For which work</string>
+    <string name="pay_work_due">%1$s, %2$s to pay</string>
+    <string name="pay_amount">Amount (₹)</string>
+    <string name="pay_all">All that remains, %1$s</string>
+    <string name="pay_day">Paid on</string>
+    <string name="pay_how">Payment method</string>
+    <string name="pay_note">Note</string>
+    <string name="pay_note_hint">Optional</string>
+    <string name="pay_before">Remaining now</string>
+    <string name="pay_after">Remaining after this payment</string>
+    <string name="pay_ahead_already">Paid ahead already</string>
+    <string name="pay_advance">Of it an advance</string>
+    <string name="pay_advance_hint">What is more than the remaining wages is recorded as an advance. It counts as paid and shows as paid ahead until it is worked off.</string>
+    <string name="pay_save">Save Payment</string>
+    <string name="pay_error_amount">Enter an amount greater than ₹0</string>
+    <string name="pay_error_work">Add a work first, for example with daily wages</string>
+    <string name="pay_ask">Please check</string>
+    <string name="pay_ask_similar">%1$s was already recorded for %2$s on %3$s.</string>
+    <string name="pay_ask_ahead">%1$s more than remains to be paid. This part is recorded as an advance.</string>
+    <string name="pay_ask_account">%1$s as a whole is paid %2$s more than it cost with this payment, because of payments that name nobody or somebody else. It will be shown as an overpayment to verify.</string>
+    <string name="pay_ask_yes">Save anyway</string>
+    <string name="pay_done">%1$s paid to %2$s</string>
+    <string name="pay_done_left">Remaining to pay: %1$s</string>
+    <string name="pay_done_none">Nothing remains to be paid.</string>
+    <string name="pay_done_button">Done</string>
+    <string name="pay_done_receipt">Payment and receipt</string>
+
+    <!-- 295: everybody\'s wages -->
+    <string name="wages_title">Wages to pay</string>
+    <string name="wages_total">Remaining in all</string>
+    <string name="wages_people">%1$d of %2$d people still to be paid</string>
+    <string name="wages_ahead">%1$s was paid ahead. It is kept apart and doesn\'t lower what the others get.</string>
+    <string name="wages_all">All (%1$d)</string>
+    <string name="wages_role">%1$s (%2$d)</string>
+    <string name="wages_line">%1$s · %2$s days · earned %3$s · paid %4$s</string>
+    <string name="wages_none">Nothing to pay</string>
+    <string name="wages_empty">No workers yet</string>
+    <string name="wages_empty_body">Add your labourers and mistris with their daily wage and mark their attendance. What each of them still gets shows up here.</string>
+    <string name="wages_add">Add worker</string>
+</resources>

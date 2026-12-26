@@ -17,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -67,10 +68,10 @@ import com.buildledger.core.navigation.S057MarkSingleAttendance
 import com.buildledger.core.navigation.S059AttendanceCalendarView
 import com.buildledger.core.navigation.S065EditAttendanceEntry
 import com.buildledger.core.navigation.S066AttendanceDiscrepancyAlert
-import com.buildledger.core.navigation.S073AddPayment
 import com.buildledger.core.navigation.S074EditPayment
 import com.buildledger.core.navigation.S075PaymentDetail
-import com.buildledger.core.navigation.S077AddAdvancePayment
+import com.buildledger.core.navigation.S293WorkerAccount
+import com.buildledger.core.navigation.S294PayWorker
 import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
 import com.buildledger.core.ui.statusAmount
@@ -122,9 +123,10 @@ fun WorkerProfileScreen(nav: NavController, workerId: Long, vm: WorkforceViewMod
         }
         Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
             BlButton("Attendance", Modifier.weight(1f), icon = "event_available", enabled = w.isActive) { nav.navigate(S057MarkSingleAttendance(workerId = workerId)) }
-            BlButton("Pay / Advance", Modifier.weight(1f), style = BlButtonStyle.SECONDARY, icon = "payments") {
-                nav.navigateOr(S077AddAdvancePayment(workerId), S073AddPayment(accountId = primary?.id ?: 0))
-            }
+            BlButton("Pay / Advance", Modifier.weight(1f), style = BlButtonStyle.SECONDARY, icon = "payments") { nav.navigate(S294PayWorker(workerId)) }
+        }
+        BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = BlSpace.md, vertical = BlSpace.xs), verticalSpacing = 0.dp) {
+            BlNavRow(stringResource(R.string.wage_open), icon = "account_balance_wallet", subtitle = wagesText(s.wages(workerId))) { nav.navigate(S293WorkerAccount(workerId)) }
         }
         BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = BlSpace.md, vertical = BlSpace.xs), verticalSpacing = 0.dp) {
             BlNavRow("Attendance History", icon = "calendar_month",
@@ -223,9 +225,7 @@ fun WorkerPaymentHistoryScreen(nav: NavController, workerId: Long, vm: Workforce
         title = "Payment history",
         subtitle = listOfNotNull(w?.name, s.primaryAccount(workerId)?.let { "Account ${it.code}" }).joinToString(" • "),
         onBack = { nav.popBackStack() },
-        actions = { BlIconButton("add", "Record payment", primary = true) {
-            nav.navigateOr(S077AddAdvancePayment(workerId), S073AddPayment(accountId = s.primaryAccount(workerId)?.id ?: 0))
-        } },
+        actions = { BlIconButton("add", "Record payment", primary = true) { nav.navigate(S294PayWorker(workerId)) } },
     ) {
         p.accounts.filter { it.accountId != null && it.paidOver.isPositive }.forEach { a ->
             val acc = s.account(a.accountId)

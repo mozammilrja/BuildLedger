@@ -2,10 +2,12 @@ package com.buildledger.feature.ledger
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -24,10 +26,12 @@ import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlButton
+import com.buildledger.core.designsystem.component.BlCard
 import com.buildledger.core.designsystem.component.BlConfirmDialog
 import com.buildledger.core.designsystem.component.BlDateField
 import com.buildledger.core.designsystem.component.BlDropdown
 import com.buildledger.core.designsystem.component.BlFieldLabel
+import com.buildledger.core.designsystem.component.BlNavRow
 import com.buildledger.core.designsystem.component.BlScreen
 import com.buildledger.core.designsystem.component.BlSegmented
 import com.buildledger.core.designsystem.component.BlTextField
@@ -41,6 +45,8 @@ import com.buildledger.core.navigation.S073AddPayment
 import com.buildledger.core.navigation.S074EditPayment
 import com.buildledger.core.navigation.S089PaymentValidationErrorState
 import com.buildledger.core.navigation.S090PaymentSuccessState
+import com.buildledger.core.navigation.S295WagesToPay
+import com.buildledger.core.navigation.navigateReplacing
 import com.buildledger.core.ui.KeptForm
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -268,6 +274,8 @@ fun PaymentFormScreen(nav: NavController, editing: Boolean, vm: PaymentFormViewM
         title = if (editing) "Edit payment" else "Log payment", onBack = { nav.popBackStack() },
         bottomBar = { BlButton(if (s.saving) "Saving…" else "Save Payment", Modifier.fillMaxWidth(), enabled = !s.saving) { vm.save(false, onSaved, onInvalid) } },
     ) {
+        // A wage belongs to one person: paid from there it lowers what remains for exactly that one.
+        if (!editing && s.target?.supplierId == null) BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = BlSpace.md, vertical = BlSpace.xs), verticalSpacing = 0.dp) { BlNavRow(stringResource(R.string.ledger_one_worker), icon = "groups", subtitle = stringResource(R.string.ledger_wages_hint)) { nav.navigateReplacing(S295WagesToPay) } }
         BlDropdown(targets, targets.firstOrNull { it.workAccountId == s.target?.workAccountId && it.supplierId == s.target?.supplierId } ?: s.target, { it.label },
             { v -> vm.edit { it.copy(target = v, errors = it.errors - "account") } }, fieldLabel = "Work account / Payee", required = true, error = s.errors["account"], placeholder = "Choose account")
         BlTextField(s.amount, { v -> vm.edit { it.copy(amount = v, errors = it.errors - "amount") } }, label = "Amount (₹)", required = true, placeholder = "0",

@@ -35,6 +35,9 @@ import com.buildledger.core.navigation.S067DailySiteHeadcountReport
 import com.buildledger.core.navigation.S068AttendanceDatePickerSheet
 import com.buildledger.core.navigation.S069AttendanceEmptyState
 import com.buildledger.core.navigation.S070AttendanceExportSheet
+import com.buildledger.core.navigation.S293WorkerAccount
+import com.buildledger.core.navigation.S294PayWorker
+import com.buildledger.core.navigation.S295WagesToPay
 
 
 /** Workforce screens 041–070. */
@@ -69,4 +72,7 @@ fun NavGraphBuilder.workforceGraph(nav: NavController) {
     lockAwareDialog<S068AttendanceDatePickerSheet> { AttendanceDatePicker(nav, it.toRoute<S068AttendanceDatePickerSheet>().epochDay) }
     composable<S069AttendanceEmptyState> { AttendanceEmptyScreen(nav, it.toRoute<S069AttendanceEmptyState>().epochDay) }
     composable<S070AttendanceExportSheet> { AttendanceExportScreen(nav) }
+    composable<S293WorkerAccount> { it.toRoute<S293WorkerAccount>().let { r -> WorkerAccountScreen(nav, r.workerId, r.accountId) } }
+    composable<S294PayWorker> { PayWorkerScreen(nav) }
+    composable<S295WagesToPay> { WagesToPayScreen(nav) }
 }

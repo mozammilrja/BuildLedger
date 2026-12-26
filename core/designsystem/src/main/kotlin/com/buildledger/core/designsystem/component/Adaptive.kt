@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.activeTab
 
 /** How much room the app's window has. Follows rotation, split screen and unfolding; on a phone held upright everything stays as designed. */
 object BlWindow {
@@ -73,8 +74,8 @@ fun BlNavRail(items: List<BlNavItem>, selectedKey: String?, onSelect: (BlNavItem
         Column(Modifier.width(88.dp).fillMaxHeight().windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars).verticalScroll(rememberScrollState()).padding(vertical = BlSpace.sm), verticalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
             items.forEach { item -> val sel = item.key == selectedKey
                 Column(Modifier.fillMaxWidth().heightIn(min = 60.dp).semantics { selected = sel }.blClickable(role = Role.Tab) { onSelect(item) }.padding(vertical = BlSpace.sm, horizontal = BlSpace.xs), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    BlIcon(item.icon, size = 24.dp, tint = if (sel) c.primary else c.onSurfaceSecondary, filled = sel)
-                    BlText(item.label, BlTheme.type.labelSm.copy(fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium), color = if (sel) c.onSurface else c.onSurfaceSecondary, maxLines = 1, textAlign = TextAlign.Center)
+                    BlIcon(item.icon, size = 24.dp, tint = if (sel) c.activeTab else c.onSurfaceSecondary, filled = sel)
+                    BlText(item.label, BlTheme.type.labelSm.copy(fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium), color = if (sel) c.activeTab else c.onSurfaceSecondary, maxLines = 1, textAlign = TextAlign.Center)
                 } }
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(c.border))

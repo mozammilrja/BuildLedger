@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
@@ -46,6 +47,7 @@ import com.buildledger.core.navigation.S042AddWorker
 import com.buildledger.core.navigation.S044WorkerProfile
 import com.buildledger.core.navigation.S047AllContractorsList
 import com.buildledger.core.navigation.S054TeamRoleFilterSheet
+import com.buildledger.core.navigation.S295WagesToPay
 import com.buildledger.core.ui.inr
 
 /** Balance filter values kept in 041's SavedStateHandle and set by the 054 sheet. */
@@ -81,6 +83,7 @@ fun AllWorkersScreen(nav: NavController, entry: NavBackStackEntry, vm: Workforce
         subtitle = listOfNotNull(s.project?.name, "${active.size} active").joinToString(" • "),
         onBack = { nav.popBackStack() },
         actions = {
+            BlIconButton("payments", stringResource(R.string.wages_title)) { nav.navigate(S295WagesToPay) }
             BlIconButton("tune", "Filter crew") { nav.navigate(S054TeamRoleFilterSheet) }
             BlIconButton("person_add", "Add worker", primary = true) { nav.navigate(S042AddWorker()) }
         },

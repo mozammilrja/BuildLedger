@@ -98,6 +98,9 @@ sealed interface AttendanceDiscrepancy {
     data class DoubleBooked(val workerId: Long, val epochDay: Long, val accountIds: List<Long>, val attendanceIds: List<Long>, val totalFraction: BigDecimal) : AttendanceDiscrepancy
 }
 
+/** One line of a worker's account: a day ([attendance]) or money ([payment]), what it changed, and what remains to be paid after it (negative: paid ahead). */
+data class WageLine(val epochDay: Long, val change: Money, val remaining: Money, val attendance: AttendanceFact? = null, val payment: PaymentLine? = null)
+
 object WorkforceMath {
     private val GENERAL = setOf(WorkerRole.LABOUR, WorkerRole.HELPER)
 
@@ -140,6 +143,21 @@ object WorkforceMath {
             )
         })
     }
+
+    /**
+     * A worker's days and payments on one work account in the order they happened, each with what remained to be paid afterwards. On one day the work comes before
+     * the money. The last line's remaining is the difference of [position] on this account. Deleted and reversed payments aren't in it.
+     */
+    fun statement(workerId: Long, accountId: Long, facts: List<AttendanceFact>, payments: List<WorkerPayment>): List<WageLine> {
+        val days = facts.filter { it.workerId == workerId && it.accountId == accountId }.map { WageLine(it.epochDay, it.wage, Money.ZERO, attendance = it) }
+        val money = FinancialEngine.effectivePayments(payments.filter { it.workerId == workerId && it.accountId == accountId }.map { it.line })
+            .map { WageLine(it.epochDay, if (it.type == PaymentType.REFUND) it.amount else -it.amount, Money.ZERO, payment = it) }
+        var remaining = Money.ZERO
+        return (days + money).sortedWith(compareBy({ it.epochDay }, { if (it.attendance != null) 0 else 1 }, { it.attendance?.id ?: it.payment!!.id })).map { l -> remaining += l.change; l.copy(remaining = remaining) }
+    }
+
+    /** What of [amount] pays the [due] wages, and what is paid ahead. */
+    fun split(amount: Money, due: Money): Pair<Money, Money> { val now = if (amount > due) due.coerceAtLeastZero() else amount; return now to amount - now }
 
     /** Per-day totals: man-days (every logged day, including contract-covered), wage cost, distinct workers present. */
     fun dayTotals(facts: List<AttendanceFact>): List<DayTotal> =
