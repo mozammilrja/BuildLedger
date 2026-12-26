@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -362,7 +363,7 @@ fun ReportDateRangeScreen(nav: NavController, vm: ReportsViewModel = hiltViewMod
     val prev = nav.previousBackStackEntry?.savedStateHandle
     val cur = decodeRange(prev?.get<String>(REPORT_RANGE))
     var from by remember { mutableStateOf(cur.from ?: vm.today.minusMonths(3).withDayOfMonth(1)) }
-    var to by remember { mutableStateOf(cur.to ?: vm.today) }
+    var to by rememberSaveable { mutableStateOf(cur.to ?: vm.today) }
     BlScreen("Report date range", subtitle = "Filter statement", onBack = { nav.popBackStack() }, bottomBar = {
         BlButton("All dates", Modifier.weight(1f), style = com.buildledger.core.designsystem.component.BlButtonStyle.SECONDARY) { prev?.set(REPORT_RANGE, ""); nav.popBackStack() }
         BlButton("Apply Range", Modifier.weight(1.4f)) {

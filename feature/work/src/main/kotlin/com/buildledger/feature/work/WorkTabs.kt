@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -257,7 +258,7 @@ fun WorkMaterialsTabScreen(nav: NavController, vm: AccountViewModel = hiltViewMo
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         BlText(l.material?.name ?: "Removed material", BlTheme.type.titleSm, maxLines = 1)
-                        BlText("${IndianFormat.quantity(l.quantity)} $unit" + (l.avgRatePaise?.let { " × ${Money(it.setScale(0, RoundingMode.HALF_UP).longValueExact()).inr()}/$unit" } ?: ""),
+                        BlText("${IndianFormat.quantity(l.quantity)} $unit" + (l.avgRatePaise?.let { " × ${Money(it.setScale(0, RoundingMode.HALF_UP).longValueExact()).inr()}/${IndianFormat.perUnit(unit)}" } ?: ""),
                             BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)
                     }
                     BlText(l.value?.inr() ?: "No rate", BlTheme.type.monoSm, color = if (l.value == null) c.onSurfaceSecondary else c.onSurface)
@@ -276,7 +277,7 @@ private fun MaterialUseSheet(vm: AccountViewModel, onDismiss: () -> Unit) {
     val stock by vm.stock.collectAsStateWithLifecycle()
     var material by remember { mutableStateOf<com.buildledger.core.data.repo.StockLevel?>(null) }
     var qty by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf<LocalDate?>(vm.today) }
+    var date by rememberSaveable { mutableStateOf<LocalDate?>(vm.today) }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     BlBottomSheet("Record material use", onDismiss) {
         SheetBody {

@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -473,7 +474,7 @@ fun MilestonesScreen(nav: NavController, contractId: Long, vm: ExpensesViewModel
     if (adding && ct != null) {
         var title by remember { mutableStateOf("") }
         var amount by remember { mutableStateOf(IndianFormat.rupees((Money(ct.amountPaise) - total).coerceAtLeastZero(), symbol = false).takeIf { Money(ct.amountPaise) > total } ?: "") }
-        var due by remember { mutableStateOf<LocalDate?>(null) }
+        var due by rememberSaveable { mutableStateOf<LocalDate?>(null) }
         BlBottomSheet("Add milestone", { adding = false }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
                 BlTextField(title, { title = it }, label = "Milestone", required = true, placeholder = "e.g. Pressure test & trim")

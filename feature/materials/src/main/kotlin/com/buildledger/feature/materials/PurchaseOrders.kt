@@ -82,7 +82,7 @@ fun CreatePurchaseOrderScreen(nav: NavController, vm: MaterialsViewModel = hiltV
     var material by rememberSaveable { mutableStateOf(prefill ?: 0L) }
     var qty by rememberSaveable { mutableStateOf("") }
     var rate by rememberSaveable { mutableStateOf("") }
-    var expected by remember { mutableStateOf<LocalDate?>(null) }
+    var expected by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     val number = "PO-%03d".format(s.purchases.count { it.isPurchaseOrder || it.billNumber?.startsWith("PO-") == true } + 1)
     val m = s.material(material)
     LaunchedEffect(m?.id) { if (m != null && rate.isBlank()) s.averageRate(m.id)?.let { rate = BigDecimal.valueOf(it.paise, 2).stripTrailingZeros().toPlainString() } }
@@ -106,7 +106,7 @@ fun CreatePurchaseOrderScreen(nav: NavController, vm: MaterialsViewModel = hiltV
             BlTextField(qty, { qty = it }, Modifier.weight(1f), label = "Quantity", required = true, suffix = m?.unit, style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal)
             BlTextField(rate, { rate = it }, Modifier.weight(1f), label = "Agreed rate (₹)", style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal)
         }
-        BlDateField(expected ?: vm.today, { expected = it }, label = "Expected delivery")
+        BlDateField(expected, { expected = it }, label = "Expected delivery")
         BlText("An order adds nothing to stock or cost. Verify the challan on delivery to receive it.", BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary)
     }
 }
@@ -136,7 +136,7 @@ fun VerifyChallanScreen(nav: NavController, purchaseId: Long, vm: MaterialsViewM
         BlCard(Modifier.fillMaxWidth()) {
             BlKeyValue("Supplier", s.supplier(p.supplierId)?.name ?: "—", mono = false)
             BlKeyValue("Ordered Qty", "${q(item.quantity)} ${m?.unit ?: ""}")
-            BlKeyValue("Agreed rate", "${Money(item.ratePaise).inr()} / ${m?.unit ?: ""}")
+            BlKeyValue("Agreed rate", "${Money(item.ratePaise).inr()} / ${IndianFormat.perUnit(m?.unit.orEmpty())}")
             if (p.status != PurchaseStatus.ORDERED) BlKeyValue("Status", p.status.label, mono = false)
         }
         if (p.status == PurchaseStatus.ORDERED) {

@@ -45,7 +45,7 @@ class AdaptiveAndVoiceTest {
     @Inject lateinit var seeder: DemoDataSeeder
     private var project = 0L; private var before = 0L
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-    @Before fun setUp(): Unit = runBlocking { hilt.inject(); before = prefs.current().activeProjectId; prefs.setOnboardingComplete(); project = seeder.seed(); InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(ctx.packageName, android.Manifest.permission.RECORD_AUDIO) }
+    @Before fun setUp(): Unit = runBlocking { hilt.inject(); before = prefs.current().activeProjectId; prefs.setOnboardingComplete(); project = seeder.seed() }
     @After fun tearDown(): Unit = runBlocking { VoiceEngines.current = OnDeviceSpeech; projects.deleteProject(project); prefs.setActiveProject(before); prefs.setVoiceEntry(false); prefs.setEase(simple = false) }
 
     private fun launch(route: String, args: String = "{}") = ActivityScenario.launch<MainActivity>(Intent(ApplicationProvider.getApplicationContext<Context>(), MainActivity::class.java).putExtra("bl_route", route).putExtra("bl_args", args))
@@ -67,6 +67,9 @@ class AdaptiveAndVoiceTest {
         override fun listen(context: Context, partial: (String) -> Unit, done: (String) -> Unit, problem: (SpeechEngine.Problem) -> Unit): () -> Unit { answer(partial, done, problem); return { stopped++ } } }
 
     @Test fun speaking_fillsTheField_andNothingIsSavedByItself() {
+        // An emulator gets the permission by itself. On a phone only its owner gives it; without it this is skipped.
+        if (android.os.Build.HARDWARE in setOf("ranchu", "goldfish")) InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(ctx.packageName, android.Manifest.permission.RECORD_AUDIO)
+        org.junit.Assume.assumeTrue("the microphone permission wasn't given", ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
         runBlocking { prefs.setVoiceEntry(true) }; var tries = 0; val stub = Stub({ p, d, x -> tries++; if (tries == 1) x(SpeechEngine.Problem.NOTHING_HEARD) else if (tries == 2) d("tractor sand") else p("two trips") }); VoiceEngines.current = stub; val n = runBlocking { projects.observeProjects() }
         launch("S092").use { s -> val mic = hasContentDescription("Speak: Expense title"); click(mic); await("Nothing was understood"); click(hasText("Try again")); await("tractor sand"); click(mic); await("two trips"); click(hasText("Use this")); await("tractor sand two trips")
             click(mic); await("Listening"); click(hasText("Cancel")); assertTrue(shown("tractor sand two trips")); assertTrue(stub.stopped >= 3); assertEquals("figures are typed, not spoken", 0, ui.onAllNodes(hasContentDescription("Speak: Amount", substring = true)).fetchSemanticsNodes().size); assertTrue(n.toString().isNotEmpty()); s.close() }

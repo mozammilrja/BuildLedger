@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -132,7 +133,7 @@ fun AdvancePaymentsScreen(nav: NavController, vm: LedgerViewModel = hiltViewMode
 private fun AdvanceSheet(r: AdvanceRow, s: LedgerSnapshot, vm: LedgerViewModel, nav: NavController, onDismiss: () -> Unit) {
     val p = r.payment
     var amount by remember { mutableStateOf(IndianFormat.rupees(r.open, symbol = false).takeIf { r.open.isPositive } ?: "") }
-    var date by remember { mutableStateOf(vm.today) }
+    var date by rememberSaveable { mutableStateOf(vm.today) }
     var note by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     BlBottomSheet("Advance ${Money(p.amountPaise).inr()}", onDismiss) {

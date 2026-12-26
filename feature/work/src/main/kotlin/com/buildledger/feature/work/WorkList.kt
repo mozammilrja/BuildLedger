@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -120,7 +121,7 @@ internal fun pricingLine(a: WorkAccountEntity, s: AccountSummary?, inputs: Accou
 @Composable
 fun AllConstructionWorkScreen(nav: NavController, vm: WorkListViewModel = hiltViewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
-    var filter by remember { mutableIntStateOf(0) }
+    var filter by rememberSaveable { mutableIntStateOf(0) }
     val s = st
     val groups = s?.rows?.map { groupShort(it.category?.groupName ?: "Other work") }?.distinct()?.sortedBy { g ->
         BuildLedgerDatabase.CATEGORY_GROUPS.map(::groupShort).indexOf(g).let { if (it < 0) 99 else it }

@@ -55,6 +55,14 @@ object IndianFormat {
         return sign + groupDigits(intPart) + if (frac.isNotEmpty()) ".$frac" else ""
     }
 
+    /** The unit after a price: "bags" are bought at ₹390 / bag. Abbreviations and units without a plural stay as they are. */
+    fun perUnit(unit: String): String = when {
+        unit.lowercase() in setOf("nos", "pcs", "cbs") || unit.endsWith("ss") -> unit
+        unit.endsWith("xes") -> unit.dropLast(2)
+        unit.endsWith("s") && unit.length > 3 -> unit.dropLast(1)
+        else -> unit
+    }
+
     fun date(date: LocalDate): String = date.format(dateFormat)
     fun date(epochDay: Long): String = date(LocalDate.ofEpochDay(epochDay))
     fun shortDate(date: LocalDate): String = date.format(shortDate)

@@ -13,10 +13,15 @@ enum class TopLevel(val label: String, val icon: String, val route: Any) {
 }
 
 /** Switches bottom-nav tab, restoring that tab's back stack (standard multi-back-stack behaviour). */
-fun NavController.navigateTopLevel(top: TopLevel) = navigate(top.route) {
-    popUpTo(graph.findStartDestination().id) { saveState = true }
-    launchSingleTop = true
-    restoreState = true
+fun NavController.navigateTopLevel(top: TopLevel) {
+    // Home lies under everything else: going there means leaving what is on top of it. Restoring "the state of Home" instead would bring back exactly the
+    // screen being left when it was opened from Home itself (Attend, View all), so the Home tab seemed to do nothing (up to 2.0.0).
+    if (top == TopLevel.HOME) { if (!popBackStack(top.route, inclusive = false, saveState = true)) navigate(top.route) { popUpTo(graph.findStartDestination().id); launchSingleTop = true }; return }
+    navigate(top.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
 }
 
 /** Navigates and removes the current screen (e.g. after saving a form, go to the created record's detail). */

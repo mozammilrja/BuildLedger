@@ -343,14 +343,16 @@ fun AddReminderScreen(nav: NavController, reminderId: Long, vm: SettingsViewMode
     var existing by remember { mutableStateOf<ReminderEntity?>(null) }
     var title by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
-    var date by remember { mutableStateOf(vm.today) }
+    var date by rememberSaveable { mutableStateOf(vm.today) }
     var time by rememberSaveable { mutableStateOf("09:00") }
     var repeat by rememberSaveable { mutableStateOf(ReminderRepeat.NONE) }
     var notify by rememberSaveable { mutableStateOf(true) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var loaded by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(reminderId) {
         if (reminderId > 0) vm.reminder(reminderId)?.let { r ->
-            existing = r; title = r.title; notes = r.notes; repeat = r.repeat; notify = r.notify
+            existing = r; if (loaded) return@let; loaded = true   // what was changed on this screen meanwhile stays
+            title = r.title; notes = r.notes; repeat = r.repeat; notify = r.notify
             val at = Instant.ofEpochMilli(r.dueAt).atZone(ZoneId.systemDefault()); date = at.toLocalDate(); time = "%02d:%02d".format(at.hour, at.minute)
         }
     }
@@ -482,12 +484,13 @@ fun StorageScreen(nav: NavController, vm: SettingsViewModel = hiltViewModel()) {
 fun AboutScreen(nav: NavController) {
     val context = LocalContext.current
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0.0" }
+    val online = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions }.getOrNull().orEmpty().contains(Manifest.permission.INTERNET) }
     val licences = remember { runCatching { context.assets.list("licenses")?.sorted() }.getOrNull().orEmpty() }
     var open by remember { mutableStateOf<String?>(null) }
     BlScreen("About BuildLedger", subtitle = "Every work. Every rupee.", onBack = { nav.popBackStack() }) {
         BlCard(Modifier.fillMaxWidth()) {
             BlText("BuildLedger v$version", BlTheme.type.titleMd)
-            BlText("100% offline personal construction management for Android 12–17. Zero cloud servers, zero subscriptions, no account and no internet permission. The ledger database is encrypted on this phone. Photos and documents are protected by Android’s own storage encryption, and are encrypted inside backups.",
+            BlText(androidx.compose.ui.res.stringResource(if (online) R.string.about_google else R.string.about_offline),
                 BlTheme.type.bodyMd, color = BlTheme.colors.onSurfaceSecondary)
         }
         BlOverline("Open-source licences")

@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -384,7 +385,7 @@ fun QuickAddMenu(nav: NavController, vm: DashboardViewModel = hiltViewModel()) {
 @Composable
 fun ActivityFeed(nav: NavController, vm: DashboardViewModel = hiltViewModel()) {
     val all by vm.activity.collectAsStateWithLifecycle(emptyList())
-    var filter by remember { mutableIntStateOf(0) }
+    var filter by rememberSaveable { mutableIntStateOf(0) }
     val filters = listOf("All", "Payments", "Attendance", "Materials")
     val types = listOf(emptySet(), setOf("payment", "expense", "reconciliation"), setOf("attendance", "worker"), setOf("material", "purchase", "supplier"))
     val items = all.filter { filter == 0 || it.entityType in types[filter] }

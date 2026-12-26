@@ -200,7 +200,7 @@ fun <T> BlDropdown(
                 items(options) { o ->
                     val sel = o == selected
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 52.dp).blClickable(role = Role.RadioButton) { onSelect(o); open = false }
+                        Modifier.fillMaxWidth().heightIn(min = 52.dp).blClickable(role = Role.RadioButton, selected = sel) { onSelect(o); open = false }
                             .padding(horizontal = BlSpace.page),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -260,7 +260,7 @@ fun BlSwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, mo
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { BlIcon(icon, size = 20.dp, tint = c.onSurfaceSecondary); Spacer(Modifier.width(BlSpace.md)) }
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = BlSpace.md)) {
             BlText(title, BlTheme.type.titleSm.copy(fontSize = 14.sp))
             if (subtitle != null) BlText(subtitle, BlTheme.type.bodySm, color = c.onSurfaceSecondary)
         }

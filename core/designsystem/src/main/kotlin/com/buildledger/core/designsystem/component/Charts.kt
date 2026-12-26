@@ -140,8 +140,7 @@ fun BlAttendanceToggle(selected: AttendanceStatus?, onSelect: (AttendanceStatus)
             val shape = RoundedCornerShape(BlRadius.default)
             Box(
                 Modifier.weight(1f).heightIn(min = 40.dp).clip(shape).background(bg, shape)
-                    .blClickable(role = Role.RadioButton) { onSelect(status) }
-                    .semantics { contentDescription = "$label${if (sel) ", selected" else ""}" },
+                    .blClickable(role = Role.RadioButton, selected = sel) { onSelect(status) },
                 contentAlignment = Alignment.Center,
             ) { BlText(label, BlTheme.type.labelMd.copy(fontSize = BlTheme.type.labelMd.fontSize * 1.05f), color = fg, maxLines = 1) }
         }

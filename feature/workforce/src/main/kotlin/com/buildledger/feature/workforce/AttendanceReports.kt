@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,9 +78,9 @@ fun roleBreakdown(facts: List<AttendanceFact>): String = facts.groupBy { it.role
 fun AttendanceCalendarScreen(nav: NavController, workerId: Long, vm: WorkforceViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
-    var month by remember { mutableStateOf(YearMonth.from(vm.today)) }
-    var selected by remember { mutableLongStateOf(vm.today.toEpochDay()) }
-    var who by remember { mutableLongStateOf(workerId) }
+    var month by rememberSaveable { mutableStateOf(YearMonth.from(vm.today)) }
+    var selected by rememberSaveable { mutableLongStateOf(vm.today.toEpochDay()) }
+    var who by rememberSaveable { mutableLongStateOf(workerId) }
     LaunchedEffect(s.loaded, s.project?.id, s.finance.ledger.attendance.isEmpty()) {
         if (s.loaded && s.project != null && s.finance.ledger.attendance.isEmpty()) {
             nav.navigate(S069AttendanceEmptyState(vm.today.toEpochDay())) { popUpTo<S059AttendanceCalendarView> { inclusive = true } }

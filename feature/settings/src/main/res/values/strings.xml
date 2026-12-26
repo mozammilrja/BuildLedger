@@ -175,4 +175,6 @@
     <string name="rc_net">Net difference</string>
     <string name="rc_note">Coming from an older BuildLedger? Open it next to this one and compare the project totals. Keep the old app until you are sure.</string>
     <string name="rc_done">Done</string>
+    <string name="about_offline">Personal construction management for Android 12 to 17 that works completely offline: no cloud, no subscription, no account and no internet permission. Your ledger, photos and documents are encrypted on this phone, and so are backups.</string>
+    <string name="about_google">Personal construction management for Android 12 to 17 that works offline, without an account or a subscription. Your ledger, photos and documents are encrypted on this phone, and so are backups. The internet is used only if you connect your own Google account: for encrypted copies in your own Drive.</string>
 </resources>

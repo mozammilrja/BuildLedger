@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -501,8 +502,8 @@ fun monthCells(month: YearMonth, cell: (LocalDate) -> CalendarDay): List<Calenda
 fun AttendanceDatePicker(nav: NavController, epochDay: Long, vm: WorkforceViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val today = vm.today
-    var picked by remember { mutableStateOf(if (epochDay < 0) today else LocalDate.ofEpochDay(epochDay).coerceAtMost(today)) }
-    var month by remember { mutableStateOf(YearMonth.from(picked)) }
+    var picked by rememberSaveable { mutableStateOf(if (epochDay < 0) today else LocalDate.ofEpochDay(epochDay).coerceAtMost(today)) }
+    var month by rememberSaveable { mutableStateOf(YearMonth.from(picked)) }
     val c = BlTheme.colors
     val marked = remember(s.facts) { s.facts.map { it.epochDay }.toSet() }
     DialogFrame(onDismiss = { nav.popBackStack() }) {

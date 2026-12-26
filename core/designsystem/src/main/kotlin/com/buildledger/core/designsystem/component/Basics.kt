@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -73,8 +74,9 @@ fun BlIcon(name: String, modifier: Modifier = Modifier, size: Dp = 20.dp, tint: 
 }
 
 /** Clickable with the standard ripple, a minimum 48dp target and button semantics. */
-fun Modifier.blClickable(enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit): Modifier = this.then(
-    Modifier.clickable(enabled = enabled, role = role, onClick = onClick),
+fun Modifier.blClickable(enabled: Boolean = true, role: Role = Role.Button, selected: Boolean? = null, onClick: () -> Unit): Modifier = this.then(
+    // One of several choices: screen readers say whether it is the chosen one, which otherwise only the colour shows.
+    if (selected != null) Modifier.selectable(selected = selected, enabled = enabled, role = role, onClick = onClick) else Modifier.clickable(enabled = enabled, role = role, onClick = onClick),
 )
 
 @Composable
@@ -239,7 +241,7 @@ fun BlChip(text: String, selected: Boolean, modifier: Modifier = Modifier, icon:
         modifier.heightIn(min = 36.dp).clip(shape)
             .background(if (selected) c.selected else c.surface, shape)
             .border(1.dp, if (selected) c.selected else c.border, shape)
-            .blClickable(role = Role.Tab, onClick = onClick)
+            .blClickable(role = Role.Tab, selected = selected, onClick = onClick)
             .padding(horizontal = BlSpace.md, vertical = BlSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -260,7 +262,7 @@ fun <T> BlSegmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -
             val shape = RoundedCornerShape(BlRadius.default)
             Box(
                 Modifier.weight(1f).height(height).clip(shape).background(if (sel) selBg else c.surface, shape)
-                    .border(1.dp, if (sel) selBg else c.border, shape).blClickable(role = Role.RadioButton) { onSelect(value) },
+                    .border(1.dp, if (sel) selBg else c.border, shape).blClickable(role = Role.RadioButton, selected = sel) { onSelect(value) },
                 contentAlignment = Alignment.Center,
             ) { BlText(label, BlTheme.type.labelMd.copy(fontSize = 13.sp), color = if (sel) selFg else c.onSurface, maxLines = 1) }
         }

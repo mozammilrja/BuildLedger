@@ -402,7 +402,7 @@ fun ReviewOcrScreen(nav: NavController, attachmentId: Long, vm: ImportViewModel 
     val snack = remember { SnackbarHostState() }; Messages(vm, snack)
     val f = fields
     var vendor by rememberSaveable { mutableStateOf(f?.vendor?.value.orEmpty()) }
-    var date by remember { mutableStateOf(f?.date?.value?.takeIf { !it.isAfter(vm.today) } ?: vm.today) }
+    var date by rememberSaveable { mutableStateOf(f?.date?.value?.takeIf { !it.isAfter(vm.today) } ?: vm.today) }
     var total by rememberSaveable { mutableStateOf(f?.total?.value?.let { java.math.BigDecimal.valueOf(it.paise, 2).stripTrailingZeros().toPlainString() }.orEmpty()) }
     var number by rememberSaveable { mutableStateOf(f?.billNumber?.value.orEmpty()) }
     var title by rememberSaveable { mutableStateOf(f?.items?.firstOrNull()?.first ?: "") }

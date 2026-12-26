@@ -184,7 +184,7 @@ private fun ReleaseSheet(vm: RetentionViewModel, row: HoldbackRow, onDone: () ->
     var full by rememberSaveable { mutableStateOf(true) }
     var amount by rememberSaveable { mutableStateOf(IndianFormat.rupees(row.remaining, symbol = false)) }
     var note by rememberSaveable { mutableStateOf("") }
-    var date by remember { mutableStateOf(vm.today) }
+    var date by rememberSaveable { mutableStateOf(vm.today) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -227,7 +227,7 @@ private fun HoldSheet(vm: RetentionViewModel, s: RetentionState, onDone: () -> U
     var account by remember { mutableStateOf<WorkAccountEntity?>(null) }
     var amount by rememberSaveable { mutableStateOf("") }
     var reason by rememberSaveable { mutableStateOf("") }
-    var date by remember { mutableStateOf(vm.today) }
+    var date by rememberSaveable { mutableStateOf(vm.today) }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val contract = account?.let { a -> s.finance?.ledger?.contracts?.firstOrNull { it.workAccountId == a.id } }
     BlBottomSheet("Hold back retention", onDismiss = onDone) {

@@ -435,9 +435,11 @@ fun AddTileRoomScreen(nav: NavController, entryId: Long, vm: TilesViewModel = hi
         m["roomName"]?.let { roomName = it }; m["roomId"]?.toLongOrNull()?.let { roomId = it }
         nav.currentBackStackEntry?.savedStateHandle?.set("calc.prefill", null)
     }
+    var loaded by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(entryId) {
         if (entryId > 0) vm.entry(entryId)?.let { e ->
-            original = e; roomName = e.roomName; roomId = e.roomId; area = e.areaSqFt.toPlainString(); wastage = e.wastagePercent.stripTrailingZeros().toPlainString()
+            original = e; if (loaded) return@let; loaded = true   // what was changed on this screen meanwhile stays
+            roomName = e.roomName; roomId = e.roomId; area = e.areaSqFt.toPlainString(); wastage = e.wastagePercent.stripTrailingZeros().toPlainString()
             labour = if (e.laborRatePerSqFtPaise > 0) IndianFormat.rupees(Money(e.laborRatePerSqFtPaise), symbol = false) else ""; surface = e.surface; tileId = e.tileId; status = e.status
         }
     }
@@ -657,7 +659,7 @@ fun TileDeliveryScreen(nav: NavController, vm: TilesViewModel = hiltViewModel())
     addFor?.let { t ->
         var batch by remember { mutableStateOf("") }; var shade by remember { mutableStateOf("") }
         var received by remember { mutableStateOf("") }; var brokenBoxes by remember { mutableStateOf("0") }; var brokenPcs by remember { mutableStateOf("0") }
-        var date by remember { mutableStateOf(vm.today) }; var note by remember { mutableStateOf("") }; var err by remember { mutableStateOf<String?>(null) }
+        var date by rememberSaveable { mutableStateOf(vm.today) }; var note by remember { mutableStateOf("") }; var err by remember { mutableStateOf<String?>(null) }
         BlBottomSheet("Log delivery lot — ${t.name}", onDismiss = { addFor = null }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {

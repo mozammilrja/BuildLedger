@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -296,7 +297,7 @@ fun WorkOverviewScreen(nav: NavController, vm: AccountViewModel = hiltViewModel(
         Column {
             listOf(WorkAccountStatus.ACTIVE, WorkAccountStatus.PAUSED, WorkAccountStatus.COMPLETED).forEach { status ->
                 val sel = s.account.archivedAt == null && s.account.status == status
-                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).blClickable(role = Role.RadioButton) { vm.setStatus(status); statusSheet = false }
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).blClickable(role = Role.RadioButton, selected = sel) { vm.setStatus(status); statusSheet = false }
                     .padding(horizontal = BlSpace.page), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         BlText(status.label, BlTheme.type.bodyMd)
@@ -320,7 +321,7 @@ fun WorkOverviewScreen(nav: NavController, vm: AccountViewModel = hiltViewModel(
 private fun ExtraWorkSheet(vm: AccountViewModel, onDismiss: () -> Unit) {
     var title by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf<LocalDate?>(vm.today) }
+    var date by rememberSaveable { mutableStateOf<LocalDate?>(vm.today) }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     BlBottomSheet("Add extra work", onDismiss) {
         SheetBody {

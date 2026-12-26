@@ -157,7 +157,7 @@ fun SupplierPaymentScreen(nav: NavController, supplierId: Long, vm: MaterialsVie
     val due = s.supplierSummary(supplierId)?.outstanding ?: Money.ZERO
     var amount by rememberSaveable { mutableStateOf("") }
     var mode by rememberSaveable { mutableStateOf(PaymentMode.UPI) }
-    var date by remember { mutableStateOf(vm.today) }
+    var date by rememberSaveable { mutableStateOf(vm.today) }
     var ref by rememberSaveable { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     BlScreen("Supplier payment", subtitle = sup?.name, onBack = { nav.popBackStack() }, snackbar = snack, bottomBar = {
@@ -203,7 +203,7 @@ fun RateComparisonScreen(nav: NavController, vm: MaterialsViewModel = hiltViewMo
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), borderColor = if (lowest && quotes.size > 1) c.success else c.border) {
                 Row {
                     BlText(s.supplier(sid)?.name ?: "Supplier", BlTheme.type.titleMd, Modifier.weight(1f))
-                    BlText("${rate.inr()} / ${m?.unit ?: ""}", BlTheme.type.monoMd)
+                    BlText("${rate.inr()} / ${IndianFormat.perUnit(m?.unit.orEmpty())}", BlTheme.type.monoMd)
                 }
                 Row {
                     BlText("Last ${IndianFormat.date(day)} • $count bill${if (count == 1) "" else "s"}", BlTheme.type.bodySm, Modifier.weight(1f), color = c.onSurfaceSecondary)

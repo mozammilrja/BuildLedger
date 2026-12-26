@@ -428,7 +428,7 @@ private fun DocumentSheet(a: AttachmentEntity, d: DocumentEntity?, s: VaultState
     var number by remember { mutableStateOf(d?.documentNumber ?: "") }
     var party by remember { mutableStateOf(d?.partyName ?: "") }
     var amount by remember { mutableStateOf(d?.amountPaise?.let { java.math.BigDecimal.valueOf(it, 2).stripTrailingZeros().toPlainString() } ?: "") }
-    var date by remember { mutableStateOf(d?.epochDay?.let(LocalDate::ofEpochDay) ?: a.day()) }
+    var date by rememberSaveable { mutableStateOf(d?.epochDay?.let(LocalDate::ofEpochDay) ?: a.day()) }
     var revision by remember { mutableStateOf(d?.revision ?: "") }
     var signed by remember { mutableStateOf(d?.signed ?: false) }
     var notes by remember { mutableStateOf(d?.notes ?: "") }
@@ -478,7 +478,7 @@ fun AttachDocumentScreen(nav: NavController, vm: VaultViewModel = hiltViewModel(
     var uri by rememberSaveable { mutableStateOf<String?>(null) }
     var title by rememberSaveable { mutableStateOf("") }; var number by rememberSaveable { mutableStateOf("") }; var party by rememberSaveable { mutableStateOf("") }
     var amount by rememberSaveable { mutableStateOf("") }; var revision by rememberSaveable { mutableStateOf("") }; var signed by rememberSaveable { mutableStateOf(false) }
-    var notes by rememberSaveable { mutableStateOf("") }; var date by remember { mutableStateOf(vm.today) }
+    var notes by rememberSaveable { mutableStateOf("") }; var date by rememberSaveable { mutableStateOf(vm.today) }
     var account by rememberSaveable { mutableStateOf<Long?>(null) }
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
@@ -672,8 +672,8 @@ fun VaultFilterScreen(nav: NavController, vm: VaultViewModel = hiltViewModel()) 
     val prev = nav.previousBackStackEntry?.savedStateHandle
     val cur = VaultFilter.decode(prev?.get<String>(VAULT_FILTER))
     var stage by remember { mutableStateOf(cur.stage) }
-    var from by remember { mutableStateOf(cur.from?.let(LocalDate::ofEpochDay)) }
-    var to by remember { mutableStateOf(cur.to?.let(LocalDate::ofEpochDay)) }
+    var from by rememberSaveable { mutableStateOf(cur.from?.let(LocalDate::ofEpochDay)) }
+    var to by rememberSaveable { mutableStateOf(cur.to?.let(LocalDate::ofEpochDay)) }
     val stages = (PHOTO_STAGES + s.photos.flatMap { it.tags.split(',') }.map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("Account ") }).distinct()
     BlScreen("Filter vault", subtitle = "By stage & date", onBack = { nav.popBackStack() }, bottomBar = {
         BlButton("Reset", Modifier.weight(1f), style = BlButtonStyle.SECONDARY) { prev?.set(VAULT_FILTER, ""); nav.popBackStack() }

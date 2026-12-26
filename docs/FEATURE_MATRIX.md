@@ -21,8 +21,8 @@
 | 14 | Reports | 20 reports; PDF, Excel, CSV, JSON, text, PNG, JPEG | |
 | 15 | Open source | GPL-3.0-or-later with a permission for the Google libraries, contributor files, CI, clean export, original icon | Build without ML Kit (F-Droid) |
 | 16 | Database | 79 tables, foreign keys, migrations 1 to 12 tested, audit log, permanent ids | |
-| 17 | Tests | 359 computer and 116 device tests, among them accessibility of every screen and random sync histories | Real account, real phone, screenshot comparison |
+| 17 | Tests | 346 computer and 128 device tests per edition, among them accessibility of every screen and random sync histories | Real account, real phone, screenshot comparison |
 | 18 | Performance | Large-data and scroll measurements on the emulator | Phone measurements, baseline profile |
-| 19 | Release | 1.0.0, 1.1.0, 1.2.0 signed and unchanged; 2.0.0 candidate packaged | Signing password |
+| 19 | Release | 1.0.0, 1.1.0, 1.2.0 signed and unchanged; 2.0.0 packaged for both editions with a new key | A phone, the real Google account |
 
 **Languages:** English only, settled by the owner on 25/12/2026. No translations are built; new texts go into string resources so languages can be added later.

@@ -4,8 +4,11 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
+import android.speech.RecognitionSupport
+import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -56,9 +59,20 @@ object OnDeviceSpeech : SpeechEngine {
             override fun onError(e: Int) = finish { problem(when (e) { SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> SpeechEngine.Problem.NOTHING_HEARD; SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> SpeechEngine.Problem.NO_LANGUAGE; SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> SpeechEngine.Problem.BUSY; else -> SpeechEngine.Problem.OTHER }) }
             override fun onReadyForSpeech(b: Bundle?) = Unit; override fun onBeginningOfSpeech() = Unit; override fun onRmsChanged(v: Float) = Unit; override fun onBufferReceived(b: ByteArray?) = Unit; override fun onEndOfSpeech() = Unit; override fun onEvent(t: Int, b: Bundle?) = Unit
         })
-        r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN").putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true))
+        fun ask(language: String) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, language).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        // Which English is on this phone? Asking for another one than that fails, although the phone could listen.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) r.startListening(ask(ENGLISH.first()))
+        else r.checkRecognitionSupport(ask(ENGLISH.first()), context.mainExecutor, object : RecognitionSupportCallback {
+            override fun onSupportResult(s: RecognitionSupport) { if (!over) english(s.installedOnDeviceLanguages)?.let { r.startListening(ask(it)) } ?: finish { problem(SpeechEngine.Problem.NO_LANGUAGE) } }
+            override fun onError(e: Int) { if (!over) r.startListening(ask(ENGLISH.first())) }
+        })
         return { finish { } }
     }
+
+    private val ENGLISH = listOf("en-IN", "en-GB", "en-US")
+    /** The English to listen in: Indian English if it is there, else British or American, else whichever is installed; null when none is. */
+    fun english(installed: List<String>): String? = ENGLISH.firstNotNullOfOrNull { want -> installed.firstOrNull { plain(it) == want.lowercase() } } ?: installed.firstOrNull { plain(it) == "en" || plain(it).startsWith("en-") }
+    private fun plain(language: String) = language.replace('_', '-').lowercase()
 }
 
 /** Gives every text field a microphone while [on]. Asks for the microphone only when one is tapped. */

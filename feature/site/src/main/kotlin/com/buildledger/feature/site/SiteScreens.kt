@@ -311,7 +311,7 @@ fun AddDiaryEntryScreen(nav: NavController, logId: Long, vm: SiteViewModel = hil
     val snack = remember { SnackbarHostState() }; Messages(vm, snack)
     val existing = if (logId > 0) s.log(logId) else null
     var loaded by rememberSaveable { mutableStateOf(logId == 0L) }
-    var date by remember { mutableStateOf(vm.today) }
+    var date by rememberSaveable { mutableStateOf(vm.today) }
     var stage by rememberSaveable { mutableStateOf("") }
     var summary by rememberSaveable { mutableStateOf("") }
     var weather by rememberSaveable { mutableStateOf("") }
@@ -415,7 +415,7 @@ fun CuringTrackerScreen(nav: NavController, vm: SiteViewModel = hiltViewModel())
         }
     }
     if (adding) {
-        var element by remember { mutableStateOf("") }; var cast by remember { mutableStateOf(vm.today) }; var days by remember { mutableStateOf("7") }; var notes by remember { mutableStateOf("Morning + Evening") }
+        var element by remember { mutableStateOf("") }; var cast by rememberSaveable { mutableStateOf(vm.today) }; var days by remember { mutableStateOf("7") }; var notes by remember { mutableStateOf("Morning + Evening") }
         BlBottomSheet("Add curing schedule", onDismiss = { adding = false }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
                 BlTextField(element, { element = it }, label = "Element", required = true, placeholder = "e.g. North Corridor Plaster")
@@ -503,7 +503,7 @@ fun ReportSnagScreen(nav: NavController, issueId: Long, vm: SiteViewModel = hilt
     var description by rememberSaveable { mutableStateOf("") }
     var severity by rememberSaveable { mutableStateOf(IssueSeverity.MEDIUM) }
     var status by rememberSaveable { mutableStateOf(IssueStatus.OPEN) }
-    var due by remember { mutableStateOf<LocalDate?>(null) }
+    var due by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     LaunchedEffect(existing) {
         if (existing != null && !loaded) {
             title = existing.title; account = existing.workAccountId; assignee = existing.assignee; location = existing.location; description = existing.description
@@ -528,6 +528,6 @@ fun ReportSnagScreen(nav: NavController, issueId: Long, vm: SiteViewModel = hilt
             BlDropdown(IssueSeverity.entries, severity, { it.label }, { severity = it }, Modifier.weight(1f), fieldLabel = "Severity")
             BlDropdown(IssueStatus.entries, status, { it.label }, { status = it }, Modifier.weight(1f), fieldLabel = "Status")
         }
-        BlDateField(due ?: vm.today, { due = it }, label = "Fix by")
+        BlDateField(due, { due = it }, label = "Fix by")
     }
 }

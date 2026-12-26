@@ -115,7 +115,7 @@ fun AddVariationOrderScreen(nav: NavController, accountId: Long, vm: ExpensesVie
     var amount by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
     var approved by rememberSaveable { mutableStateOf(true) }
-    var date by remember { mutableStateOf(vm.today) }
+    var date by rememberSaveable { mutableStateOf(vm.today) }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var saving by remember { mutableStateOf(false) }
     val accounts = s.finance.activeWorkAccounts.map { it.first }

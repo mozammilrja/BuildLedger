@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -323,7 +324,7 @@ fun WorkerRateHistoryScreen(nav: NavController, workerId: Long, vm: WorkforceVie
         var daily by remember { mutableStateOf(current?.let { IndianFormat.rupees(Money(it.dailyRatePaise), symbol = false) } ?: "") }
         var hourly by remember { mutableStateOf(current?.hourlyRatePaise?.takeIf { it > 0 }?.let { IndianFormat.rupees(Money(it), symbol = false) } ?: "") }
         var ot by remember { mutableStateOf(current?.overtimeRatePerHourPaise?.takeIf { it > 0 }?.let { IndianFormat.rupees(Money(it), symbol = false) } ?: "") }
-        var from by remember { mutableStateOf(rvm.today) }
+        var from by rememberSaveable { mutableStateOf(rvm.today) }
         var reason by remember { mutableStateOf("") }
         BlBottomSheet("New daily rate", onDismiss = { sheet = false }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {

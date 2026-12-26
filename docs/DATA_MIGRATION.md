@@ -1,5 +1,7 @@
 # Moving to BuildLedger 2.0.0
 
+A list to tick off, with a table for your figures: `MIGRATION_RUNBOOK.md`.
+
 2.0.0 is signed with a **new key**, because the password of the old one is lost. Android never lets an app with another key update an installed one. So 2.0.0 is a separate app, with its own id
 and name: it installs **beside** your current app, and you carry your records over once, with an encrypted backup. Nothing in this guide changes or removes the old app.
 
@@ -21,7 +23,7 @@ and name: it installs **beside** your current app, and you carry your records ov
 
 ## 2. In BuildLedger 2
 1. Install it (`release/INSTALL.md`). Both icons are there now.
-2. Skip the introduction → Restore Local Backup → choose the file → enter the password → Restart now.
+2. Skip the introduction → Restore Local Backup (or More → App Settings → Local Backup & Restore) → choose the file → enter the password → Restart now.
 3. Nothing is replaced before the whole file was checked: encryption, a checksum of the database, settings and every photo, the database's structure and links. A wrong password or a damaged
    file changes nothing.
 
@@ -47,6 +49,6 @@ Enter new records only in BuildLedger 2. Keep the old app for some weeks. Removi
 | The backup of 1.2.0 with the recovery key instead of the password | the same |
 | A backup of the app as it was on 24/12/2026 (database version 3) | all records, the exact Sharma figures |
 | Wrong password, one changed byte, cut-off file | refused, nothing changed |
-| **The signed 1.2.0 APK beside the 2.0.0 production app on the emulator, through the screens** | both run side by side; 271 records and 3 files the same; Sharma Residence ₹2,81,835 / ₹2,63,800 / ₹25,085 / ₹7,050 / ₹18,035 in both; the old app unchanged |
+| **The signed 1.2.0 APK beside the signed 2.0.0 APK on the emulator, through the screens** | both run side by side; 271 records and 3 files the same; Sharma Residence ₹2,81,835 / ₹2,63,800 / ₹25,085 / ₹7,050 / ₹18,035 in both; the old app unchanged |
 
 Not done: anything with real records or on a phone. That needs the owner's approval.

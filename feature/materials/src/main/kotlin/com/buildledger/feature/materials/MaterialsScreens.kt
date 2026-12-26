@@ -190,7 +190,7 @@ fun MaterialDetailScreen(nav: NavController, materialId: Long, vm: MaterialsView
             Row(verticalAlignment = Alignment.Bottom) {
                 BlText(q(st?.stock ?: BigDecimal.ZERO), BlTheme.type.displayLgMobile); Spacer(Modifier.width(BlSpace.sm)); BlText(m.unit, BlTheme.type.titleSm)
             }
-            BlText(listOfNotNull(avg?.let { "Avg Rate: ${it.inr()}/${m.unit}" }, avg?.let { "Stock Value: ${it.times(st?.stock ?: BigDecimal.ZERO).inr()}" }).joinToString(" • ").ifBlank { "No delivered purchases yet" },
+            BlText(listOfNotNull(avg?.let { "Avg Rate: ${it.inr()}/${IndianFormat.perUnit(m.unit)}" }, avg?.let { "Stock Value: ${it.times(st?.stock ?: BigDecimal.ZERO).inr()}" }).joinToString(" • ").ifBlank { "No delivered purchases yet" },
                 BlTheme.type.monoSm, color = c.onSurfaceSecondary)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
@@ -286,7 +286,7 @@ fun RecordConsumptionScreen(nav: NavController, materialId: Long, vm: MaterialsV
     var material by rememberSaveable { mutableStateOf(materialId) }
     var qty by rememberSaveable { mutableStateOf("") }
     var account by rememberSaveable { mutableStateOf<Long?>(null) }
-    var date by remember { mutableStateOf(vm.today) }
+    var date by rememberSaveable { mutableStateOf(vm.today) }
     var note by rememberSaveable { mutableStateOf("") }
     val st = s.stockOf(material)
     BlScreen("Record site usage", subtitle = "Stock Out", onBack = { nav.popBackStack() }, snackbar = snack, bottomBar = {
