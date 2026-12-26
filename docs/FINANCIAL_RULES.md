@@ -76,7 +76,7 @@ Everything is worked out from the ledger; nothing is stored for it, and nothing 
   On work with an agreed price the days are shown for reference and cost nothing extra.
 - **Material counts here when it is used for the work.** What was bought for the work costs what its bill says, with the transport on it and with what arrived broken, whatever the same material costs elsewhere or later. What came out of the
   store costs the average of the other bills. In the totals of the project it counts once, when it is bought. So the categories together are not the cost of the house: what is still in the store is missing.
-- **Bought for a work (179):** one step records the bill on the supplier's account, the delivery, and its use for the work. The bill counts once.
+- **Bought for a work (179):** one step records the bill on the supplier's account, the delivery, and its use for the work. The bill counts once. A bill with several materials names the work for each; the transport on it is divided by their cost.
 - **Correcting a purchase (299)** replaces its lines and their stock entries, and its use for the work with them, all in one step or not at all; nothing counts twice. **Taking it back** makes it no cost, no debt and no stock; it stays in the list as
   cancelled. Both write what it was before into the history. They are refused if more would then be used than was bought, or if an expense belongs to the purchase, which would drop out of every total.
 - **Left over:** material goes back into the store (298, 182), never more than was used. It no longer counts for the work; the total of the project stays, because it was paid for.

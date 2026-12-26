@@ -2,7 +2,10 @@ package com.buildledger.app
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -22,7 +25,9 @@ import com.buildledger.core.model.Money
 import com.buildledger.core.navigation.S182StockMovementLog
 import com.buildledger.core.navigation.S184SupplierDetail
 import com.buildledger.core.navigation.S187PurchaseOrders
+import com.buildledger.core.navigation.S189VerifyDeliveryChallan
 import com.buildledger.core.navigation.S298WorkCategory
+import com.buildledger.core.navigation.S299Purchase
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.flow.first
@@ -61,6 +66,12 @@ class PurchaseTest {
         val all = ui.onAllNodes(m); val last = all[all.fetchSemanticsNodes().lastIndex]; runCatching { last.performScrollTo() }; last.performSemanticsAction(SemanticsActions.OnClick); ui.waitForIdle() }
     private fun type(field: String, v: String) { val m = hasSetTextAction() and hasContentDescription(field); ui.waitUntil("field: $field", 8_000) { ui.onAllNodes(m).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }; ui.onNode(m).performTextReplacement(v) }
 
+    /** Opens the selection right below the label [field] and takes [option]. */
+    private fun choose(field: String, option: String) { val label = hasText(field) or hasText("$field *"); val list = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList)
+        ui.waitUntil("selection: $field", 8_000) { ui.onAllNodes(label, useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        val top = ui.onAllNodes(label, useUnmergedTree = true).fetchSemanticsNodes().maxOf { it.positionInRoot.y }; val at = ui.onAllNodes(list).fetchSemanticsNodes().withIndex().filter { it.value.positionInRoot.y >= top }.minBy { it.value.positionInRoot.y }.index
+        ui.onAllNodes(list)[at].performSemanticsAction(SemanticsActions.OnClick); ui.waitForIdle(); press(option) }
+
     @Test fun fromTheWork_corrected_someBackInTheStore_andOneTakenBack() {
         val before = cost()
         open(S298WorkCategory::class).use {
@@ -74,6 +85,20 @@ class PurchaseTest {
             press("Wall tiles 300×450"); press("Bought for this work"); see("₹18,600"); press("Take back"); see("Take this purchase back?"); press("Take back"); see("It is no cost, no debt and no stock"); gone("Correct"); press("Back"); find("₹27,120"); find("Tile adhesive 20 kg"); gone("Wall tiles 300×450")
         }
         assertEquals("each change once, and what went back into the store is still paid for", before - Money.rupees(4_400 + 18_600), cost())
+    }
+
+    /** One paper bill with two materials, and an order with two that comes in part. */
+    @Test fun severalMaterials_onOneBill_andInOneOrder() {
+        val before = cost()
+        open(S299Purchase::class).use {
+            see("24 box at ₹850"); press("Another material on this bill"); see("On the bill of Sample: Gupta Building Materials"); choose("Material", "Cement (bags)"); type("Quantity", "4"); type("Rate (₹)", "150"); see("Used for Account E"); press("Add to this bill (₹600)")
+            see("₹21,000"); see("4 bags at ₹150"); press("Correct"); type("Rate of Cement (₹)", "160"); type("Quantity of Floor tiles 600×600", "0"); type("Quantity of Cement", "0"); press("Save correction"); see("Nothing would be left"); type("Quantity of Floor tiles 600×600", "20"); type("Quantity of Cement", "4"); press("Save correction"); see("₹17,640"); see("20 box at ₹850"); see("4 bags at ₹160")
+        }
+        assertEquals(before - Money.rupees(20_400 - 17_640), cost()); val order = sample.orderTwo()
+        open(S189VerifyDeliveryChallan::class, "{\"purchaseId\":$order}").use {
+            see("Enter what came"); type("Cement: received (bags)", "10"); type("Cement: damaged on arrival", "1"); press("Verify & Add to Stock"); see("Sharma Residence") }
+        assertEquals("only what came is on the bill", before - Money.rupees(20_400 - 17_640) + Money.rupees(4_000), cost())
+        open(S299Purchase::class, "{\"purchaseId\":$order}").use { see("10 bags at ₹400"); see("1 bags of it arrived damaged"); see("Not delivered: 30 cu ft River sand") }
     }
 
     @Test fun fromTheSupplier_theOrders_andTheStock() {

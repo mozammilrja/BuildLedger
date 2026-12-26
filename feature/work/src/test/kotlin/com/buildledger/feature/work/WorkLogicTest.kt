@@ -55,6 +55,10 @@ class WorkLogicTest {
         val less = use(own, move(1, "4", StockMovementType.IN_RETURN_FROM_SITE)); assertEquals("four went back into the store", Money.rupees(850 * 24 - 900 * 4), less.lines.single().value); val other = move(1, "3").copy(workAccountId = 9)
         MaterialUse.of(listOf(other), listOf(cement), items, bills, listOf(own, elsewhere, other)).let { assertEquals("another work takes three from the store", Money.rupees(900 * 3), it.lines.single().value); assertEquals(Money.ZERO, it.transport) }
         val broken = MaterialUse.of(listOf(own.copy(quantity = BigDecimal(22))), listOf(cement), items, bills); assertEquals("two arrived broken: they were paid for this work too", Money.rupees(850 * 24), broken.lines.single().value)
+        // One paper bill, two works: tiles for 9,000 here, sand for 3,000 elsewhere, 400 for the lorry.
+        val both = listOf(purchase(7).copy(transportPaise = 40_000)); val lines = listOf(PurchaseItemEntity(71, 7, 1, BigDecimal(10), 90_000), PurchaseItemEntity(72, 7, 2, BigDecimal(50), 6_000)); val here = move(1, "10").copy(purchaseItemId = 71); val there = move(2, "50").copy(purchaseItemId = 72, workAccountId = 9)
+        fun part(m: StockMovementEntity) = MaterialUse.of(listOf(m), listOf(cement, sand), lines, both, listOf(here, there))
+        assertEquals(Money.rupees(300) to Money.rupees(9_300), part(here).let { it.transport to it.totalValue }); assertEquals(Money.rupees(100) to Money.rupees(3_100), part(there).let { it.transport to it.totalValue })
     }
 
     @Test fun pricingChoice_mapsEveryMethod() {

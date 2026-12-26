@@ -31,7 +31,7 @@ fun NavGraphBuilder.materialsGraph(nav: NavController) {
     composable<S176MaterialsInventoryHub> { MaterialsHubScreen(nav) }
     composable<S177AllMaterialsCatalog> { MaterialsCatalogScreen(nav) }
     composable<S178MaterialDetail> { MaterialDetailScreen(nav, it.toRoute<S178MaterialDetail>().materialId) }
-    composable<S179RecordMaterialPurchase> { it.toRoute<S179RecordMaterialPurchase>().let { r -> RecordPurchaseScreen(nav, r.materialId, r.accountId) } }
+    composable<S179RecordMaterialPurchase> { it.toRoute<S179RecordMaterialPurchase>().let { r -> RecordPurchaseScreen(nav, r.materialId, r.accountId, r.purchaseId) } }
     composable<S180RecordSiteConsumption> { it.toRoute<S180RecordSiteConsumption>().let { r -> RecordConsumptionScreen(nav, r.materialId, r.accountId) } }
     composable<S181LowStockAlerts> { LowStockScreen(nav) }
     composable<S182StockMovementLog> { StockMovementLogScreen(nav) }

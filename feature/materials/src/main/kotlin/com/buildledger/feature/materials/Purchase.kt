@@ -47,6 +47,7 @@ import com.buildledger.core.designsystem.component.FieldStyle
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.PurchaseStatus
+import com.buildledger.core.navigation.S179RecordMaterialPurchase
 import com.buildledger.core.navigation.S184SupplierDetail
 import com.buildledger.core.navigation.S298WorkCategory
 import com.buildledger.core.ui.inr
@@ -59,7 +60,7 @@ private const val STORE = 0L
 @Composable
 fun PurchaseScreen(nav: NavController, purchaseId: Long, vm: MaterialsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle(); val snack = remember { SnackbarHostState() }; Messages(vm, snack); val c = BlTheme.colors
-    val p = s.purchase(purchaseId); val lines = s.itemsOf(purchaseId); val off = p?.status == PurchaseStatus.CANCELLED; val order = p?.isPurchaseOrder == true; val seller = s.supplier(p?.supplierId)?.name.orEmpty(); val work = s.account(s.usedFor(purchaseId))
+    val p = s.purchase(purchaseId); val lines = s.itemsOf(purchaseId); val off = p?.status == PurchaseStatus.CANCELLED; val order = p?.isPurchaseOrder == true; val seller = s.supplier(p?.supplierId)?.name.orEmpty(); val works = lines.map { s.account(s.usedFor(it)) }
     var correcting by rememberSaveable { mutableStateOf(false) }; var asking by remember { mutableStateOf(false) }
     val total = lines.fold(Money(p?.transportPaise ?: 0)) { a, i -> a + Money(i.ratePaise).times(i.quantity) }
     BlScreen(stringResource(if (order) R.string.buy_order else R.string.buy_title), subtitle = seller, onBack = { nav.popBackStack() }, snackbar = snack, bottomBar = if (p == null || off) null else ({
@@ -77,18 +78,20 @@ fun PurchaseScreen(nav: NavController, purchaseId: Long, vm: MaterialsViewModel 
             lines.forEach { i -> val m = s.material(i.materialId)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { BlText(m?.name.orEmpty(), BlTheme.type.titleSm); BlText(stringResource(R.string.buy_line, q(i.quantity), m?.unit.orEmpty(), Money(i.ratePaise).inr()), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
+                        if (lines.size > 1 && !order && !off) BlText(s.account(s.usedFor(i))?.let { stringResource(R.string.buy_for_work, it.code, it.name) } ?: stringResource(R.string.buy_store), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                         if (i.damagedQuantity.signum() > 0) BlText(stringResource(R.string.buy_damaged, q(i.damagedQuantity), m?.unit.orEmpty()), BlTheme.type.bodySm, color = c.warning) }
                     BlText(Money(i.ratePaise).times(i.quantity).inr(), BlTheme.type.monoSm)
                 } }
             if (p.transportPaise > 0) BlKeyValue(stringResource(R.string.buy_transport), Money(p.transportPaise).inr())
             BlDivider(); BlKeyValue(stringResource(R.string.buy_total), total.inr(), emphasis = true)
+            if (!order && !off) BlNavRow(stringResource(R.string.buy_more), icon = "add", subtitle = stringResource(R.string.buy_more_hint)) { nav.navigate(S179RecordMaterialPurchase(accountId = works.filterNotNull().firstOrNull()?.id ?: 0, purchaseId = p.id)) }
         }
         BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = BlSpace.md, vertical = BlSpace.xs), verticalSpacing = 0.dp) {
             BlNavRow(seller, icon = "local_shipping", subtitle = stringResource(R.string.buy_from)) { nav.navigate(S184SupplierDetail(p.supplierId)) }
             BlKeyValue(stringResource(if (order) R.string.buy_ordered_on else R.string.buy_day), IndianFormat.date(p.epochDay)); BlKeyValue(stringResource(R.string.buy_number), p.billNumber ?: stringResource(R.string.buy_no_number))
             if (p.notes.isNotBlank()) BlText(p.notes, BlTheme.type.bodySm, Modifier.padding(vertical = BlSpace.xs), color = c.onSurfaceSecondary)
-            if (!order && !off) { if (work == null) BlKeyValue(stringResource(R.string.buy_for), stringResource(R.string.buy_store), mono = false)
-                else BlNavRow(stringResource(R.string.buy_for_work, work.code, work.name), icon = "construction", subtitle = stringResource(R.string.buy_for_hint)) { nav.navigate(S298WorkCategory(work.categoryId)) } }
+            if (!order && !off) { if (works.all { it == null }) BlKeyValue(stringResource(R.string.buy_for), stringResource(R.string.buy_store), mono = false)
+                works.filterNotNull().distinctBy { it.id }.forEach { work -> BlNavRow(stringResource(R.string.buy_for_work, work.code, work.name), icon = "construction", subtitle = stringResource(R.string.buy_for_hint)) { nav.navigate(S298WorkCategory(work.categoryId)) } } }
         }
         if (!off) BlInfoNote(stringResource(R.string.buy_note), icon = "info")
     }
@@ -98,30 +101,34 @@ fun PurchaseScreen(nav: NavController, purchaseId: Long, vm: MaterialsViewModel 
         onConfirm = { asking = false; vm.takeBack(p.id) }, onDismiss = { asking = false })
 }
 
-/** Quantity and price of every line, the day, the number, the supplier, and the work it is for. */
+/** Quantity, price and work of every line, the day, the number and the supplier. */
 @Composable
 private fun CorrectSheet(s: MaterialsSnapshot, p: PurchaseEntity, lines: List<PurchaseItemEntity>, vm: MaterialsViewModel, onDismiss: () -> Unit) {
     val quantity = lines.map { i -> rememberSaveable { mutableStateOf(plain(i.quantity)) } }; val rate = lines.map { i -> rememberSaveable { mutableStateOf(plain(BigDecimal.valueOf(i.ratePaise, 2))) } }
-    var day by rememberSaveable { mutableStateOf(LocalDate.ofEpochDay(p.epochDay)) }; var number by rememberSaveable { mutableStateOf(p.billNumber.orEmpty()) }; var supplier by rememberSaveable { mutableStateOf(p.supplierId) }; var work by rememberSaveable { mutableStateOf(s.usedFor(p.id) ?: STORE) }
+    var day by rememberSaveable { mutableStateOf(LocalDate.ofEpochDay(p.epochDay)) }; var number by rememberSaveable { mutableStateOf(p.billNumber.orEmpty()) }; var supplier by rememberSaveable { mutableStateOf(p.supplierId) }; val work = lines.map { i -> rememberSaveable { mutableStateOf(s.usedFor(i) ?: STORE) } }; val many = lines.size > 1; val nothing = stringResource(R.string.buy_nothing_left)
     val store = stringResource(R.string.buy_store); val wrongQuantity = stringResource(R.string.buy_wrong_quantity); val wrongRate = stringResource(R.string.buy_wrong_rate)
+    @Composable fun UsedFor(n: Int) { if (!p.isPurchaseOrder) BlDropdown(listOf(STORE) + s.accounts.filter { it.archivedAt == null || it.id == work[n].value }.map { it.id }, work[n].value, { id -> s.account(id)?.let { "Account ${it.code} — ${it.name}" } ?: store }, { work[n].value = it }, fieldLabel = stringResource(R.string.buy_for)) }
     BlBottomSheet(stringResource(R.string.buy_correct_title), onDismiss) {
         Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
-            lines.forEachIndexed { n, i -> val m = s.material(i.materialId); if (lines.size > 1) BlText(m?.name.orEmpty(), BlTheme.type.titleSm)
+            if (many) BlText(stringResource(R.string.buy_zero), BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary)
+            lines.forEachIndexed { n, i -> val m = s.material(i.materialId); if (many) BlText(m?.name.orEmpty(), BlTheme.type.titleSm)
                 Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
-                    BlTextField(quantity[n].value, { quantity[n].value = it }, Modifier.weight(1f), label = stringResource(R.string.buy_quantity), suffix = m?.unit, style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal)
-                    BlTextField(rate[n].value, { rate[n].value = it }, Modifier.weight(1f), label = stringResource(R.string.buy_rate), style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal)
-                } }
+                    BlTextField(quantity[n].value, { quantity[n].value = it }, Modifier.weight(1f), label = if (many) stringResource(R.string.buy_quantity_of, m?.name.orEmpty()) else stringResource(R.string.buy_quantity), suffix = m?.unit, style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal)
+                    BlTextField(rate[n].value, { rate[n].value = it }, Modifier.weight(1f), label = if (many) stringResource(R.string.buy_rate_of, m?.name.orEmpty()) else stringResource(R.string.buy_rate), style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal)
+                }
+                if (many) { UsedFor(n); BlDivider() } }
             Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
                 BlDateField(day, { day = it }, Modifier.weight(1f), label = stringResource(if (p.isPurchaseOrder) R.string.buy_ordered_on else R.string.buy_day), maxDate = vm.today); BlTextField(number, { number = it }, Modifier.weight(1f), label = stringResource(R.string.buy_number))
             }
             BlDropdown(s.suppliers.filter { it.isActive || it.id == p.supplierId }.map { it.id }, supplier, { id -> s.supplier(id)?.name.orEmpty() }, { supplier = it }, fieldLabel = stringResource(R.string.buy_from))
-            if (!p.isPurchaseOrder) BlDropdown(listOf(STORE) + s.accounts.filter { it.archivedAt == null || it.id == work }.map { it.id }, work, { id -> s.account(id)?.let { "Account ${it.code} — ${it.name}" } ?: store }, { work = it }, fieldLabel = stringResource(R.string.buy_for))
+            if (!many) UsedFor(0)
             BlButton(stringResource(R.string.buy_save), Modifier.fillMaxWidth()) {
                 val new = lines.mapIndexed { n, i -> val a = quantity[n].value.replace(",", "").toBigDecimalOrNull(); val r = Money.parse(rate[n].value)
-                    if (a == null || a.signum() <= 0) { vm.messages.tryEmit(wrongQuantity); return@BlButton }; if (r == null || r.isNegative) { vm.messages.tryEmit(wrongRate); return@BlButton }
+                    if (a == null || a.signum() < 0 || !many && a.signum() == 0) { vm.messages.tryEmit(wrongQuantity); return@BlButton }; if (r == null || r.isNegative) { vm.messages.tryEmit(wrongRate); return@BlButton }
                     // A delivered bill is for what arrived; an order hasn't arrived yet.
                     i.copy(quantity = a, ratePaise = r.paise, receivedQuantity = if (p.status == PurchaseStatus.ORDERED) BigDecimal.ZERO else if (i.receivedQuantity.compareTo(i.quantity) == 0) a else i.receivedQuantity.min(a)) }
-                vm.correct(p.copy(supplierId = supplier, billNumber = number.trim().ifBlank { null }, epochDay = day.toEpochDay()), new, work.takeIf { it != STORE }, onDismiss)
+                val kept = new.zip(work).filter { it.first.quantity.signum() > 0 }; if (kept.isEmpty()) { vm.messages.tryEmit(nothing); return@BlButton }
+                vm.correct(p.copy(supplierId = supplier, billNumber = number.trim().ifBlank { null }, epochDay = day.toEpochDay()), kept.map { it.first }, kept.map { (_, w) -> w.value.takeIf { it != STORE } }, onDismiss)
             }
         }
     }

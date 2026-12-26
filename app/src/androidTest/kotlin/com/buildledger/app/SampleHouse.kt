@@ -213,6 +213,10 @@ class SampleHouse @Inject constructor(
         materials.saveTileEntry(TileRoomEntryEntity(projectId = project, roomId = kitchen, roomName = "Kitchen", surface = TileSurface.WALL, tileId = tile, areaSqFt = d("180"), wastagePercent = d("10"), boxes = 13, status = "Laid", createdAt = 0)).ok()
     }
 
+    /** An order with two materials, as an accepted offer makes it. */
+    fun orderTwo(): Long = kotlinx.coroutines.runBlocking { materials.savePurchase(PurchaseEntity(projectId = project, supplierId = ids.getValue("supplierId"), billNumber = "Q-2", isPurchaseOrder = true, status = PurchaseStatus.ORDERED, epochDay = today - 1, createdAt = 0, updatedAt = 0),
+        listOf(ids.getValue("materialId") to ("10" to 40_000L), id("SELECT id FROM materials WHERE projectId = $project AND name = 'River sand'") to ("30" to 6_000L)).map { (m, x) -> PurchaseItemEntity(purchaseId = 0, materialId = m, quantity = d(x.first), ratePaise = x.second, receivedQuantity = BigDecimal.ZERO) }).ok() }
+
     /** The wages as the first versions recorded them: paid for a work, with the name typed at best (one has none) and no worker chosen. The totals stay what they are. */
     fun asInTheFirstVersions() = db.openHelper.writableDatabase.run {
         val wages = "SELECT p.id FROM payments p JOIN work_accounts a ON a.id = p.workAccountId WHERE p.projectId = $project AND a.pricing = 'DAILY_WAGE'"

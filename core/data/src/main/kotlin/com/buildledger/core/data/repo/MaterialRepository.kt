@@ -129,21 +129,30 @@ class MaterialRepository @Inject constructor(
      * Records a supplier bill / purchase order. Delivered quantities enter stock as IN_PURCHASE movements,
      * damaged-on-delivery quantities as OUT_DAMAGED. The bill counts as cost once (purchase), never again on consumption.
      */
-    suspend fun savePurchase(p: PurchaseEntity, items: List<PurchaseItemEntity>, operationId: String? = null, /** The work it was bought for: what arrived whole is used there at once, in the same step. A bill that has one already keeps it. */ usedOn: Long? = null): Outcome<Long> =
-        db.once(operationId.takeIf { p.id == 0L }, "purchase", time) { recordPurchase(p, items, usedOn ?: dao.movementsOfPurchase(p.id).firstOrNull { it.type == StockMovementType.OUT_CONSUMPTION }?.workAccountId) }
+    suspend fun savePurchase(p: PurchaseEntity, items: List<PurchaseItemEntity>, operationId: String? = null, /** The work it was bought for: what arrived whole is used there at once, in the same step. Lines that have one already keep it. */ usedOn: Long? = null): Outcome<Long> =
+        db.once(operationId.takeIf { p.id == 0L }, "purchase", time) { val had = uses(p.id); recordPurchase(p, items, items.map { usedOn ?: had[it.id] }) }
+
+    /** Which work used each line of a bill at once. Lines that went into the store are missing. */
+    private suspend fun uses(purchaseId: Long): Map<Long?, Long?> = dao.movementsOfPurchase(purchaseId).filter { it.type == StockMovementType.OUT_CONSUMPTION }.associate { it.purchaseItemId to it.workAccountId }
+
+    /** Another material from the same paper bill: same supplier, day and number. */
+    suspend fun addToPurchase(id: Long, item: PurchaseItemEntity, usedOn: Long?, operationId: String): Outcome<Long> = db.once(operationId, "purchase", time) {
+        val p = dao.purchase(id); val lines = dao.items(id); val had = uses(id)
+        if (p == null || p.isPurchaseOrder || p.status == PurchaseStatus.CANCELLED) Outcome.Invalid("bill", "Nothing can be added to this purchase any more") else recordPurchase(p, lines + item.copy(id = 0, purchaseId = id), lines.map { had[it.id] } + usedOn)
+    }
 
     /**
-     * Corrects a recorded bill or order: quantities, prices, supplier, day, number, and the work it was bought for ([usedOn], null = into the store). Its lines and their stock entries are
-     * replaced, so nothing counts twice; what it was before is kept in the history.
+     * Corrects a recorded bill or order: quantities, prices, supplier, day, number, and for every line the work it was bought for ([usedOn], null = into the store). The lines and their
+     * stock entries are replaced, so nothing counts twice; what it was before is kept in the history.
      */
-    suspend fun correctPurchase(p: PurchaseEntity, items: List<PurchaseItemEntity>, usedOn: Long?): Outcome<Long> =
+    suspend fun correctPurchase(p: PurchaseEntity, items: List<PurchaseItemEntity>, usedOn: List<Long?>): Outcome<Long> =
         if (dao.purchase(p.id)?.status.let { it == null || it == PurchaseStatus.CANCELLED }) Outcome.Invalid("bill", "This purchase can't be corrected any more") else recordPurchase(p, items, usedOn)
 
     /** Takes back a bill or an order recorded by mistake. It stays in the list as cancelled, but is no cost, no debt and no stock any more. Its number is free again for the right bill. */
     suspend fun takeBackPurchase(id: Long): Outcome<Long> {
         val p = dao.purchase(id) ?: return Outcome.Invalid("bill", "This purchase isn't there any more"); if (p.status == PurchaseStatus.CANCELLED) return Outcome.Success(id)
         dao.expenseOfPurchase(id)?.let { return Outcome.Invalid("expense", "The expense “$it” belongs to this purchase. Open that expense and choose “Not linked” first.") }
-        return recordPurchase(p.copy(status = PurchaseStatus.CANCELLED, billNumber = null, notes = listOfNotNull(p.billNumber, p.notes.ifBlank { null }).joinToString(" · ")), dao.items(id), null)
+        return recordPurchase(p.copy(status = PurchaseStatus.CANCELLED, billNumber = null, notes = listOfNotNull(p.billNumber, p.notes.ifBlank { null }).joinToString(" · ")), dao.items(id), emptyList())
     }
 
     /** How much of a material counts as used by a work (null: used on site without naming one). */
@@ -164,7 +173,7 @@ class MaterialRepository @Inject constructor(
     private suspend fun words(p: PurchaseEntity, items: List<PurchaseItemEntity>) = (items.map { i -> val m = dao.material(i.materialId); "${IndianFormat.quantity(i.quantity)} ${m?.unit.orEmpty()} ${m?.name.orEmpty()} at ${IndianFormat.rupees(Money(i.ratePaise))}" } +
         listOfNotNull(p.billNumber, dao.supplier(p.supplierId)?.name, IndianFormat.date(p.epochDay))).joinToString(", ")
 
-    private suspend fun recordPurchase(p: PurchaseEntity, items: List<PurchaseItemEntity>, usedOn: Long?): Outcome<Long> {
+    private suspend fun recordPurchase(p: PurchaseEntity, items: List<PurchaseItemEntity>, usedOn: List<Long?>): Outcome<Long> {
         val e = buildMap {
             if (items.isEmpty()) put("items", "Add at least one material line")
             items.forEach { i ->
@@ -181,19 +190,19 @@ class MaterialRepository @Inject constructor(
         return runCatching {
             db.withTransaction {
                 val old = if (p.id == 0L) null else dao.purchase(p.id); val oldItems = if (p.id == 0L) emptyList() else dao.items(p.id); val before = old?.let { words(it, oldItems) }.orEmpty()
-                val works = if (p.id == 0L) emptyList() else (dao.movementsOfPurchase(p.id).filter { it.type == StockMovementType.OUT_CONSUMPTION }.map { it.workAccountId } + usedOn).filterNotNull().distinct()
+                val works = if (p.id == 0L) emptyList() else (uses(p.id).values + usedOn).filterNotNull().distinct()
                 val touched = if (p.id == 0L) emptyList() else (oldItems + items).map { it.materialId }.distinct(); val stockBefore = touched.associateWith { stock(it) }; val usedBefore = touched.flatMap { m -> works.map { m to it } }.associateWith { (m, w) -> used(m, w) }
                 val id = if (p.id == 0L) dao.insertPurchase(p.copy(createdAt = now, updatedAt = now)) else { dao.updatePurchase(p.copy(updatedAt = now)); p.id }
                 // Editing replaces the lines (and their stock movements) — never adds a second copy of the bill.
                 if (p.id != 0L) { dao.items(id).forEach { dao.deleteItemMovements(it.id) }; dao.deleteItems(id) }
                 val ids = dao.insertItems(items.map { it.copy(id = 0, purchaseId = id) })
                 if (counts) {
-                    items.zip(ids).forEach { (i, itemId) ->
+                    items.forEachIndexed { n, i -> val itemId = ids[n]; val work = usedOn.getOrNull(n)
                         if (i.receivedQuantity.signum() > 0) dao.insertMovement(StockMovementEntity(materialId = i.materialId, type = StockMovementType.IN_PURCHASE, quantity = i.receivedQuantity, epochDay = p.epochDay, purchaseItemId = itemId, notes = p.billNumber?.let { "Bill $it" }.orEmpty(), createdAt = now))
                         if (i.damagedQuantity.signum() > 0) dao.insertMovement(StockMovementEntity(materialId = i.materialId, type = StockMovementType.OUT_DAMAGED, quantity = i.damagedQuantity, epochDay = p.epochDay, purchaseItemId = itemId, notes = "Damaged on delivery", createdAt = now))
                         val whole = i.receivedQuantity - i.damagedQuantity
                         // Belongs to the line: whoever corrects or takes back the bill changes this use with it.
-                        if (usedOn != null && whole.signum() > 0) dao.insertMovement(StockMovementEntity(materialId = i.materialId, type = StockMovementType.OUT_CONSUMPTION, quantity = whole, epochDay = p.epochDay, purchaseItemId = itemId, workAccountId = usedOn, notes = "Bought for this work", createdAt = now))
+                        if (work != null && whole.signum() > 0) dao.insertMovement(StockMovementEntity(materialId = i.materialId, type = StockMovementType.OUT_CONSUMPTION, quantity = whole, epochDay = p.epochDay, purchaseItemId = itemId, workAccountId = work, notes = "Bought for this work", createdAt = now))
                     }
                 }
                 // Nobody can have used more than there was. What was wrong before this correction may stay, but not get worse.
@@ -207,7 +216,7 @@ class MaterialRepository @Inject constructor(
                 rec.index(Recorder.PURCHASE, id, p.projectId, "Bill ${p.billNumber ?: "—"}", IndianFormat.rupees(total), p.notes)
                 id
             }
-        }.fold({ Outcome.Success(it) }, { (it as? Refused)?.why ?: Outcome.Invalid("bill", "This supplier already has a bill with number ${p.billNumber}") })
+        }.fold({ Outcome.Success(it) }, { (it as? Refused)?.why ?: Outcome.Invalid("bill", "This supplier already has a bill with number ${p.billNumber}" + if (p.id == 0L && !p.isPurchaseOrder) ". Open that purchase and add the material there." else "") })
     }
 
     /** Marks a purchase order delivered (screen 189): it becomes a purchase and stock is received. */

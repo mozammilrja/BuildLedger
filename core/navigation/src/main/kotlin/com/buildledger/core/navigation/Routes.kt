@@ -368,8 +368,8 @@ import kotlinx.serialization.Serializable
 /** 178 — Material Detail. Design: 178_material_detail */
 @Serializable data class S178MaterialDetail(val materialId: Long)
 /** 179 — Record Material Purchase. Design: 179_record_material_purchase */
-/** [accountId]: bought for this work and used there at once. */
-@Serializable data class S179RecordMaterialPurchase(val materialId: Long = 0, val accountId: Long = 0)
+/** [accountId]: bought for this work and used there at once. [purchaseId]: another material on this bill. */
+@Serializable data class S179RecordMaterialPurchase(val materialId: Long = 0, val accountId: Long = 0, val purchaseId: Long = 0)
 /** 180 — Record Site Consumption. Design: 180_record_site_consumption */
 @Serializable data class S180RecordSiteConsumption(val materialId: Long = 0, val accountId: Long = 0)
 /** 181 — Low Stock Alerts. Design: 181_low_stock_alerts */

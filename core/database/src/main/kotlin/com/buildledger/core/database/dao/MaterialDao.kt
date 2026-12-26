@@ -45,7 +45,7 @@ interface MaterialDao {
     @Insert suspend fun insertPurchase(p: PurchaseEntity): Long
     @Update suspend fun updatePurchase(p: PurchaseEntity)
 
-    @Query("SELECT * FROM purchase_items WHERE purchaseId = :purchaseId") suspend fun items(purchaseId: Long): List<PurchaseItemEntity>
+    @Query("SELECT * FROM purchase_items WHERE purchaseId = :purchaseId ORDER BY id") suspend fun items(purchaseId: Long): List<PurchaseItemEntity>
     @Query("SELECT * FROM purchase_items WHERE purchaseId = :purchaseId") fun observeItems(purchaseId: Long): Flow<List<PurchaseItemEntity>>
     @Query("SELECT i.* FROM purchase_items i JOIN purchases p ON i.purchaseId = p.id WHERE p.projectId = :projectId")
     fun observeProjectItems(projectId: Long): Flow<List<PurchaseItemEntity>>

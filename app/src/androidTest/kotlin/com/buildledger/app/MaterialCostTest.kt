@@ -79,7 +79,7 @@ class MaterialCostTest {
 
     private suspend fun bill(quantity: Int, rate: Long, on: Long? = null, number: String? = null) = (materials.savePurchase(PurchaseEntity(projectId = project, supplierId = supplier, billNumber = number, status = PurchaseStatus.DELIVERED, epochDay = today, createdAt = 0, updatedAt = 0),
         listOf(PurchaseItemEntity(purchaseId = 0, materialId = cement, quantity = BigDecimal(quantity), ratePaise = rate * 100)), usedOn = on) as Outcome.Success).value
-    private suspend fun correct(id: Long, quantity: Int, rate: Long, on: Long? = null) = db.materialDao().items(id).single().let { i -> materials.correctPurchase(db.materialDao().purchase(id)!!, listOf(i.copy(quantity = BigDecimal(quantity), receivedQuantity = BigDecimal(quantity), ratePaise = rate * 100)), on) }
+    private suspend fun correct(id: Long, quantity: Int, rate: Long, on: Long? = null) = db.materialDao().items(id).single().let { i -> materials.correctPurchase(db.materialDao().purchase(id)!!, listOf(i.copy(quantity = BigDecimal(quantity), receivedQuantity = BigDecimal(quantity), ratePaise = rate * 100)), listOf(on)) }
     private suspend fun usedOn(work: Long) = db.materialDao().movements(cement).filter { it.workAccountId == work }.fold(BigDecimal.ZERO) { a, m -> if (m.type.sign < 0) a + m.quantity else a - m.quantity }.stripTrailingZeros().toPlainString()
     private fun history() = db.openHelper.readableDatabase.query("SELECT action || ': ' || summary || ' | ' || detail FROM audit_log WHERE entityType = 'purchase' ORDER BY id DESC LIMIT 1").use { it.moveToFirst(); it.getString(0) }
 
@@ -90,7 +90,19 @@ class MaterialCostTest {
         history().let { h -> assertTrue(h, h.startsWith("UPDATE: Purchase ₹7,200") && "Before: 10 " in h && "₹9,000" in h && "Now: 8 " in h) }
         // It was for the store after all; then for the work again.
         assertTrue(correct(id, 8, 900) is Outcome.Success); assertEquals("0", usedOn(work)); assertEquals(0, BigDecimal(8).compareTo(stock().stock)); assertTrue(correct(id, 8, 900, work) is Outcome.Success); assertEquals("8", usedOn(work)); assertEquals(0, stock().stock.signum()); assertEquals(before + Money.rupees(7_200), projectCost())
-        assertEquals("another bill of this supplier has the number", true, bill(1, 5, number = "7").let { materials.correctPurchase(db.materialDao().purchase(id)!!.copy(billNumber = "7"), db.materialDao().items(id), work) is Outcome.Invalid }); assertEquals("nothing of a refused correction stays", "8", usedOn(work))
+        assertEquals("another bill of this supplier has the number", true, bill(1, 5, number = "7").let { materials.correctPurchase(db.materialDao().purchase(id)!!.copy(billNumber = "7"), db.materialDao().items(id), listOf(work)) is Outcome.Invalid }); assertEquals("nothing of a refused correction stays", "8", usedOn(work))
+    }
+
+    /** A paper bill with several materials: one number, one supplier, each line for its own work. */
+    @Test fun aBillWithSeveralMaterials_eachForItsWork(): Unit = runBlocking {
+        val work = work(); val before = projectCost(); val sand = (materials.saveMaterial(MaterialEntity(projectId = project, name = "Sand", category = "Sand", unit = "cu ft", createdAt = 0, updatedAt = 0)) as Outcome.Success).value; val id = bill(10, 900, work, "T-1"); fun line(rate: Long) = PurchaseItemEntity(purchaseId = 0, materialId = sand, quantity = BigDecimal(50), ratePaise = rate * 100)
+        assertEquals("a second tap adds nothing", 1, List(2) { (materials.addToPurchase(id, line(60), null, "more") as Outcome.Success).value }.distinct().size); assertEquals(2, db.materialDao().items(id).size); assertEquals(before + Money.rupees(9_000 + 3_000), projectCost()); assertEquals("10", usedOn(work)); assertEquals(0, stock().stock.signum())
+        assertEquals("the same number again is no second bill", "This supplier already has a bill with number T-1. Open that purchase and add the material there.", (materials.savePurchase(PurchaseEntity(projectId = project, supplierId = supplier, billNumber = "T-1", epochDay = today, createdAt = 0, updatedAt = 0), listOf(line(60))) as Outcome.Invalid).errors["bill"])
+        // The other way round: sand for the work, cement into the store. Saving the bill elsewhere keeps both.
+        val lines = db.materialDao().items(id); assertTrue(materials.correctPurchase(db.materialDao().purchase(id)!!, lines, listOf(null, work)) is Outcome.Success); fun of(m: Long) = runBlocking { db.materialDao().movements(m).filter { it.workAccountId == work }.fold(BigDecimal.ZERO) { a, x -> a + x.quantity }.toInt() }
+        assertEquals(0 to 50, of(cement) to of(sand)); assertEquals(0, BigDecimal(10).compareTo(stock().stock)); assertTrue(materials.savePurchase(db.materialDao().purchase(id)!!, db.materialDao().items(id)) is Outcome.Success); assertEquals(0 to 50, of(cement) to of(sand))
+        assertTrue(materials.correctPurchase(db.materialDao().purchase(id)!!, db.materialDao().items(id).take(1), listOf(work)) is Outcome.Success); assertEquals("one line taken off", before + Money.rupees(9_000), projectCost()); assertEquals(10 to 0, of(cement) to of(sand))
+        assertTrue(materials.takeBackPurchase(id) is Outcome.Success); assertTrue(materials.addToPurchase(id, line(60), null, "later") is Outcome.Invalid); assertEquals(before, projectCost())
     }
 
     @Test fun whatIsUsedAlready_canNotBecomeMoreThanWasBought(): Unit = runBlocking {

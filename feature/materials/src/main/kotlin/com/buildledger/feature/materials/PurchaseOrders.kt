@@ -124,35 +124,36 @@ fun VerifyChallanScreen(nav: NavController, purchaseId: Long, vm: MaterialsViewM
     val s by vm.state.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }; Messages(vm, snack)
     val p = s.purchase(purchaseId)
-    val item = s.itemsOf(purchaseId).firstOrNull()
-    val m = s.material(item?.materialId)
-    var received by rememberSaveable { mutableStateOf("") }
-    var damaged by rememberSaveable { mutableStateOf("") }
+    val items = s.itemsOf(purchaseId); val one = items.singleOrNull()
+    val received = items.map { rememberSaveable { mutableStateOf("") } }; val damaged = items.map { rememberSaveable { mutableStateOf("") } }
     var vehicle by rememberSaveable { mutableStateOf("") }
     var challan by rememberSaveable { mutableStateOf("") }
-    BlScreen("Verify challan", subtitle = listOfNotNull(p?.billNumber, m?.name).joinToString(" • "), onBack = { nav.popBackStack() }, snackbar = snack, bottomBar = {
+    BlScreen("Verify challan", subtitle = listOfNotNull(p?.billNumber, s.material(one?.materialId)?.name).joinToString(" • "), onBack = { nav.popBackStack() }, snackbar = snack, bottomBar = {
         if (p != null && p.status == PurchaseStatus.ORDERED) BlButton("Verify & Add to Stock", Modifier.weight(1f)) {
-            val r = received.replace(",", "").toBigDecimalOrNull() ?: BigDecimal.ZERO
-            val d = if (damaged.isBlank()) BigDecimal.ZERO else damaged.replace(",", "").toBigDecimalOrNull()
-            if (d == null || d.signum() < 0 || d > r) vm.messages.tryEmit("Damaged quantity must be between 0 and the received quantity")
-            else vm.receive(p, r, d, challan, vehicle) { nav.popBackStack() }
+            val got = received.zip(damaged) { a, b -> (a.value.replace(",", "").toBigDecimalOrNull() ?: BigDecimal.ZERO) to if (b.value.isBlank()) BigDecimal.ZERO else b.value.replace(",", "").toBigDecimalOrNull() }
+            if (got.any { (r, d) -> d == null || d.signum() < 0 || d > r }) vm.messages.tryEmit("Damaged quantity must be between 0 and the received quantity")
+            else vm.receive(p, got.map { (r, d) -> r to d!! }, challan, vehicle) { nav.popBackStack() }
         }
     }) {
-        if (p == null || item == null) { if (s.loaded) BlEmptyState("search_off", "Order not found", ""); return@BlScreen }
+        if (p == null || items.isEmpty()) { if (s.loaded) BlEmptyState("search_off", "Order not found", ""); return@BlScreen }
         BlCard(Modifier.fillMaxWidth()) {
             BlKeyValue("Supplier", s.supplier(p.supplierId)?.name ?: "—", mono = false)
-            BlKeyValue("Ordered Qty", "${q(item.quantity)} ${m?.unit ?: ""}")
-            BlKeyValue("Agreed rate", "${Money(item.ratePaise).inr()} / ${IndianFormat.perUnit(m?.unit.orEmpty())}")
+            items.forEach { item -> val m = s.material(item.materialId); if (one == null) BlText(m?.name.orEmpty(), BlTheme.type.titleSm)
+                BlKeyValue("Ordered Qty", "${q(item.quantity)} ${m?.unit ?: ""}")
+                BlKeyValue("Agreed rate", "${Money(item.ratePaise).inr()} / ${IndianFormat.perUnit(m?.unit.orEmpty())}") }
             if (p.status != PurchaseStatus.ORDERED) BlKeyValue("Status", p.status.label, mono = false)
         }
         if (p.status == PurchaseStatus.ORDERED) {
             BlTextField(vehicle, { vehicle = it }, label = "Vehicle No.", placeholder = "MP-09-GH-4821")
             BlTextField(challan, { challan = it }, label = "Challan No.", placeholder = "CH-408")
-            BlTextField(received, { received = it }, label = "Received Measured Qty (${m?.unit ?: ""})", required = true, style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal)
-            BlTextField(damaged, { damaged = it }, label = "Damaged on arrival", style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal, placeholder = "0")
-            val r = received.replace(",", "").toBigDecimalOrNull()
-            if (r != null && r.signum() > 0) BlText("Bill: ${q(r)} ${m?.unit ?: ""} × ${Money(item.ratePaise).inr()} = ${Money(item.ratePaise).times(r).inr()} (counted once, on ${s.supplier(p.supplierId)?.name ?: "the supplier"}'s account)",
-                BlTheme.type.monoSm, color = BlTheme.colors.onSurfaceSecondary)
+            if (one == null) BlText(stringResource(R.string.buy_order_lines), BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary)
+            items.forEachIndexed { n, item -> val m = s.material(item.materialId); val name = m?.name.orEmpty(); val unit = m?.unit.orEmpty()
+                BlTextField(received[n].value, { received[n].value = it }, label = if (one != null) "Received Measured Qty ($unit)" else stringResource(R.string.buy_got, name, unit), required = one != null, style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal)
+                BlTextField(damaged[n].value, { damaged[n].value = it }, label = if (one != null) "Damaged on arrival" else stringResource(R.string.buy_got_damaged, name), style = FieldStyle.MONO, keyboardType = KeyboardType.Decimal, placeholder = "0")
+                val r = received[n].value.replace(",", "").toBigDecimalOrNull()
+                if (r != null && r.signum() > 0) BlText("Bill: ${q(r)} $unit × ${Money(item.ratePaise).inr()} = ${Money(item.ratePaise).times(r).inr()} (counted once, on ${s.supplier(p.supplierId)?.name ?: "the supplier"}'s account)",
+                    BlTheme.type.monoSm, color = BlTheme.colors.onSurfaceSecondary)
+            }
         }
         BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = BlSpace.md, vertical = 0.dp)) { BlNavRow(stringResource(R.string.buy_open_order), icon = "edit") { nav.navigate(S299Purchase(p.id)) } }
     }

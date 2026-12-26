@@ -70,9 +70,9 @@ data class MaterialsSnapshot(
     fun supplier(id: Long?): SupplierEntity? = suppliers.firstOrNull { it.id == id }
     fun account(id: Long?): WorkAccountEntity? = accounts.firstOrNull { it.id == id }
     fun purchase(id: Long?): PurchaseEntity? = purchases.firstOrNull { it.id == id }
-    fun itemsOf(purchaseId: Long): List<PurchaseItemEntity> = items.filter { it.purchaseId == purchaseId }
-    /** The work a bill was bought for; null when its material went into the store. */
-    fun usedFor(purchaseId: Long): Long? { val lines = itemsOf(purchaseId).map { it.id }; return movements.firstOrNull { it.type == StockMovementType.OUT_CONSUMPTION && it.purchaseItemId in lines }?.workAccountId }
+    fun itemsOf(purchaseId: Long): List<PurchaseItemEntity> = items.filter { it.purchaseId == purchaseId }.sortedBy { it.id }
+    /** The work a line of a bill was bought for; null when it went into the store. */
+    fun usedFor(i: PurchaseItemEntity): Long? = movements.firstOrNull { it.type == StockMovementType.OUT_CONSUMPTION && it.purchaseItemId == i.id }?.workAccountId
     /** How much of a material counts as used by a work, or on site without naming one. */
     fun usedBy(materialId: Long, accountId: Long?): BigDecimal = movements.filter { it.materialId == materialId && it.workAccountId == accountId }.fold(BigDecimal.ZERO) { a, m -> when (m.type) { StockMovementType.OUT_CONSUMPTION -> a + m.quantity; StockMovementType.IN_RETURN_FROM_SITE -> a - m.quantity; else -> a } }
     val lowStock: List<StockLevel> get() = stock.filter { it.isLow && it.material.archivedAt == null }
@@ -153,7 +153,7 @@ class MaterialsViewModel @Inject constructor(
     }
 
     /** 299: a purchase that was recorded wrongly. */
-    fun correct(p: PurchaseEntity, items: List<PurchaseItemEntity>, usedOn: Long?, done: () -> Unit) = viewModelScope.launch { storing.once("correct") { report(repo.correctPurchase(p, items, usedOn), "Purchase corrected", done) } }
+    fun correct(p: PurchaseEntity, items: List<PurchaseItemEntity>, usedOn: List<Long?>, done: () -> Unit) = viewModelScope.launch { storing.once("correct") { report(repo.correctPurchase(p, items, usedOn), "Purchase corrected", done) } }
     fun takeBack(purchaseId: Long) = viewModelScope.launch { storing.once("takeBack") { report(repo.takeBackPurchase(purchaseId), "Taken back") {} } }
 
     /** 182: what was left over or wasn't used after all. */
@@ -171,16 +171,15 @@ class MaterialsViewModel @Inject constructor(
             listOf(PurchaseItemEntity(purchaseId = 0, materialId = materialId, quantity = qty, ratePaise = rate.paise, receivedQuantity = BigDecimal.ZERO)), operationId).finished(), "Purchase order saved", done)
     }
 
-    /** 189: verifies the challan; the received (measured) quantity enters stock and the order becomes a bill. */
-    fun receive(p: PurchaseEntity, received: BigDecimal, damaged: BigDecimal, challan: String, vehicle: String, done: () -> Unit) = viewModelScope.launch {
-        val items = state.value.itemsOf(p.id)
-        if (items.size != 1) { messages.tryEmit("This order has ${items.size} lines; verify it line by line from the bill."); return@launch }
-        val i = items.single()
-        if (received.signum() <= 0) { messages.tryEmit("Enter the received quantity"); return@launch }
-        if (received > i.quantity) { messages.tryEmit("Received quantity can't exceed the ordered ${i.quantity.stripTrailingZeros().toPlainString()}"); return@launch }
-        // The bill is for what was received (measured), at the ordered rate.
-        val note = listOf(p.notes, if (vehicle.isNotBlank()) "Vehicle ${vehicle.trim()}" else "").filter { it.isNotBlank() }.joinToString(" · ")
-        report(repo.receiveOrder(p.copy(notes = note), listOf(i.copy(quantity = received, receivedQuantity = received, damagedQuantity = damaged)), challan.trim()), "Delivery verified and added to stock", done)
+    /** 189: verifies the challan; what was received (measured) and how much of it damaged, for each line. It enters stock and the order becomes a bill. */
+    fun receive(p: PurchaseEntity, got: List<Pair<BigDecimal, BigDecimal>>, challan: String, vehicle: String, done: () -> Unit) = viewModelScope.launch {
+        val s = state.value; val items = s.itemsOf(p.id); if (got.size != items.size) return@launch
+        if (got.all { it.first.signum() <= 0 }) { messages.tryEmit("Enter the received quantity"); return@launch }
+        items.zip(got).firstOrNull { (i, g) -> g.first > i.quantity }?.let { (i, _) -> messages.tryEmit("Received quantity can't exceed the ordered ${i.quantity.stripTrailingZeros().toPlainString()}${if (items.size > 1) " ${s.material(i.materialId)?.unit.orEmpty()} ${s.material(i.materialId)?.name.orEmpty()}" else ""}"); return@launch }
+        // The bill is for what was received (measured), at the ordered rate. What didn't come isn't on it, but is noted.
+        val missing = items.zip(got).filter { it.second.first.signum() <= 0 }.map { (i, _) -> "${com.buildledger.core.model.IndianFormat.quantity(i.quantity)} ${s.material(i.materialId)?.unit.orEmpty()} ${s.material(i.materialId)?.name.orEmpty()}" }
+        val note = listOf(p.notes, if (vehicle.isNotBlank()) "Vehicle ${vehicle.trim()}" else "", if (missing.isEmpty()) "" else "Not delivered: ${missing.joinToString()}").filter { it.isNotBlank() }.joinToString(" · ")
+        report(repo.receiveOrder(p.copy(notes = note), items.zip(got).filter { it.second.first.signum() > 0 }.map { (i, g) -> i.copy(quantity = g.first, receivedQuantity = g.first, damagedQuantity = g.second) }, challan.trim()), "Delivery verified and added to stock", done)
     }
 
     /** 190: a payment to a supplier (supplier account only; never offset against another account). */

@@ -233,7 +233,10 @@ data class MaterialUse(val lines: List<MaterialLine>, val movements: List<StockM
                 val value = fromStore?.plus(cost(own.mapNotNull(::direct))); val each = if (own.isEmpty() || value == null || qty.signum() <= 0) store else value.divide(qty, 2, RoundingMode.HALF_UP)
                 MaterialLine(mid, m, qty, each, value?.let { Money(it.setScale(0, RoundingMode.HALF_UP).longValueExact()) }, list.size)
             }.sortedByDescending { it.value?.paise ?: 0 }
-            return MaterialUse(lines, moves, moves.mapNotNull(::direct).map { it.purchaseId }.distinct().fold(Money.ZERO) { a, id -> a + Money(counted.getValue(id).transportPaise) })
+            // The transport of a bill with materials for several works is divided by what they cost.
+            val transport = moves.mapNotNull(::direct).groupBy { it.purchaseId }.entries.fold(Money.ZERO) { a, (id, own) -> val whole = billed.filter { it.purchaseId == id }; val all = cost(whole); val share = Money(counted.getValue(id).transportPaise).toRupees()
+                a + Money.ofRupees(if (all.signum() > 0) share.multiply(cost(own)).divide(all, 2, RoundingMode.HALF_UP) else share.multiply(BigDecimal(own.size)).divide(BigDecimal(whole.size), 2, RoundingMode.HALF_UP)) }
+            return MaterialUse(lines, moves, transport)
         }
     }
 }

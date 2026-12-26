@@ -9,6 +9,16 @@
     <string name="mat_number">Bill number</string>
     <string name="mat_log_hint">Tap a purchase to correct it, or something used to put it back.</string>
 
+    <string name="mat_on_bill">On the bill %1$s of %2$s, %3$s</string>
+    <string name="mat_on_bill_plain">On the bill of %1$s, %2$s</string>
+    <string name="mat_add_to_bill">Add to this bill</string>
+    <string name="mat_add_to_bill_sum">Add to this bill (%1$s)</string>
+
+    <!-- 189: an order with several materials -->
+    <string name="buy_order_lines">Enter what came. What you leave empty wasn\'t delivered and isn\'t on the bill.</string>
+    <string name="buy_got">%1$s: received (%2$s)</string>
+    <string name="buy_got_damaged">%1$s: damaged on arrival</string>
+
     <!-- 299: one purchase -->
     <string name="buy_title">Purchase</string>
     <string name="buy_order">Order</string>
@@ -22,6 +32,8 @@
     <string name="buy_damaged">%1$s %2$s of it arrived damaged</string>
     <string name="buy_transport">Transport</string>
     <string name="buy_total">Total of the bill</string>
+    <string name="buy_more">Another material on this bill</string>
+    <string name="buy_more_hint">Same supplier, day and number</string>
     <string name="buy_from">Supplier</string>
     <string name="buy_day">Bought on</string>
     <string name="buy_ordered_on">Ordered on</string>
@@ -36,6 +48,10 @@
     <string name="buy_correct_title">Correct this purchase</string>
     <string name="buy_quantity">Quantity</string>
     <string name="buy_rate">Rate (₹)</string>
+    <string name="buy_quantity_of">Quantity of %1$s</string>
+    <string name="buy_rate_of">Rate of %1$s (₹)</string>
+    <string name="buy_zero">Enter 0 for something that isn\'t on the bill after all.</string>
+    <string name="buy_nothing_left">Nothing would be left. Close this and choose “Take back”.</string>
     <string name="buy_wrong_quantity">Enter a quantity greater than 0</string>
     <string name="buy_wrong_rate">Enter the rate</string>
     <string name="buy_save">Save correction</string>
