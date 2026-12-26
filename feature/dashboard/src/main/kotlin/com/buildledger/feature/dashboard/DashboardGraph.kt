@@ -198,6 +198,8 @@ class DashboardViewModel @Inject constructor(
 fun HomeDashboard(nav: NavController, vm: DashboardViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
+    // Android then knows when the figures are there ("Fully drawn" in its log, see docs/PERFORMANCE.md).
+    androidx.activity.compose.ReportDrawnWhen { !s.loading }
     if (s.loading) { Box(Modifier.fillMaxSize().background(c.background)) { BlLoading("Loading your ledger…", Modifier.align(Alignment.Center)) }; return }
     val project = s.project
     val f = s.finance

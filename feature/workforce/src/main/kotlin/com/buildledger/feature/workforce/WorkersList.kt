@@ -153,7 +153,7 @@ private fun WorkerRow(w: WorkerEntity, s: WorkforceSnapshot, nav: NavController)
 @Composable
 fun TeamRoleFilterSheet(nav: NavController, vm: WorkforceViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
-    val parent = remember { runCatching { nav.getBackStackEntry<S041AllWorkersContractors>() }.getOrNull() }
+    val parent = remember(nav.currentBackStackEntry) { runCatching { nav.getBackStackEntry<S041AllWorkersContractors>() }.getOrNull() }
     var role by rememberSaveable { mutableStateOf(parent?.savedStateHandle?.get<String>(KEY_ROLE).orEmpty()) }
     var balance by rememberSaveable { mutableStateOf(parent?.savedStateHandle?.get<String>(KEY_BALANCE).orEmpty()) }
     val roles = (listOf(WorkerRole.MISTRI, WorkerRole.LABOUR, WorkerRole.HELPER) + s.workers.map { it.role }).distinct()

@@ -62,6 +62,7 @@ import com.buildledger.core.finance.PayeeNames
 import com.buildledger.core.finance.WorkerPayment
 import com.buildledger.core.finance.WorkerPosition
 import com.buildledger.core.finance.WorkforceMath
+import com.buildledger.core.model.AppLocale
 import com.buildledger.core.model.AttendanceStatus
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
@@ -203,14 +204,14 @@ class WorkforceViewModel @Inject constructor(
 
 // ------------------------------------------------------------------ formatting
 
-private val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE dd/MM")
-private val LONG_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMM yyyy")
-private val MONTH_FULL: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy")
-private val MONTH_FILE: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMyyyy")
+private val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE dd/MM", AppLocale.NAMES)
+private val LONG_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", AppLocale.NAMES)
+private val MONTH_FULL: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", AppLocale.NAMES)
+private val MONTH_FILE: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMyyyy", AppLocale.NAMES)
 
 fun dayMonth(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(DAY_MONTH)
 fun longDay(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(LONG_DAY)
-fun weekday(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
+fun weekday(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, AppLocale.NAMES)
 fun monthTitle(d: LocalDate): String = d.format(MONTH_FULL)
 fun monthFile(d: LocalDate): String = d.format(MONTH_FILE)
 fun days(d: java.math.BigDecimal): String = "${IndianFormat.quantity(d)}d"

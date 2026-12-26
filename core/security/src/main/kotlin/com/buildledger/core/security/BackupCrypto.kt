@@ -64,27 +64,27 @@ object BackupCrypto {
     fun <T> decrypt(vault: RecoveryVault.Open, input: InputStream, readBody: (InputStream) -> T): T = open({ vault.master }, CharArray(0), input, { }, readBody)
 
     private fun <T> open(master: (VaultLocks) -> ByteArray?, password: CharArray, input: InputStream, onVault: (RecoveryVault.Open) -> Unit, readBody: (InputStream) -> T): T {
-        val magic = input.readNBytes(MAGIC.size)
+        val magic = input.upTo(MAGIC.size)
         if (!magic.contentEquals(MAGIC)) throw NotABackupException()
         val version = input.read()
         if (version == 2) {
-            val size = input.readNBytes(2).let { if (it.size < 2) throw NotABackupException() else ((it[0].toInt() and 0xFF) shl 8) or (it[1].toInt() and 0xFF) }
-            val locks = input.readNBytes(size); if (locks.size != size) throw NotABackupException()
+            val size = input.upTo(2).let { if (it.size < 2) throw NotABackupException() else ((it[0].toInt() and 0xFF) shl 8) or (it[1].toInt() and 0xFF) }
+            val locks = input.upTo(size); if (locks.size != size) throw NotABackupException()
             val parsed = VaultLocks.parse(locks)
             val key = master(parsed) ?: throw WrongPasswordException()
             return try {
                 val s = streaming(key).newDecryptingStream(input, header(locks))
                 val result = readBody(s)
-                val rest = ByteArray(1 shl 16); while (s.read(rest) >= 0) Unit // to the end: a cut backup is refused
+                s.drain() // to the end: a cut backup is refused
                 onVault(RecoveryVault.Open(key, parsed))
                 result
             } catch (e: java.io.IOException) { throw WrongPasswordException() }
         }
         if (version != FORMAT_VERSION.toInt()) throw NotABackupException()
-        val iterations = bytesInt(input.readNBytes(4))
+        val iterations = bytesInt(input.upTo(4))
         if (iterations !in 10_000..5_000_000) throw NotABackupException()
-        val salt = input.readNBytes(16)
-        val iv = input.readNBytes(12)
+        val salt = input.upTo(16)
+        val iv = input.upTo(12)
         val key = deriveKey(password, salt, iterations)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
             init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
@@ -94,7 +94,7 @@ object BackupCrypto {
         return try {
             CipherInputStream(input, cipher).use { s ->
                 val result = readBody(s)
-                s.readAllBytes() // drain so the tag is verified
+                s.drain() // so the tag is verified
                 result
             }
         } catch (e: java.io.IOException) {

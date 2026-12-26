@@ -130,7 +130,7 @@ fun WorkerProfileScreen(nav: NavController, workerId: Long, vm: WorkforceViewMod
         }
         BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = BlSpace.md, vertical = BlSpace.xs), verticalSpacing = 0.dp) {
             BlNavRow("Attendance History", icon = "calendar_month",
-                subtitle = "${IndianFormat.quantity(monthDays)} days logged in ${s.today.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())}") {
+                subtitle = "${IndianFormat.quantity(monthDays)} days logged in ${s.today.month.getDisplayName(java.time.format.TextStyle.FULL, com.buildledger.core.model.AppLocale.NAMES)}") {
                 nav.navigate(S045WorkerAttendanceHistory(workerId))
             }
         }

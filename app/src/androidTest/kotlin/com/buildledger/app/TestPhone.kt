@@ -50,7 +50,7 @@ class Running(val ctx: Context) {
     private val job = Job(); private val time: com.buildledger.core.common.TimeSource = object : com.buildledger.core.common.TimeSource by SystemTimeSource() { override fun nowMillis() = System.currentTimeMillis() + TestPhone.laterMs }
     val prefs = UserPreferencesRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + job)) { PreferencesFile.of(ctx) })
     private val keys = DatabaseKeyProvider(ctx)
-    val db: BuildLedgerDatabase = DatabaseFactory.open(ctx, keys.passphrase())
+    val db: BuildLedgerDatabase = DatabaseFactory.open(ctx, keys)
     private val rec = Recorder(db.siteDao(), time); val files = FileStore(ctx, Dispatchers.IO)
     val projects = ProjectRepository(db, db.projectDao(), prefs, rec, time)
     val finance = FinanceRepository(db.projectDao(), db.workforceDao(), db.ledgerDao(), db.materialDao(), db.siteDao(), db.retentionDao(), db.allocationDao(), Dispatchers.Default)

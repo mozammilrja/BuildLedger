@@ -16,6 +16,10 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -67,6 +71,11 @@ class FileStore @Inject constructor(
         source.inputStream().use { store(it, originalName, mime) }
     }
 
+    /** When a photo was taken, by its own note. A camera that doesn't say its time zone means the time here. */
+    private fun takenAt(photo: ExifInterface): Long? = photo.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)?.let { at ->
+        val zone = photo.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL)?.let { runCatching { ZoneOffset.of(it.trim()) }.getOrNull() } ?: ZoneId.systemDefault()
+        LocalDateTime.parse(at.trim(), DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss")).atZone(zone).toInstant().toEpochMilli() }
+
     private fun store(input: InputStream, originalName: String, mime: String): StoredFile {
         val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: originalName.substringAfterLast('.', "bin").take(5)
         val safeExt = ext.lowercase().filter(Char::isLetterOrDigit).ifEmpty { "bin" }
@@ -77,7 +86,7 @@ class FileStore @Inject constructor(
             val bounds = bounds(dest)
             w = bounds.outWidth.takeIf { it > 0 }; h = bounds.outHeight.takeIf { it > 0 }
             thumb = runCatching { makeThumbnail(dest) }.getOrNull()
-            taken = runCatching { open(dest).use { ExifInterface(it).dateTimeOriginal } }.getOrNull()
+            taken = runCatching { open(dest).use { takenAt(ExifInterface(it)) } }.getOrNull()
         }
         return StoredFile(
             relativePath = dest.relativeTo(context.filesDir).path,

@@ -164,7 +164,7 @@ fun ExpenseEmptyContent(filtered: Boolean, onAdd: () -> Unit, onClear: (() -> Un
 @Composable
 fun ExpenseEmptyScreen(nav: NavController, vm: ExpensesViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
-    val list = remember { runCatching { nav.getBackStackEntry<S091ExpensesList>() }.getOrNull() }
+    val list = remember(nav.currentBackStackEntry) { runCatching { nav.getBackStackEntry<S091ExpensesList>() }.getOrNull() }
     val filtered = !list?.savedStateHandle?.get<String>(ExpenseFilter.KEY).isNullOrBlank() && s.expenses.isNotEmpty()
     BlScreen("Site expenses", onBack = { nav.popBackStack() }, scrollable = false) {
         Spacer(Modifier.weight(1f))
@@ -180,7 +180,7 @@ fun ExpenseEmptyScreen(nav: NavController, vm: ExpensesViewModel = hiltViewModel
 @Composable
 fun ExpenseFilterSheet(nav: NavController, vm: ExpensesViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
-    val list = remember { runCatching { nav.getBackStackEntry<S091ExpensesList>() }.getOrNull() }
+    val list = remember(nav.currentBackStackEntry) { runCatching { nav.getBackStackEntry<S091ExpensesList>() }.getOrNull() }
     var f by rememberSaveable(stateSaver = Saver({ it.encode() }, ExpenseFilter::decode)) { mutableStateOf(ExpenseFilter.decode(list?.savedStateHandle?.get<String>(ExpenseFilter.KEY))) }
     val c = BlTheme.colors
     val accounts: List<Pair<Long, String>> = listOf(0L to "All accounts", -1L to "General site overhead") + s.finance.workAccounts.map { it.first.id to it.first.label() }

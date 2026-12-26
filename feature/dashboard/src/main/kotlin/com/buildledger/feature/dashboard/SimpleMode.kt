@@ -75,6 +75,7 @@ fun HomeOrSimple(nav: NavController, mode: ModeViewModel = hiltViewModel()) {
 private fun SimpleHome(nav: NavController, vm: DashboardViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle(); val c = BlTheme.colors
     val project = s.project; val f = s.finance
+    androidx.activity.compose.ReportDrawnWhen { !s.loading }
     BlScreen(project?.name ?: "BuildLedger", subtitle = project?.location?.ifBlank { null }, wide = true) {
         if (s.loading) { BlLoading(""); return@BlScreen }
         if (project == null || f == null) {

@@ -79,6 +79,12 @@ class MainActivity : FragmentActivity() {
         DebugRoutes.fromIntent(intent)?.let { debugRoute.value = it }
     }
 
+    /** English whatever the phone is set to: texts, digits, Android's date picker and the direction of lines. Everything else (size, theme, font) stays the phone's. */
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(newBase)
+        applyOverrideConfiguration(android.content.res.Configuration().apply { setLocales(android.os.LocaleList(com.buildledger.core.model.AppLocale.SCREEN)) })
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         // Secure from the first frame of every window; allowed again only once the settings say app lock is off.
@@ -86,16 +92,23 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         if (RestoreJournal.blocked) { setContent { BuildLedgerTheme(darkTheme = isSystemInDarkTheme()) { RestoreBlockedScreen { restartApp(this) } } }; return }
         debugRoute.value = DebugRoutes.fromIntent(intent)
-        splash.setKeepOnScreenCondition { vm.preferences.value == null }
+        splash.setKeepOnScreenCondition { vm.preferences.value == null || vm.records.value == null }
         setContent {
             val prefs by vm.preferences.collectAsStateWithLifecycle()
             val locked by vm.locked.collectAsStateWithLifecycle()
-            val p = prefs ?: return@setContent
+            val records by vm.records.collectAsStateWithLifecycle()
+            val p = prefs ?: return@setContent; val readable = records ?: return@setContent
             val dark = when (p.theme) { ThemePreference.DARK -> true; ThemePreference.LIGHT -> false; ThemePreference.SYSTEM -> isSystemInDarkTheme() }
             LaunchedEffect(dark) {
                 val style = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                 else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+            if (!readable) {
+                // Nothing of the records is on this page, so it may be photographed to ask somebody for help.
+                LaunchedEffect(Unit) { window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE); shield.show() }
+                BuildLedgerTheme(darkTheme = dark, textScale = p.textScale / 100f) { com.buildledger.feature.settings.RecordsUnreadable(onRetry = { restartApp(this) }) }
+                return@setContent
             }
             // With app lock on, screenshots, screen recording and the recents preview show nothing (dialogs and sheets
             // inherit the flag). Off by default, so verification screenshots of an unlocked build still work.

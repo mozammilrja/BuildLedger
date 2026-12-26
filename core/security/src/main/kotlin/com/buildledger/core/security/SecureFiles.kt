@@ -56,7 +56,7 @@ class SecureFiles(private val keyFile: File, private val wrap: (ByteArray) -> By
         return fresh
     }
 
-    fun isEncrypted(file: File): Boolean = file.length() >= MAGIC.size && FileInputStream(file).use { it.readNBytes(MAGIC.size).contentEquals(MAGIC) }
+    fun isEncrypted(file: File): Boolean = file.length() >= MAGIC.size && FileInputStream(file).use { it.upTo(MAGIC.size).contentEquals(MAGIC) }
 
     /** Encrypts [input] to [dest]. [dest] only ever appears complete. Returns the plaintext size and SHA-256. */
     fun write(input: InputStream, dest: File): Written {
@@ -85,7 +85,7 @@ class SecureFiles(private val keyFile: File, private val wrap: (ByteArray) -> By
     fun open(file: File): InputStream {
         val raw = FileInputStream(file)
         try {
-            if (!raw.readNBytes(MAGIC.size).contentEquals(MAGIC)) { raw.channel.position(0); return raw }
+            if (!raw.upTo(MAGIC.size).contentEquals(MAGIC)) { raw.channel.position(0); return raw }
             return aead.newDecryptingStream(raw, file.name.toByteArray())
         } catch (e: Throwable) { raw.close(); throw e }
     }

@@ -78,7 +78,8 @@ class GalleryTest {
         val dir = File(inst.targetContext.filesDir, "gallery/$theme"); if (a.getString("fresh") == "yes") dir.deleteRecursively(); dir.mkdirs(); val index = File(dir, "index.txt"); val done = if (index.exists()) index.readLines().map { it.substringBefore('|') }.toSet() else emptySet()
         hilt.inject(); val was = runBlocking { prefs.current().theme }; val problems = ArrayList<String>()
         try {
-            runBlocking { sample.build(); prefs.setTheme(if (theme == "dark") ThemePreference.DARK else ThemePreference.LIGHT) }
+            // `-e first yes`: wages recorded without the worker, as the first versions did.
+            runBlocking { sample.build(); if (a.getString("first") == "yes") sample.asInTheFirstVersions(); prefs.setTheme(if (theme == "dark") ThemePreference.DARK else ThemePreference.LIGHT) }
             val ctx = ApplicationProvider.getApplicationContext<Context>(); fun intent(r: kotlin.reflect.KClass<*>) = Intent(ctx, MainActivity::class.java).putExtra("bl_route", r.simpleName).putExtra("bl_args", sample.args(r))
             var costs = false; val only = a.getString("only")?.split(',')
             ActivityScenario.launch<MainActivity>(intent(SampleHouse.ROUTES.first())).use { scenario ->

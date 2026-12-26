@@ -10,9 +10,9 @@ import java.time.format.DateTimeFormatter
 /** Indian numbering-system formatting (₹2,81,835) and DD/MM/YYYY dates, as required by the design system. */
 object IndianFormat {
     private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy")
-    private val shortDate = DateTimeFormatter.ofPattern("dd MMM")
-    private val monthYear = DateTimeFormatter.ofPattern("MMM yyyy")
-    private val time = DateTimeFormatter.ofPattern("hh:mm a")
+    private val shortDate = DateTimeFormatter.ofPattern("dd MMM", AppLocale.NAMES)
+    private val monthYear = DateTimeFormatter.ofPattern("MMM yyyy", AppLocale.NAMES)
+    private val time = DateTimeFormatter.ofPattern("hh:mm a", AppLocale.NAMES)
 
     /** Groups an integer string the Indian way: last three digits, then pairs. */
     fun groupDigits(digits: String): String {

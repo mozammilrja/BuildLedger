@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import com.buildledger.core.common.ApplicationScope
 import com.buildledger.core.common.DefaultDispatcher
 import com.buildledger.core.common.IoDispatcher
@@ -21,7 +22,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import net.zetetic.database.sqlcipher.SQLiteDatabase
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import java.io.File
 import javax.inject.Singleton
 
 @Module
@@ -36,7 +39,7 @@ object DataModule {
 
     @Provides @Singleton
     fun database(@ApplicationContext context: Context, keys: DatabaseKeyProvider): BuildLedgerDatabase =
-        DatabaseFactory.open(context, keys.passphrase())
+        DatabaseFactory.open(context, keys)
 
     @Provides fun projectDao(db: BuildLedgerDatabase) = db.projectDao()
     @Provides fun workforceDao(db: BuildLedgerDatabase) = db.workforceDao()
@@ -54,9 +57,9 @@ object DataModule {
 object DatabaseFactory {
     init { System.loadLibrary("sqlcipher") }
 
-    fun open(context: Context, passphrase: ByteArray, name: String = BuildLedgerDatabase.NAME): BuildLedgerDatabase =
+    fun open(context: Context, keys: DatabaseKeyProvider, name: String = BuildLedgerDatabase.NAME): BuildLedgerDatabase =
         Room.databaseBuilder(context, BuildLedgerDatabase::class.java, name)
-            .openHelperFactory(SupportOpenHelperFactory(passphrase))
+            .openHelperFactory { KeyedOnFirstUse(it) { val file = context.getDatabasePath(name); keys.opener(file) { key -> opens(file, key) } } }
             .addMigrations(*BuildLedgerDatabase.MIGRATIONS)
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
             .addCallback(object : RoomDatabase.Callback() {
@@ -66,4 +69,20 @@ object DatabaseFactory {
                 }
             })
             .build()
+
+    /** Whether [key] fits. Reads one line and changes nothing; the library's own way of dealing with an unreadable file, which may be to delete it, is switched off. */
+    private fun opens(file: File, key: ByteArray): Boolean = runCatching {
+        SQLiteDatabase.openDatabase(file.path, key, null, SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING, { _, _ -> }, null).use { it.rawQuery("SELECT COUNT(*) FROM sqlite_master", null).use { c -> c.moveToFirst() } }
+    }.getOrDefault(false)
+}
+
+/** Asks for the key when the database is first used, on that background thread, and not while the app is being drawn for the first time. */
+private class KeyedOnFirstUse(private val config: SupportSQLiteOpenHelper.Configuration, private val key: () -> ByteArray) : SupportSQLiteOpenHelper {
+    private var writeAhead: Boolean? = null; private var opened: SupportSQLiteOpenHelper? = null
+    @Synchronized private fun helper() = opened ?: SupportOpenHelperFactory(key()).create(config).also { h -> writeAhead?.let(h::setWriteAheadLoggingEnabled); opened = h }
+    override val databaseName: String? get() = config.name
+    @Synchronized override fun setWriteAheadLoggingEnabled(enabled: Boolean) { writeAhead = enabled; opened?.setWriteAheadLoggingEnabled(enabled) }
+    override val writableDatabase: SupportSQLiteDatabase get() = helper().writableDatabase
+    override val readableDatabase: SupportSQLiteDatabase get() = helper().readableDatabase
+    @Synchronized override fun close() { opened?.close() }
 }

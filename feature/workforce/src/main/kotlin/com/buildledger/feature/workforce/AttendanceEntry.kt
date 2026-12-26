@@ -517,7 +517,7 @@ fun AttendanceDatePicker(nav: NavController, epochDay: Long, vm: WorkforceViewMo
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 BlOverline("Select date")
-                BlText(picked.format(java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM yyyy")), BlTheme.type.headlineSm)
+                BlText(picked.format(java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM yyyy", com.buildledger.core.model.AppLocale.NAMES)), BlTheme.type.headlineSm)
             }
             BlIcon("calendar_today", tint = c.onSurface)
         }

@@ -75,8 +75,8 @@ import java.math.RoundingMode
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
-private val MONTH_LONG: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy")
-private val MONTH_SHORT: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM")
+private val MONTH_LONG: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", com.buildledger.core.model.AppLocale.NAMES)
+private val MONTH_SHORT: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM", com.buildledger.core.model.AppLocale.NAMES)
 
 /** Whole-number percentage of [part] in [total] (display only; integer arithmetic on paise). */
 fun percentOf(part: Money, total: Money): Int = if (total.paise <= 0) 0 else ((part.paise.coerceAtLeast(0) * 100 + total.paise / 2) / total.paise).toInt()

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -16,6 +17,7 @@ import androidx.lifecycle.viewModelScope
 import com.buildledger.core.data.prefs.AppPreferences
 import com.buildledger.core.data.prefs.UserPreferencesRepository
 import com.buildledger.core.data.repo.ProjectRepository
+import com.buildledger.core.database.BuildLedgerDatabase
 import com.buildledger.core.security.LockoutPolicy
 import com.buildledger.core.security.PinHasher
 import com.buildledger.core.security.RelockPolicy
@@ -40,9 +42,14 @@ class MainViewModel @Inject constructor(
     private val projects: ProjectRepository,
     private val sync: com.buildledger.core.backup.CloudSync,
     backup: com.buildledger.core.backup.BackupManager,
+    private val db: BuildLedgerDatabase,
 ) : AndroidViewModel(application) {
     val preferences: StateFlow<AppPreferences?> = prefs.preferences.map<AppPreferences, AppPreferences?> { it }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Whether the records can be opened; null for the moment it takes to find out. No screen is built before, so none can stumble over a database that doesn't open. */
+    private val _records = MutableStateFlow<Boolean?>(null)
+    val records: StateFlow<Boolean?> = _records.asStateFlow()
 
     /** A restore has just finished: its comparison (screen 292) opens once. */
     var showRestoreCheck = backup.restoreCheck()?.seen == false
@@ -80,7 +87,10 @@ class MainViewModel @Inject constructor(
     init {
         ProcessLifecycleOwner.get().lifecycle.addObserver(processObserver)
         ContextCompat.registerReceiver(application, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
-        viewModelScope.launch { projects.ensureDefaultCategories() }
+        viewModelScope.launch {
+            val opened = withContext(Dispatchers.IO) { runCatching { db.openHelper.writableDatabase } }; opened.exceptionOrNull()?.let { Log.e("BuildLedger", "The database can't be opened", it) }
+            _records.value = opened.isSuccess; if (opened.isSuccess) projects.ensureDefaultCategories()
+        }
         viewModelScope.launch {
             var first = true
             prefs.preferences.map { it.appLockEnabled }.distinctUntilChanged().collect { enabled ->

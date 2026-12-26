@@ -63,7 +63,7 @@ class BackupRestoreTest {
         private val job = Job()
         val prefs = UserPreferencesRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + job)) { PreferencesFile.of(ctx) })
         private val keys = DatabaseKeyProvider(ctx)
-        val db: BuildLedgerDatabase = DatabaseFactory.open(ctx, keys.passphrase())
+        val db: BuildLedgerDatabase = DatabaseFactory.open(ctx, keys)
         private val time = SystemTimeSource()
         private val rec = Recorder(db.siteDao(), time)
         private val files = FileStore(ctx, Dispatchers.IO)

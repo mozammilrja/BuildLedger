@@ -122,6 +122,7 @@ class ReminderReceiver : BroadcastReceiver() {
     @Inject lateinit var prefs: UserPreferencesRepository
     @Inject @ApplicationScope lateinit var scope: CoroutineScope
 
+    @android.annotation.SuppressLint("MissingPermission") // canPost has asked
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getLongExtra(ReminderScheduler.EXTRA_ID, 0)
         val pending = goAsync()
@@ -152,6 +153,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     if (updated.dueAt != r.dueAt) dao.updateReminder(updated)
                     scheduler.scheduleFrom(updated, after)
                 }
+            } catch (e: android.database.SQLException) { android.util.Log.e("BuildLedger", "The reminder couldn't be read", e)
             } finally { pending.finish() }
         }
     }
@@ -171,6 +173,7 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 val reminders = dao.pendingReminders()
                 if (prefs.current().notifyReminders) reminders.forEach(scheduler::schedule) else scheduler.cancelAll(reminders)
+            } catch (e: android.database.SQLException) { android.util.Log.e("BuildLedger", "The reminder couldn't be read", e)
             } finally { pending.finish() }
         }
     }

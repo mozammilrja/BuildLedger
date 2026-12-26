@@ -130,6 +130,7 @@ class AutoBackupWorker @AssistedInject constructor(@Assisted context: Context, @
 }
 
 /** One notice for a backup the owner has to know about. */
+@android.annotation.SuppressLint("MissingPermission") // canPost has asked
 internal fun notifyBackupFailed(ctx: Context, title: String, message: String, id: Int) {
     if (!ReminderScheduler.canPost(ctx)) return
     ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Backup problems", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "Tells you when an automatic backup didn't work" })

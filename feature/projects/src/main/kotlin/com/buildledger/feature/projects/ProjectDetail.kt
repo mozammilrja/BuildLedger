@@ -140,7 +140,7 @@ class ProjectDetailViewModel @Inject constructor(
     }
 }
 
-private val monthFmt = DateTimeFormatter.ofPattern("MMM")
+private val monthFmt = DateTimeFormatter.ofPattern("MMM", com.buildledger.core.model.AppLocale.NAMES)
 private fun range(start: Long, end: Long?): String {
     val s = LocalDate.ofEpochDay(start)
     val e = end?.let(LocalDate::ofEpochDay) ?: return "From ${IndianFormat.monthYear(s)}"

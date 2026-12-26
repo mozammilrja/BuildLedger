@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- English only for now. New screens take their texts from here, so another language only needs another file. -->
 <resources>
+    <!-- Instead of the app, when the database can\'t be opened -->
+    <string name="unreadable_title">Your records can\'t be opened</string>
+    <string name="unreadable_body">They are still on this phone. BuildLedger has deleted and changed nothing. Restart the phone and try again; if its storage is full, free some first.</string>
+    <string name="unreadable_retry">Try again</string>
+    <string name="unreadable_restore">Restore a backup</string>
+    <string name="unreadable_failed">The backup wasn\'t restored</string>
+    <string name="unreadable_note">Don\'t uninstall the app and don\'t clear its data: that would delete the records. If trying again doesn\'t help, restore your last backup (.blbak). It takes the place of the records on this phone.</string>
+
     <string name="cloud_title">Cloud backup</string>
     <string name="cloud_subtitle">Encrypted, in your own %1$s</string>
     <string name="cloud_nav_subtitle">Optional. Encrypted before it leaves the phone</string>

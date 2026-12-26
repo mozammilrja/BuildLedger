@@ -93,6 +93,7 @@ class DailyAlertWorker @AssistedInject constructor(
         return Result.success()
     }
 
+    @android.annotation.SuppressLint("MissingPermission") // canPost has asked
     private fun notify(title: String, body: String) {
         val ctx = applicationContext
         if (!ReminderScheduler.canPost(ctx)) return

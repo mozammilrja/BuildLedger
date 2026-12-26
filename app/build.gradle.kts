@@ -79,6 +79,8 @@ android {
     buildFeatures { compose = true; buildConfig = true }
     androidResources { localeFilters += "en" } // English only: no translations, also not from libraries
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    // Android's own checks over all modules: above all calls that Android 12 doesn't have. `scripts/gw :app:lintOfflineRelease`
+    lint { checkDependencies = true; textReport = true; htmlReport = false; xmlReport = false; textOutput = file("build/reports/lint.txt") }
 }
 
 // The production app has its own id since 2.0.0: it is signed with a new key (docs/RELEASE_SIGNING.md), so Android would never take it
@@ -131,6 +133,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.uiautomator)
+    androidTestImplementation(libs.sqlcipher.android)
     androidTestImplementation(libs.hilt.android.testing)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)

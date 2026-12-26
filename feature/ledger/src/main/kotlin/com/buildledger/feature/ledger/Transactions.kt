@@ -141,7 +141,7 @@ private data class SupplierChoice(val id: Long, override val label: String) : Ac
 @Composable
 fun LedgerFilterSheet(nav: NavController, vm: LedgerViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
-    val target = remember { runCatching { nav.getBackStackEntry<S072AllTransactionsList>() }.getOrNull() }
+    val target = remember(nav.currentBackStackEntry) { runCatching { nav.getBackStackEntry<S072AllTransactionsList>() }.getOrNull() }
     var f by rememberSaveable(stateSaver = Saver({ it.encode() }, LedgerFilter::decode)) { mutableStateOf(LedgerFilter.decode(target?.savedStateHandle?.get<String>(LedgerFilter.KEY))) }
     val c = BlTheme.colors
     val choices: List<AccountChoice> = listOf(AllAccounts) +

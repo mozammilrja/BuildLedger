@@ -67,7 +67,7 @@ class VaultLocks private constructor(private val locks: List<Lock>) {
             DataInputStream(ByteArrayInputStream(bytes)).run {
                 VaultLocks(List(readUnsignedByte().also { require(it in 1..4) }) {
                     val kind = readUnsignedByte(); val iterations = readInt().also { n -> require(if (kind == PASSWORD) n in 100_000..5_000_000 else n == 0) }
-                    Lock(kind, iterations, readNBytes(16), readNBytes(12), readNBytes(readUnsignedByte().also { n -> require(n == MASTER_BYTES + 16) }).also { b -> require(b.size == MASTER_BYTES + 16) })
+                    Lock(kind, iterations, upTo(16), upTo(12), upTo(readUnsignedByte().also { n -> require(n == MASTER_BYTES + 16) }).also { b -> require(b.size == MASTER_BYTES + 16) })
                 }).also { require(read() < 0) }
             }
         } catch (e: Exception) { throw BackupCrypto.NotABackupException() }

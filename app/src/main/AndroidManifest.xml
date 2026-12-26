@@ -73,6 +73,6 @@
         <!-- ML Kit bundles Google's data-transport usage logger. It must never send anything, in either build:
              removing the backend registry also makes the runtime drop events before storing or scheduling them
              (no backend is registered). The library itself stays: ML Kit's code references it directly. -->
-        <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" tools:node="remove" />
+        <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" tools:node="remove" tools:ignore="MissingClass" />
     </application>
 </manifest>

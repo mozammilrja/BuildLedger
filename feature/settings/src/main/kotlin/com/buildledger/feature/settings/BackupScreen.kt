@@ -14,9 +14,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -36,6 +38,7 @@ import com.buildledger.core.designsystem.component.BlButton
 import com.buildledger.core.designsystem.component.BlButtonStyle
 import com.buildledger.core.designsystem.component.BlCard
 import com.buildledger.core.designsystem.component.BlConfirmDialog
+import com.buildledger.core.designsystem.component.BlEmptyState
 import com.buildledger.core.designsystem.component.BlInfoNote
 import com.buildledger.core.designsystem.component.BlKeyValue
 import com.buildledger.core.designsystem.component.BlLoading
@@ -133,7 +136,6 @@ fun LocalBackupRestore(nav: NavController, vm: BackupViewModel = hiltViewModel()
     LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
-    var restorePassword by remember { mutableStateOf("") }
     var pendingRestore by remember { mutableStateOf<Uri?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0.0" }
@@ -190,9 +192,16 @@ fun LocalBackupRestore(nav: NavController, vm: BackupViewModel = hiltViewModel()
         }
         BlInfoNote("Android cloud backup is turned off for BuildLedger. Only these encrypted files leave the app, and only where you save them" + if (vm.hasCloud) ", or in your own account if you connect one." else ".")
     }
+    RestoreDialogs(vm, pendingRestore) { pendingRestore = null }
+}
+
+/** The password for a chosen backup file, what came out of it, and the restart. */
+@Composable
+private fun RestoreDialogs(vm: BackupViewModel, pendingRestore: Uri?, onAnswered: () -> Unit) {
+    val context = LocalContext.current; val restored by vm.restored.collectAsStateWithLifecycle(); val restartNotice by vm.restartNotice.collectAsStateWithLifecycle(); var restorePassword by remember { mutableStateOf("") }
     pendingRestore?.let { uri ->
         BlConfirmDialog("Restore this backup?", "All current projects and records on this phone will be replaced. Enter the backup's recovery password or recovery key.", "Restore",
-            onConfirm = { pendingRestore = null; vm.restore(uri, restorePassword); restorePassword = "" }, onDismiss = { pendingRestore = null },
+            onConfirm = { onAnswered(); vm.restore(uri, restorePassword); restorePassword = "" }, onDismiss = onAnswered,
             icon = "restore", confirmEnabled = restorePassword.length >= BackupCrypto.MIN_PASSWORD_LENGTH,
             extraContent = { BlTextField(restorePassword, { restorePassword = it }, label = "Recovery password or key", keyboardType = KeyboardType.Password, visualTransformation = PasswordVisualTransformation()) })
     }
@@ -204,4 +213,24 @@ fun LocalBackupRestore(nav: NavController, vm: BackupViewModel = hiltViewModel()
         BlConfirmDialog("Restore didn't complete", msg, "Restart now", onConfirm = { restartApp(context) }, onDismiss = { restartApp(context) },
             icon = "error", destructive = false)
     }
+}
+
+/**
+ * In the place of the whole app when the database can't be opened: after a fault of the storage, or when the phone has lost the key. Nothing is deleted. The records may
+ * be there again after a restart of the phone; if not, a backup takes their place. Needs nothing of the database, neither here nor for the restore.
+ */
+@Composable
+fun RecordsUnreadable(onRetry: () -> Unit, vm: BackupViewModel = hiltViewModel()) {
+    val busy by vm.busy.collectAsStateWithLifecycle(); val restored by vm.restored.collectAsStateWithLifecycle(); var pending by remember { mutableStateOf<Uri?>(null) }
+    // Why a restore didn't work stays on the page until the next try.
+    var problem by rememberSaveable { mutableStateOf<String?>(null) }; LaunchedEffect(Unit) { vm.messages.collect { problem = it } }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> pending = uri }
+    BlScreen("BuildLedger") {
+        if (busy != null || restored != null) { BlLoading(busy.orEmpty()); return@BlScreen }
+        problem?.let { BlAlertBanner(stringResource(R.string.unreadable_failed), it, tone = BadgeTone.ERROR, icon = "error") }
+        BlEmptyState("error", stringResource(R.string.unreadable_title), stringResource(R.string.unreadable_body), primaryAction = stringResource(R.string.unreadable_retry), onPrimary = onRetry,
+            secondaryAction = stringResource(R.string.unreadable_restore), onSecondary = { open.launch(arrayOf("*/*")) })
+        BlInfoNote(stringResource(R.string.unreadable_note), icon = "info")
+    }
+    RestoreDialogs(vm, pending) { pending = null; problem = null }
 }

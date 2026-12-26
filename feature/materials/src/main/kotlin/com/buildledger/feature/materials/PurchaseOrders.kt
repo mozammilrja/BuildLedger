@@ -83,7 +83,7 @@ fun CreatePurchaseOrderScreen(nav: NavController, vm: MaterialsViewModel = hiltV
     var qty by rememberSaveable { mutableStateOf("") }
     var rate by rememberSaveable { mutableStateOf("") }
     var expected by rememberSaveable { mutableStateOf<LocalDate?>(null) }
-    val number = "PO-%03d".format(s.purchases.count { it.isPurchaseOrder || it.billNumber?.startsWith("PO-") == true } + 1)
+    val number = "PO-%03d".format(java.util.Locale.ROOT, s.purchases.count { it.isPurchaseOrder || it.billNumber?.startsWith("PO-") == true } + 1)
     val m = s.material(material)
     LaunchedEffect(m?.id) { if (m != null && rate.isBlank()) s.averageRate(m.id)?.let { rate = BigDecimal.valueOf(it.paise, 2).stripTrailingZeros().toPlainString() } }
     val active = s.suppliers.filter { it.isActive }

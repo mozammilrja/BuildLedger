@@ -358,7 +358,7 @@ fun AddReminderScreen(nav: NavController, reminderId: Long, vm: SettingsViewMode
         if (reminderId > 0) vm.reminder(reminderId)?.let { r ->
             existing = r; if (loaded) return@let; loaded = true   // what was changed on this screen meanwhile stays
             title = r.title; notes = r.notes; repeat = r.repeat; notify = r.notify
-            val at = Instant.ofEpochMilli(r.dueAt).atZone(ZoneId.systemDefault()); date = at.toLocalDate(); time = "%02d:%02d".format(at.hour, at.minute)
+            val at = Instant.ofEpochMilli(r.dueAt).atZone(ZoneId.systemDefault()); date = at.toLocalDate(); time = "%02d:%02d".format(java.util.Locale.ROOT, at.hour, at.minute)
         }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (!granted) vm.messages.tryEmit("Notifications are off for BuildLedger; the reminder is saved but won't alert.") }
@@ -395,9 +395,9 @@ fun NotificationPrefsScreen(nav: NavController, vm: SettingsViewModel = hiltView
     fun ask() { if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS) }
     BlScreen("Notifications", subtitle = "On-device alerts", onBack = { nav.popBackStack() }) {
         BlCard(Modifier.fillMaxWidth(), verticalSpacing = 0.dp) {
-            BlSwitchRow("Daily Attendance Reminder (${"%d %s".format(if (p.dailyAttendanceHour % 12 == 0) 12 else p.dailyAttendanceHour % 12, if (p.dailyAttendanceHour < 12) "AM" else "PM")})",
+            BlSwitchRow("Daily Attendance Reminder (${"%d %s".format(java.util.Locale.ROOT, if (p.dailyAttendanceHour % 12 == 0) 12 else p.dailyAttendanceHour % 12, if (p.dailyAttendanceHour < 12) "AM" else "PM")})",
                 p.notifyDailyAttendance, { on -> if (on) ask(); vm.setNotifications(attendance = on) }, subtitle = "Only when today's attendance isn't marked yet")
-            if (p.notifyDailyAttendance) BlDropdown((16..22).toList(), p.dailyAttendanceHour, { h -> "%d PM".format(h - 12) }, { vm.setNotifications(hour = it) }, fieldLabel = "Time")
+            if (p.notifyDailyAttendance) BlDropdown((16..22).toList(), p.dailyAttendanceHour, { h -> "%d PM".format(java.util.Locale.ROOT, h - 12) }, { vm.setNotifications(hour = it) }, fieldLabel = "Time")
             BlSwitchRow("Curing & Low-Stock Alerts", p.notifyLowStock, { on -> if (on) ask(); vm.setNotifications(siteCheck = on) }, subtitle = "7 AM check: curing due today, materials below their alert level")
             BlSwitchRow("Reminder alarms", p.notifyReminders, { vm.setNotifications(reminders = it) }, subtitle = "Alerts for reminders you schedule")
             BlSwitchRow(androidx.compose.ui.res.stringResource(R.string.notify_private), p.notifyPrivately, { vm.setNotifyPrivately(it) }, subtitle = androidx.compose.ui.res.stringResource(R.string.notify_private_hint))
