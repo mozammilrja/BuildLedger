@@ -12,7 +12,7 @@
     <string name="wage_elsewhere">For other work: %1$s to pay.</string>
     <string name="wage_unlinked">%1$s was paid without naming a work. It belongs to no work account, so it isn\'t counted here.</string>
     <string name="wage_not_counted">%1$s not counted yet</string>
-    <string name="wage_not_counted_mine">Payments with the name %1$s were recorded without choosing the worker. Tap to count them, so that nothing is paid twice.</string>
+    <string name="wage_not_counted_mine">Payments that were probably for %1$s were recorded without choosing the worker. Tap to count them, so that nothing is paid twice.</string>
     <string name="wage_not_counted_nobody">%1$s not counted for anybody</string>
     <string name="wage_not_counted_work">Payments for %1$s were recorded without saying who got them. Tap to say it, so that nobody is paid twice.</string>
     <string name="wage_not_counted_any">Payments for daily wages were recorded without saying who got them. Tap to say it, so that nobody is paid twice.</string>
@@ -88,9 +88,9 @@
         <item quantity="one">%1$d payment for daily wages was recorded without the worker. Say who got it, and what remains for each worker is right. The totals don\'t change.</item>
         <item quantity="other">%1$d payments for daily wages were recorded without the worker. Say who got them, and what remains for each worker is right. The totals don\'t change.</item>
     </plurals>
-    <string name="who_all">Count all %1$d with a name</string>
+    <string name="who_all">Count all %1$d that are clear</string>
     <string name="who_all_ask">Is this right?</string>
-    <string name="who_all_line">“%1$s” is %2$s</string>
+    <string name="who_all_as">Recorded as: %1$s</string>
     <plurals name="who_all_sum">
         <item quantity="one">%1$s</item>
         <item quantity="other">%1$s in %2$d payments</item>

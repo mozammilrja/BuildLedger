@@ -3,11 +3,12 @@
 ## 2.1.1 (8)
 The first public version of BuildLedger 2. Same key, installs over 2.0.0, 2.0.1 and 2.1.0 and keeps the data. Database version 12, unchanged.
 - **"Who got this money?"** The versions before BuildLedger 2 recorded wages with a typed name at best, never with the worker. After moving the records, everybody's remaining amount would be too high. Now each worker, the attendance list,
-  the pay page and "Wages to pay" say what isn't counted yet, and one page puts it right: one tap for each payment, or one for all that carry a clear name. It can be taken back, every step stays in the history, and no total changes.
+  the pay page and "Wages to pay" say what isn't counted yet, and one page puts it right: one tap for each payment, or one for all where it is clear, by the name on it or because only one person worked there. It can be taken back, every step stays in the history, and no total changes.
 - **The payment form** counts a payment for the worker whose name is typed, if nobody else can be meant. It says so before saving, and it can be switched off.
 - Two equal payments are no possible duplicate any more once it is said that two people got them. A finding that is gone is resolved by itself, also when others remain, and comes back if it is there again.
 - **The records are there much faster after starting.** The database works out its key from 256,000 rounds of a formula, and did that anew for each of its connections. BuildLedger now does it once and keeps the result, protected by the phone's Keystore.
 - **On Android 12 and 12L, restoring a backup (since 1.0.0) and photos and papers (since 1.1.0) failed** on phones without newer system updates, because of a function that came with Android 13. The whole test suite now also runs on Android 12.
+- **A photo taken in the evening** by a camera that doesn't note its time zone was filed 5½ hours late, sometimes under the next day. Now its own time counts. Only new photos are affected.
 - **English on every phone.** On a phone set to another language, names of months and weekdays appeared in that language, digits could change, and in Urdu or Arabic the whole app ran from right to left.
 - **If the records can't be opened** (a storage fault, or the phone lost its key), the app no longer closes again and again. It says that nothing was deleted, and offers to try again or to restore a backup.
 

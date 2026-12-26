@@ -76,7 +76,7 @@ import javax.inject.Inject
 /** Somebody who can have got a payment for a work: who worked there, or its contractor. */
 data class Payee(val who: Recipient, val name: String, /** null for a contractor. */ val role: String?, /** Wages still to be paid for this work. */ val due: Money = Money.ZERO)
 
-/** A payment for wages that doesn't say, or not completely, who got it. [open] below zero: more is counted than was paid. [meant]: who the typed name can only mean. */
+/** A payment for wages that doesn't say, or not completely, who got it. [open] below zero: more is counted than was paid. [meant]: who it was, by the name on it or because nobody else can have got it. */
 data class OpenPay(val payment: PaymentEntity, val open: Money, val account: WorkAccountEntity, val people: List<Payee>, val meant: Payee?)
 
 /** [rows] is null until they are loaded. */
@@ -103,7 +103,7 @@ class PaidToWhomViewModel @Inject constructor(handle: SavedStateHandle, data: Wo
         return PaidToWhomState(s.project?.name, s.openPayments.mapNotNull { (p, open) ->
             val a = s.account(p.workAccountId)?.takeIf { only == 0L || it.id == only } ?: return@mapNotNull null
             val people = known.getOrPut(Triple(a.id, p.workerId, p.contractorId)) { repo.eligible(p).mapNotNull { payee(s, it, a.id) }.sortedWith(compareByDescending<Payee> { it.due.paise }.thenBy { it.name }) }
-            OpenPay(p, open, a, people, if (open.isPositive) PayeeNames.meant(p.payeeName, people) { it.name } else null)
+            OpenPay(p, open, a, people, if (open.isPositive) PayeeNames.likely(p.payeeName, p.noteOnIt(), people) { it.name } else null)
         })
     }
 
@@ -127,7 +127,7 @@ class PaidToWhomViewModel @Inject constructor(handle: SavedStateHandle, data: Wo
     private suspend fun look(accounts: Set<Long>) = accounts.forEach { ledger.detectDiscrepancies(project, it) }
 }
 
-/** 296 — Who got this money? One tap says it. A name typed on a payment is only a suggestion; nothing is counted for anybody by itself. */
+/** 296 — Who got this money? One tap says it. What a payment says about a person is only a suggestion; nothing is counted for anybody by itself. */
 @Composable
 fun PaidToWhomScreen(nav: NavController, vm: PaidToWhomViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle(); val said by vm.said.collectAsStateWithLifecycle(); val problem by vm.problem.collectAsStateWithLifecycle(); val c = BlTheme.colors
@@ -147,7 +147,7 @@ fun PaidToWhomScreen(nav: NavController, vm: PaidToWhomViewModel = hiltViewModel
                 val p = r.payment; val which = onDay(r)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     BlText(which, BlTheme.type.titleMd)
-                    BlText(listOfNotNull(typed(p), p.mode.label, r.account.label(), p.notes.ifBlank { null }, p.reference.ifBlank { null }).joinToString(" · "), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
+                    BlText(listOfNotNull(typed(p), if (p.type == PaymentType.ADVANCE) p.type.label else null, p.mode.label, r.account.label(), p.notes.ifBlank { null }, p.reference.ifBlank { null }).joinToString(" · "), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                     if (r.open < Money(p.amountPaise)) BlText(stringResource(R.string.who_part, r.open.inr()), BlTheme.type.bodySm, color = c.warning)
                 }
                 val yes = r.meant?.let { stringResource(R.string.who_yes, it.name) }; val other = stringResource(if (yes == null) R.string.who_choose else R.string.who_other)
@@ -167,8 +167,8 @@ fun PaidToWhomScreen(nav: NavController, vm: PaidToWhomViewModel = hiltViewModel
         }
     }
     if (all && named.isNotEmpty()) {
-        val lines = named.groupBy { it.payment.payeeName.trim().lowercase() to it.meant!!.who }.values.map { l -> val typed = l[0].payment.payeeName.trim(); val name = l[0].meant!!.name
-            (if (typed.equals(name, ignoreCase = true)) name else stringResource(R.string.who_all_line, typed, name)) + ": " + pluralStringResource(R.plurals.who_all_sum, l.size, l.sumOfMoney { it.open }.inr(), l.size) }
+        val lines = named.groupBy { it.meant!!.who }.values.map { l -> val name = l[0].meant!!.name; val others = l.map { it.payment.nameOnIt() }.filterNot { it.equals(name, ignoreCase = true) }.distinctBy { it.lowercase() }; val none = stringResource(R.string.who_untyped)
+            "$name: " + pluralStringResource(R.plurals.who_all_sum, l.size, l.sumOfMoney { it.open }.inr(), l.size) + if (others.isEmpty()) "" else "\n" + stringResource(R.string.who_all_as, others.take(5).joinToString { if (it.isEmpty()) none else "“$it”" } + if (others.size > 5) "…" else "") }
         BlConfirmDialog(stringResource(R.string.who_all_ask), lines.joinToString("\n\n"), stringResource(R.string.who_all_yes), onConfirm = { all = false; vm.say(named.map { it to it.meant!! }) }, onDismiss = { all = false }, icon = "groups", destructive = false)
     }
 }

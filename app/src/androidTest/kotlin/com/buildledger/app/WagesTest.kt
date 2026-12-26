@@ -135,7 +135,7 @@ class WagesTest {
             see("₹19,250"); see("₹4,500 not counted yet"); see("₹17,300 not counted yet"); press("₹23,800 not counted for anybody"); see("Who got this money?"); see("4 payments for daily wages")
             press("It was Ganesh Mistri, ${on(paid(4_500)[0])}"); see("₹4,500 counted for Ganesh Mistri"); assertEquals(Money.rupees(2_500), position(ganesh).due)
             press("Take back"); ui.waitUntil(8_000) { position(ganesh).due == Money.rupees(7_000) }
-            press("Count all 3 with a name"); see("Ramesh Mistri: ₹17,300 in 2 payments"); see("Ganesh Mistri: ₹4,500"); press("Yes, count"); see("₹21,800 counted for the workers named"); see("₹2,000")
+            press("Count all 3 that are clear"); see("Ramesh Mistri: ₹17,300 in 2 payments"); see("Ganesh Mistri: ₹4,500"); press("Yes, count"); see("₹21,800 counted for the workers named"); see("₹2,000")
             press("Choose who it was, ${on(paid(2_000)[0])}"); see("Who got ₹2,000?"); see("Labour, remaining ₹2,250"); press("Suresh Labour"); see("₹2,000 counted for Suresh Labour"); see("Every payment has its worker")
         }
         assertEquals("as if the workers had been chosen from the start", wanted, listOf(ganesh, suresh, ramesh).map(::position)); assertEquals("the totals never moved", before, now().summary)

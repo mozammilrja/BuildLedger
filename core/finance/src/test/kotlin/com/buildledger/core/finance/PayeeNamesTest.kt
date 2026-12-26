@@ -19,6 +19,14 @@ class PayeeNamesTest {
         assertEquals("Anil", meant("Anil Kumar", "Anil", "Sunil"))
     }
 
+    /** Without "Paid to", the note may say it, or it is clear because only one person worked there. */
+    @Test fun aPaymentWithoutAName() {
+        fun likely(payee: String, note: String, vararg people: String) = PayeeNames.likely(payee, note, people.toList()) { it }
+        assertEquals("Ganesh Mistri", likely("", "cash voucher, Ganesh Mistri", *crew)); assertEquals("Ganesh Mistri", likely(" ", "ganesh", *crew)); assertEquals("the name counts, not the note", "Ramesh Mistri", likely("Ramesh", "Ganesh Mistri", *crew))
+        for (n in listOf("", "UPI 5520", "cash", "NEFT ref no. 0091", "advance", "3 days")) { assertEquals(n, "Ganesh Mistri", likely("", n, "Ganesh Mistri")); assertNull(n, likely("", n, *crew)) }
+        for (n in listOf("Raju", "for Raju 3 days", "diesel")) assertNull(n, likely("", n, "Ganesh Mistri")); assertNull(likely("Raju", "", "Ganesh Mistri")); assertNull(likely("", ""))
+    }
+
     @Test fun nobody_whenItCouldBeSeveral_orSomebodyElse() {
         for (t in listOf("", "   ", "Mistri", "Labour", "labour payment", "Ram", "Rameshwar", "Ramesh Kumar", "Ramesh and Suresh", "Gupta Traders", "3 days", "-")) assertNull(t, meant(t, *crew))
         assertNull(meant("Ramesh", "Ramesh Mistri", "Ramesh Labour")); assertNull("two with exactly this name", meant("Ramesh", "Ramesh", "Ramesh", "Suresh")); assertNull(meant("Ramesh"))

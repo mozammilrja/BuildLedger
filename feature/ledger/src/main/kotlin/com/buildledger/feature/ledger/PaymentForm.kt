@@ -310,7 +310,7 @@ fun PaymentFormScreen(nav: NavController, editing: Boolean, vm: PaymentFormViewM
         BlTextField(s.reference, { v -> vm.edit { it.copy(reference = v) } }, label = "Reference / Note", placeholder = "UPI Ref # or cash voucher note")
         BlTextField(s.payee, { v -> vm.edit { it.copy(payee = v, count = true) } }, label = "Paid to", placeholder = "Name of the person who received it")
         // Seen before it is saved: the name is only taken for somebody of this work when nobody else can be meant, and it can be switched off.
-        s.meant?.let { (_, name) -> com.buildledger.core.designsystem.component.BlSwitchRow(stringResource(R.string.ledger_count, name), s.count, { v -> vm.edit { it.copy(count = v) } }, subtitle = stringResource(R.string.ledger_count_hint)) }
+        s.meant?.let { (who, name) -> com.buildledger.core.designsystem.component.BlSwitchRow(stringResource(R.string.ledger_count, name), s.count, { v -> vm.edit { it.copy(count = v) } }, subtitle = stringResource(if (who.kind == RecipientKind.WORKER) R.string.ledger_count_hint else R.string.ledger_count_contractor)) }
         com.buildledger.core.designsystem.component.BlSwitchRow("Verified payment", s.verified, { v -> vm.edit { it.copy(verified = v) } },
             subtitle = "Turn off if you still need to confirm this payment with the receiver")
         if (s.target != null && s.target!!.balance.isNegative) BlAlertBanner("This account is already overpaid", "Overpaid by ${(-s.target!!.balance).inr()}. Recording more will increase the overpayment.", tone = BadgeTone.WARNING)

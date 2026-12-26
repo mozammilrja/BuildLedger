@@ -142,12 +142,12 @@ data class WorkforceSnapshot(
 
     /** Payments for daily wages that don't say which worker got them, newest first, with what is open of each. Nothing of them is taken off anybody's wages. */
     val openPayments: List<Pair<PaymentEntity, Money>> by lazy { FinanceRepository.openPayments(finance, accounts.filter { it.pricing.isWage }.map { it.id }.toSet()) }
-    /** What of [openPayments] carries the name of somebody who works there, by worker and work: probably theirs, but not counted before a person says so. */
+    /** What of [openPayments] is probably one worker's, by the name on it or because nobody else worked there, by worker and work. Not counted before a person says so. */
     private val carriesName: Map<Pair<Long, Long>, Money> by lazy {
         val people = HashMap<Long, List<WorkerEntity>>(); val meant = HashMap<Pair<Long, String>, Long>()
         openPayments.filter { (p, open) -> open.isPositive && p.type != PaymentType.REFUND }.groupBy { (p, _) -> val a = p.workAccountId!!
-            meant.getOrPut(a to p.payeeName) { PayeeNames.meant(p.payeeName, people.getOrPut(a) { workersOn(a) }) { it.name }?.id ?: 0 } to a }.filterKeys { it.first > 0 }.mapValues { (_, l) -> l.sumOfMoney { it.second } } }
-    /** What was paid with this worker's name typed on it and isn't counted for them yet, on one work or on all. */
+            meant.getOrPut(a to p.nameOnIt()) { PayeeNames.likely(p.payeeName, p.noteOnIt(), people.getOrPut(a) { workersOn(a) }) { it.name }?.id ?: 0 } to a }.filterKeys { it.first > 0 }.mapValues { (_, l) -> l.sumOfMoney { it.second } } }
+    /** What was probably paid to this worker and isn't counted for them yet, on one work or on all. */
     fun notCounted(workerId: Long, accountId: Long? = null): Money = carriesName.entries.filter { (k, _) -> k.first == workerId && (accountId == null || k.second == accountId) }.sumOfMoney { it.value }
     private fun workersOn(accountId: Long): List<WorkerEntity> { val there = facts.filter { it.accountId == accountId }.map { it.workerId }.toSet() + assignments.filter { it.workAccountId == accountId }.map { it.workerId }; val contractor = account(accountId)?.contractorId
         return workers.filter { it.id in there || contractor != null && it.contractorId == contractor } }
@@ -162,6 +162,10 @@ data class WorkforceSnapshot(
         return finance.workAccounts.filter { it.first.contractorId == contractorId || it.first.id in viaContract }
     }
 }
+
+/** Whatever was typed on a payment that could be a name. */
+internal fun PaymentEntity.nameOnIt(): String = payeeName.trim().ifEmpty { noteOnIt() }
+internal fun PaymentEntity.noteOnIt(): String = listOf(reference.trim(), notes.trim()).filter { it.isNotEmpty() }.joinToString(", ")
 
 val PricingMethod.isWage: Boolean get() = this == PricingMethod.DAILY_WAGE || this == PricingMethod.HOURLY
 

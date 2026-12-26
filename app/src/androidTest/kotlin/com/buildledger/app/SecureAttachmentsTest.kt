@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
+import android.media.ExifInterface
 import android.provider.OpenableColumns
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -24,6 +25,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 /** Encrypted photos and documents with the real Keystore, image decoder, PDF renderer and content provider. Removes only its own files. */
 @RunWith(AndroidJUnit4::class)
@@ -51,6 +55,14 @@ class SecureAttachmentsTest {
         assertArrayEquals(bytes, secure.readBytes(store.resolve(s.relativePath)))
     }
 
+    /** The time a camera wrote into the photo: with its time zone that moment, without one the time here. (It used to be taken for London time, so an evening here became the next day.) */
+    @Test fun whenAPhotoWasTaken() {
+        fun taken(at: String?, zone: String?): Long? { val f = File(ctx.cacheDir, "exif.jpg").apply { writeBytes(jpeg()) }
+            ExifInterface(f.path).apply { setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, at); if (zone != null) setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, zone); saveAttributes() }; return import(f.readBytes(), "exif.jpg", "image/jpeg").takenAt }
+        val evening = LocalDateTime.of(2026, 12, 24, 20, 15); assertEquals(evening.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), taken("2026:12:24 20:15:00", null)); assertEquals(evening.toInstant(ZoneOffset.ofHoursMinutes(5, 30)).toEpochMilli(), taken("2026:12:24 20:15:00", "+05:30"))
+        assertNull(taken(null, null)); assertNull("a camera whose clock was never set", taken("0000:00:00 00:00:00", null))
+    }
+
     @Test fun pdf_rendersFromTheEncryptedFile() {
         val f = store.resolve(import(pdf(), "t.pdf", "application/pdf").relativePath)
         SecureFiles.get(ctx).descriptor(ctx, f).use { fd -> PdfRenderer(fd).use { r ->
@@ -71,7 +83,7 @@ class SecureAttachmentsTest {
         // Only stored attachments, never the database, keys or settings.
         val base = uri.buildUpon().path("/").build()
         for (bad in listOf("../databases/buildledger.db", "..", "x/y", "missing.pdf")) assertTrue(bad, runCatching { ctx.contentResolver.openInputStream(base.buildUpon().appendPath(bad).build())!!.close() }.isFailure)
-        assertNull(AttachmentProvider.uriFor(ctx, File(ctx.noBackupFilesDir, "db.key.enc")))
+        for (key in listOf("db.key.enc", "db.derived.enc", "files.key.enc")) assertNull(AttachmentProvider.uriFor(ctx, File(ctx.noBackupFilesDir, key)))
         assertTrue("write refused", runCatching { ctx.contentResolver.openOutputStream(uri)!!.close() }.isFailure)
     }
 

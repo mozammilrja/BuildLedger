@@ -43,7 +43,7 @@ A wrong password or a damaged file says so and changes nothing.
 - [ ] "Photos and documents" says that every file was read back.
 - [ ] The five figures of every project are the ones in your table, to the paisa.
 - [ ] Last payment, two or three photos, one bill, one report. Theme and units.
-- [ ] **Work → attendance reports → Wages to pay.** Your payments to labourers and mistris were recorded without choosing the worker, so it says "… not counted for anybody". Tap it: one tap for each payment, or one for all that carry a clear name. Then what remains is right for everybody. No total changes, and you can do it later.
+- [ ] **Work → attendance reports → Wages to pay.** Your payments to labourers and mistris were recorded without choosing the worker, so it says "… not counted for anybody". Tap it: one tap for each payment, or one for all that are clear. Then what remains is right for everybody. No total changes, and you can do it later.
 - [ ] Reminders are listed. In the old app, switch reminders off, or you get each one twice.
 
 **Any difference: stop.** Keep working in the old app. Nothing is lost; the backup and the old app are complete.

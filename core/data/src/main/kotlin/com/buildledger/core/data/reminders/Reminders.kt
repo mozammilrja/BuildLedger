@@ -153,7 +153,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     if (updated.dueAt != r.dueAt) dao.updateReminder(updated)
                     scheduler.scheduleFrom(updated, after)
                 }
-            } catch (e: android.database.SQLException) { android.util.Log.e("BuildLedger", "The reminder couldn't be read", e)
+            } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; android.util.Log.e("BuildLedger", "The reminders couldn't be read", e) // the app says so when it is opened
             } finally { pending.finish() }
         }
     }
@@ -173,7 +173,7 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 val reminders = dao.pendingReminders()
                 if (prefs.current().notifyReminders) reminders.forEach(scheduler::schedule) else scheduler.cancelAll(reminders)
-            } catch (e: android.database.SQLException) { android.util.Log.e("BuildLedger", "The reminder couldn't be read", e)
+            } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; android.util.Log.e("BuildLedger", "The reminders couldn't be read", e) // the app says so when it is opened
             } finally { pending.finish() }
         }
     }
