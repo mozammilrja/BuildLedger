@@ -143,8 +143,8 @@ class AccountViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     val materialUse = projects.observeAccount(accountId).flatMapLatest { a ->
         if (a == null) flowOf(MaterialUse(emptyList(), emptyList()))
-        else combine(materials.observeAccountMovements(accountId), materials.observeMaterials(a.projectId), materials.observeProjectItems(a.projectId),
-            materials.observePurchases(a.projectId)) { moves, mats, items, purchases -> MaterialUse.of(moves, mats, items, purchases) }
+        else combine(materials.observeProjectMovements(a.projectId), materials.observeMaterials(a.projectId), materials.observeProjectItems(a.projectId),
+            materials.observePurchases(a.projectId)) { all, mats, items, purchases -> MaterialUse.of(all.filter { it.workAccountId == accountId }, mats, items, purchases, all) }
     }.held(null)
 
     fun file(a: com.buildledger.core.database.entity.AttachmentEntity): File = vault.file(a)

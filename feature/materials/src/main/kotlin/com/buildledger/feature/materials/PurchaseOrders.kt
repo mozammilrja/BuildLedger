@@ -1,6 +1,7 @@
 package com.buildledger.feature.materials
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.items
@@ -13,7 +14,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -30,6 +33,7 @@ import com.buildledger.core.designsystem.component.BlIconButton
 import com.buildledger.core.designsystem.component.BlKeyValue
 import com.buildledger.core.designsystem.component.BlListCard
 import com.buildledger.core.designsystem.component.BlListScreen
+import com.buildledger.core.designsystem.component.BlNavRow
 import com.buildledger.core.designsystem.component.BlScreen
 import com.buildledger.core.designsystem.component.BlText
 import com.buildledger.core.designsystem.component.BlTextField
@@ -37,10 +41,10 @@ import com.buildledger.core.designsystem.component.FieldStyle
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.PurchaseStatus
-import com.buildledger.core.navigation.S184SupplierDetail
 import com.buildledger.core.navigation.S185AddSupplier
 import com.buildledger.core.navigation.S188CreatePurchaseOrder
 import com.buildledger.core.navigation.S189VerifyDeliveryChallan
+import com.buildledger.core.navigation.S299Purchase
 import com.buildledger.core.ui.inr
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -67,8 +71,8 @@ fun PurchaseOrdersScreen(nav: NavController, vm: MaterialsViewModel = hiltViewMo
                 else "${IndianFormat.date(p.epochDay)}${if (p.challanVerified) " • Verified" else ""}${if (p.challanNumber.isNotBlank()) " • ${p.challanNumber}" else ""}"
             BlListCard("${p.billNumber ?: "PO"} • $what", subtitle = sub, trailing = null,
                 badge = { BlBadge(if (pending) "Pending" else p.status.label, tone = if (pending) BadgeTone.WARNING else if (p.status == PurchaseStatus.CANCELLED) BadgeTone.NEUTRAL else BadgeTone.SUCCESS) },
-                // A bill that was never an order has no challan page; it is listed with its supplier.
-                onClick = { if (p.isPurchaseOrder) nav.navigate(S189VerifyDeliveryChallan(p.id)) else nav.navigate(S184SupplierDetail(p.supplierId)) })
+                // What is still to come is checked on delivery; everything else opens as the purchase it is.
+                onClick = { nav.navigate(if (pending) S189VerifyDeliveryChallan(p.id) else S299Purchase(p.id)) })
         }
     }
 }
@@ -150,5 +154,6 @@ fun VerifyChallanScreen(nav: NavController, purchaseId: Long, vm: MaterialsViewM
             if (r != null && r.signum() > 0) BlText("Bill: ${q(r)} ${m?.unit ?: ""} × ${Money(item.ratePaise).inr()} = ${Money(item.ratePaise).times(r).inr()} (counted once, on ${s.supplier(p.supplierId)?.name ?: "the supplier"}'s account)",
                 BlTheme.type.monoSm, color = BlTheme.colors.onSurfaceSecondary)
         }
+        BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = BlSpace.md, vertical = 0.dp)) { BlNavRow(stringResource(R.string.buy_open_order), icon = "edit") { nav.navigate(S299Purchase(p.id)) } }
     }
 }

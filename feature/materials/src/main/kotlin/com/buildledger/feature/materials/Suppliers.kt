@@ -43,11 +43,14 @@ import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.PaymentMode
 import com.buildledger.core.model.PaymentType
+import com.buildledger.core.model.PurchaseStatus
+import com.buildledger.core.navigation.S075PaymentDetail
 import com.buildledger.core.navigation.S184SupplierDetail
 import com.buildledger.core.navigation.S185AddSupplier
 import com.buildledger.core.navigation.S186EditSupplier
 import com.buildledger.core.navigation.S189VerifyDeliveryChallan
 import com.buildledger.core.navigation.S190SupplierPayment
+import com.buildledger.core.navigation.S299Purchase
 import com.buildledger.core.ui.inr
 
 // 183 — Suppliers directory
@@ -101,7 +104,8 @@ fun SupplierDetailScreen(nav: NavController, supplierId: Long, vm: MaterialsView
                 val total = s.itemsOf(p.id).fold(Money(p.transportPaise)) { a, i -> a + Money(i.ratePaise).times(i.quantity) }
                 val names = s.itemsOf(p.id).joinToString { "${s.material(it.materialId)?.name ?: "Item"} ${q(it.quantity)}" }
                 BlListCard(p.billNumber?.ifBlank { null } ?: "Bill #${p.id}", subtitle = "${IndianFormat.date(p.epochDay)} • $names", trailing = total.inr(),
-                    trailingCaption = p.status.label, onClick = if (p.isPurchaseOrder) ({ nav.navigate(S189VerifyDeliveryChallan(p.id)) }) else null)
+                    trailingCaption = p.status.label, trailingColor = if (p.status == PurchaseStatus.CANCELLED) c.onSurfaceMuted else c.onSurface,
+                    onClick = { nav.navigate(if (p.status == PurchaseStatus.ORDERED) S189VerifyDeliveryChallan(p.id) else S299Purchase(p.id)) })
             }
         }
         val pays = s.supplierPayments(supplierId).sortedByDescending { it.epochDay }
@@ -111,7 +115,7 @@ fun SupplierDetailScreen(nav: NavController, supplierId: Long, vm: MaterialsView
                 val gone = p.deletedAt != null || s.finance.ledger.payments.any { it.reversesPaymentId == p.id && it.deletedAt == null }
                 BlListCard("${p.type.label} • ${p.mode.label}", subtitle = listOf(IndianFormat.date(p.epochDay), p.reference).filter { it.isNotBlank() }.joinToString(" • "),
                     trailing = (if (p.type == PaymentType.REFUND || p.type == PaymentType.REVERSAL) "−" else "") + Money(p.amountPaise).inr(),
-                    trailingCaption = if (gone) "Not counted" else p.verification.label, trailingColor = if (gone) c.onSurfaceMuted else c.onSurface)
+                    trailingCaption = if (gone) "Not counted" else p.verification.label, trailingColor = if (gone) c.onSurfaceMuted else c.onSurface, onClick = { nav.navigate(S075PaymentDetail(p.id)) })
             }
         }
     }

@@ -88,6 +88,7 @@ import com.buildledger.core.navigation.S108MeasurementDetail
 import com.buildledger.core.navigation.S176MaterialsInventoryHub
 import com.buildledger.core.navigation.S178MaterialDetail
 import com.buildledger.core.navigation.S184SupplierDetail
+import com.buildledger.core.navigation.S299Purchase
 import com.buildledger.core.navigation.S196ProgressSiteDiaryHub
 import com.buildledger.core.navigation.S200SiteDiaryDetail
 import com.buildledger.core.navigation.S204ReportSnagIssue
@@ -252,6 +253,7 @@ fun searchRoute(r: SearchResult): Any? = when (r.type) {
     Recorder.EXPENSE -> S094ExpenseDetail(r.id)
     Recorder.MATERIAL -> S178MaterialDetail(r.id)
     Recorder.SUPPLIER -> S184SupplierDetail(r.id)
+    Recorder.PURCHASE -> S299Purchase(r.id)
     Recorder.MEASUREMENT -> S108MeasurementDetail(r.id)
     Recorder.DIARY -> S200SiteDiaryDetail(r.id)
     Recorder.ISSUE -> S204ReportSnagIssue(r.id)

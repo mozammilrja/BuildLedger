@@ -63,14 +63,56 @@ class MaterialCostTest {
     private suspend fun projectCost() = finance.observeFinance(project).first().summary.totalCost
     private suspend fun stock() = materials.observeStock(project).first().first { it.material.id == cement }
 
+    /** A work paid by the day, straight into the database. */
+    private suspend fun work(): Long {
+        db.projectDao().insertCategory(com.buildledger.core.database.entity.WorkCategoryEntity(name = "Tiles", icon = "texture", defaultPricing = com.buildledger.core.model.PricingMethod.AREA))
+        return db.openHelper.writableDatabase.run { execSQL("INSERT INTO work_accounts (projectId, categoryId, code, name, pricing, unitRatePaise, unit, contractAmountPaise, scopeLabel, status, progressPercent, notes, createdAt, updatedAt) SELECT $project, id, 'T', 'Tiles', 'DAILY_WAGE', 0, 'day', 0, '', 'ACTIVE', 0, '', 0, 0 FROM work_categories LIMIT 1"); query("SELECT id FROM work_accounts WHERE code = 'T' AND projectId = $project").use { it.moveToFirst(); it.getLong(0) } }
+    }
     /** Bought for one work (page 298): the bill counts once, what arrived whole is used there at once, and a second tap changes nothing. */
     @Test fun boughtForAWork_isUsedThere_andCostsOnce(): Unit = runBlocking {
-        db.projectDao().insertCategory(com.buildledger.core.database.entity.WorkCategoryEntity(name = "Tiles", icon = "texture", defaultPricing = com.buildledger.core.model.PricingMethod.AREA))
-        val work = db.openHelper.writableDatabase.run { execSQL("INSERT INTO work_accounts (projectId, categoryId, code, name, pricing, unitRatePaise, unit, contractAmountPaise, scopeLabel, status, progressPercent, notes, createdAt, updatedAt) SELECT $project, id, 'T', 'Tiles', 'DAILY_WAGE', 0, 'day', 0, '', 'ACTIVE', 0, '', 0, 0 FROM work_categories LIMIT 1"); query("SELECT id FROM work_accounts WHERE code = 'T' AND projectId = $project").use { it.moveToFirst(); it.getLong(0) } }
+        val work = work()
         suspend fun buy() = materials.savePurchase(PurchaseEntity(projectId = project, supplierId = supplier, status = PurchaseStatus.DELIVERED, epochDay = today, createdAt = 0, updatedAt = 0), listOf(PurchaseItemEntity(purchaseId = 0, materialId = cement, quantity = BigDecimal(10), ratePaise = 90_000, damagedQuantity = BigDecimal(2))), "one bill", usedOn = work)
         val before = projectCost(); val first = buy() as Outcome.Success; val second = buy() as Outcome.Success; assertEquals(first.value, second.value)
         assertEquals("the bill once", before + Money.rupees(9_000), projectCost()); assertEquals("two boxes broken, eight laid, none in the store", 0, stock().stock.signum())
         val used = db.materialDao().movements(cement).filter { it.workAccountId == work }; assertEquals(1, used.size); assertEquals(0, BigDecimal(8).compareTo(used.single().quantity)); assertEquals(StockMovementType.OUT_CONSUMPTION, used.single().type)
+    }
+
+    private suspend fun bill(quantity: Int, rate: Long, on: Long? = null, number: String? = null) = (materials.savePurchase(PurchaseEntity(projectId = project, supplierId = supplier, billNumber = number, status = PurchaseStatus.DELIVERED, epochDay = today, createdAt = 0, updatedAt = 0),
+        listOf(PurchaseItemEntity(purchaseId = 0, materialId = cement, quantity = BigDecimal(quantity), ratePaise = rate * 100)), usedOn = on) as Outcome.Success).value
+    private suspend fun correct(id: Long, quantity: Int, rate: Long, on: Long? = null) = db.materialDao().items(id).single().let { i -> materials.correctPurchase(db.materialDao().purchase(id)!!, listOf(i.copy(quantity = BigDecimal(quantity), receivedQuantity = BigDecimal(quantity), ratePaise = rate * 100)), on) }
+    private suspend fun usedOn(work: Long) = db.materialDao().movements(cement).filter { it.workAccountId == work }.fold(BigDecimal.ZERO) { a, m -> if (m.type.sign < 0) a + m.quantity else a - m.quantity }.stripTrailingZeros().toPlainString()
+    private fun history() = db.openHelper.readableDatabase.query("SELECT action || ': ' || summary || ' | ' || detail FROM audit_log WHERE entityType = 'purchase' ORDER BY id DESC LIMIT 1").use { it.moveToFirst(); it.getString(0) }
+
+    /** 900 typed as 9,000: corrected everywhere at once, once, and the history says what it was. */
+    @Test fun aWrongPurchase_isCorrected_forTheSupplier_theStock_andTheWork(): Unit = runBlocking {
+        val work = work(); val before = projectCost(); val id = bill(10, 9_000, work); assertEquals(before + Money.rupees(90_000), projectCost()); assertEquals("10", usedOn(work))
+        assertTrue(correct(id, 8, 900, work) is Outcome.Success); assertEquals(before + Money.rupees(7_200), projectCost()); assertEquals(Money.rupees(7_200), supplierCost()); assertEquals("the use follows the bill", "8", usedOn(work)); assertEquals(0, stock().stock.signum()); assertEquals(1, db.materialDao().items(id).size)
+        history().let { h -> assertTrue(h, h.startsWith("UPDATE: Purchase ₹7,200") && "Before: 10 " in h && "₹9,000" in h && "Now: 8 " in h) }
+        // It was for the store after all; then for the work again.
+        assertTrue(correct(id, 8, 900) is Outcome.Success); assertEquals("0", usedOn(work)); assertEquals(0, BigDecimal(8).compareTo(stock().stock)); assertTrue(correct(id, 8, 900, work) is Outcome.Success); assertEquals("8", usedOn(work)); assertEquals(0, stock().stock.signum()); assertEquals(before + Money.rupees(7_200), projectCost())
+        assertEquals("another bill of this supplier has the number", true, bill(1, 5, number = "7").let { materials.correctPurchase(db.materialDao().purchase(id)!!.copy(billNumber = "7"), db.materialDao().items(id), work) is Outcome.Invalid }); assertEquals("nothing of a refused correction stays", "8", usedOn(work))
+    }
+
+    @Test fun whatIsUsedAlready_canNotBecomeMoreThanWasBought(): Unit = runBlocking {
+        val work = work(); val id = bill(10, 900); assertTrue(materials.recordMovement(StockMovementEntity(materialId = cement, type = StockMovementType.OUT_CONSUMPTION, quantity = BigDecimal(7), epochDay = today, workAccountId = work, createdAt = 0), project) is Outcome.Success); val cost = projectCost()
+        (correct(id, 5, 900) as Outcome.Invalid).errors.values.single().let { assertTrue(it, it.startsWith("2 ") && "more would be used than bought" in it) }; assertTrue(materials.takeBackPurchase(id) is Outcome.Invalid); assertEquals("nothing changed", cost to 0, projectCost() to BigDecimal(3).compareTo(stock().stock)); assertEquals(PurchaseStatus.DELIVERED, db.materialDao().purchase(id)!!.status)
+        // Put back what wasn't used; no more than that.
+        assertTrue(materials.putBack(project, cement, work, BigDecimal(8), today) is Outcome.Invalid); assertTrue(materials.putBack(project, cement, null, BigDecimal(1), today) is Outcome.Invalid); val twice = List(2) { (materials.putBack(project, cement, work, BigDecimal(4), today, "back once") as Outcome.Success).value }.distinct(); assertEquals(1, twice.size)
+        assertEquals("3", usedOn(work)); assertEquals(0, BigDecimal(3).compareTo(stock().consumed)); assertEquals("material that goes back changes no total", cost, projectCost()); assertTrue(correct(id, 5, 900) is Outcome.Success); assertEquals(0, BigDecimal(2).compareTo(stock().stock))
+        // From a bill for the work some went back too: it can't shrink below that.
+        val own = bill(4, 900, work); assertTrue(materials.putBack(project, cement, work, BigDecimal(6), today) is Outcome.Success); (materials.takeBackPurchase(own) as Outcome.Invalid).errors.values.single().let { assertTrue(it, "went back into the store" in it || "more would be used" in it) }
+    }
+
+    @Test fun aPurchaseTakenBack_isNoCost_noDebt_noStock_andItsNumberIsFree(): Unit = runBlocking {
+        val work = work(); val before = projectCost(); val id = bill(10, 900, work, "INV-1"); assertTrue(materials.takeBackPurchase(id) is Outcome.Success); assertEquals(before, projectCost()); assertEquals(Money.ZERO, supplierCost()); assertEquals("0", usedOn(work)); assertEquals(0, stock().stock.signum()); assertEquals(0, stock().received.signum())
+        val p = db.materialDao().purchase(id)!!; assertEquals(PurchaseStatus.CANCELLED to "INV-1", p.status to p.notes); history().let { assertTrue(it, it.startsWith("DELETE: Purchase INV-1 taken back: ₹9,000 | It was: 10 ")) }; assertTrue("not a second time, nor corrected", materials.takeBackPurchase(id) is Outcome.Success && correct(id, 1, 1) is Outcome.Invalid)
+        val right = bill(9, 900, work, "INV-1"); assertEquals(before + Money.rupees(8_100), projectCost())
+        // An expense that belongs to the purchase would drop out of every total: it has to be unlinked first.
+        db.openHelper.writableDatabase.execSQL("INSERT INTO expenses (projectId, category, title, vendor, amountPaise, paidPaise, mode, epochDay, billNumber, notes, linkedPurchaseId, createdAt, updatedAt) VALUES ($project, 'TRANSPORT', 'Truck', '', 50000, 50000, 'CASH', $today, '', '', $right, 0, 0)")
+        (materials.takeBackPurchase(right) as Outcome.Invalid).errors.values.single().let { assertTrue(it, "“Truck”" in it) }; assertEquals(before + Money.rupees(8_100), projectCost())
+        // An order that never comes.
+        val order = (materials.savePurchase(PurchaseEntity(projectId = project, supplierId = supplier, billNumber = "PO-9", isPurchaseOrder = true, status = PurchaseStatus.ORDERED, epochDay = today, createdAt = 0, updatedAt = 0), listOf(PurchaseItemEntity(purchaseId = 0, materialId = cement, quantity = BigDecimal(50), ratePaise = 39_000, receivedQuantity = BigDecimal.ZERO))) as Outcome.Success).value
+        assertTrue(materials.takeBackPurchase(order) is Outcome.Success); assertEquals(PurchaseStatus.CANCELLED, db.materialDao().purchase(order)!!.status); assertEquals(before + Money.rupees(8_100), projectCost())
     }
 
     @Test fun order_receive_consume_archive_countsCostOnce(): Unit = runBlocking {

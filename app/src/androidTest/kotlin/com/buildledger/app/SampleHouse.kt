@@ -207,7 +207,7 @@ class SampleHouse @Inject constructor(
         workforce.markAll(project, people.flatMap { p -> List(4) { AttendanceDraft(p, tiles, today - 4 + it, AttendanceStatus.PRESENT) } }).ok()
         for ((name, unit, quantity, rate) in listOf(listOf("Floor tiles 600×600", "box", "24", "85000"), listOf("Wall tiles 300×450", "box", "30", "62000"), listOf("Tile adhesive 20 kg", "bag", "18", "34000"))) {
             val m = materials.saveMaterial(MaterialEntity(projectId = project, name = name, category = "Tiles", unit = unit, defaultRatePaise = rate.toLong(), createdAt = 0, updatedAt = 0)).ok()
-            materials.savePurchase(PurchaseEntity(projectId = project, supplierId = supplier, status = PurchaseStatus.DELIVERED, epochDay = today - 4, createdAt = 0, updatedAt = 0), listOf(PurchaseItemEntity(purchaseId = 0, materialId = m, quantity = d(quantity), ratePaise = rate.toLong())), usedOn = tiles).ok() }
+            materials.savePurchase(PurchaseEntity(projectId = project, supplierId = supplier, status = PurchaseStatus.DELIVERED, epochDay = today - 4, createdAt = 0, updatedAt = 0), listOf(PurchaseItemEntity(purchaseId = 0, materialId = m, quantity = d(quantity), ratePaise = rate.toLong())), usedOn = tiles).ok().let { if (name.startsWith("Floor")) ids["bought"] = it } }
         ledger.saveExpense(ExpenseEntity(projectId = project, workAccountId = tiles, category = ExpenseCategory.TRANSPORT, title = "Transport of tiles", amountPaise = 180_000, paidPaise = 180_000, epochDay = today - 4, createdAt = 0, updatedAt = 0)).ok()
         val kitchen = id("SELECT r.id FROM rooms r JOIN floors f ON f.id = r.floorId JOIN buildings b ON b.id = f.buildingId WHERE b.projectId = $project AND r.name = 'Kitchen'"); val tile = id("SELECT MAX(id) FROM tile_catalog WHERE name LIKE 'Sample:%'")
         materials.saveTileEntry(TileRoomEntryEntity(projectId = project, roomId = kitchen, roomName = "Kitchen", surface = TileSurface.WALL, tileId = tile, areaSqFt = d("180"), wastagePercent = d("10"), boxes = 13, status = "Laid", createdAt = 0)).ok()
@@ -238,7 +238,7 @@ class SampleHouse @Inject constructor(
             // A payment is for a work or for a supplier, not both; and this one is the day without attendance.
             "S073" to mapOf("supplierId" to ""), "S089" to mapOf("supplierId" to ""), "S069" to mapOf("epochDay" to ""),
             // A worker's page opens with the work where most is owed to them, not with the plastering, which has an agreed price.
-            "S293" to mapOf("accountId" to ""), "S294" to mapOf("accountId" to ""), "S296" to mapOf("accountId" to ""), "S298" to mapOf("categoryId" to "tiles"))[screen].orEmpty(); val d = route.serializer().descriptor
+            "S293" to mapOf("accountId" to ""), "S294" to mapOf("accountId" to ""), "S296" to mapOf("accountId" to ""), "S298" to mapOf("categoryId" to "tiles"), "S299" to mapOf("purchaseId" to "bought"))[screen].orEmpty(); val d = route.serializer().descriptor
         return (0 until d.elementsCount).mapNotNull { i -> val n = d.getElementName(i); val id = ids[special[n] ?: n]
             when { d.getElementDescriptor(i).kind == PrimitiveKind.STRING -> when { n == "subject" && screen == "S282" -> "\"$n\":\"Painting\""; n == "reportKey" -> "\"$n\":\"project_summary\""; d.isElementOptional(i) -> null; else -> "\"$n\":\"x\"" }
                 id != null -> "\"$n\":$id"; d.isElementOptional(i) -> null; else -> "\"$n\":1" } }.joinToString(",", "{", "}")

@@ -24,6 +24,7 @@ import com.buildledger.core.navigation.S192MaterialWastageAudit
 import com.buildledger.core.navigation.S193FilterMaterials
 import com.buildledger.core.navigation.S194DeleteMaterialDialog
 import com.buildledger.core.navigation.S195MaterialsEmptyState
+import com.buildledger.core.navigation.S299Purchase
 
 /** Materials, inventory and suppliers (176–195). Implemented screens are listed in docs/SCREEN_IMPLEMENTATION_MATRIX.csv. */
 fun NavGraphBuilder.materialsGraph(nav: NavController) {
@@ -41,6 +42,7 @@ fun NavGraphBuilder.materialsGraph(nav: NavController) {
     composable<S187PurchaseOrders> { PurchaseOrdersScreen(nav) }
     composable<S188CreatePurchaseOrder> { CreatePurchaseOrderScreen(nav) }
     composable<S189VerifyDeliveryChallan> { VerifyChallanScreen(nav, it.toRoute<S189VerifyDeliveryChallan>().purchaseId) }
+    composable<S299Purchase> { PurchaseScreen(nav, it.toRoute<S299Purchase>().purchaseId) }
     composable<S190SupplierPayment> { SupplierPaymentScreen(nav, it.toRoute<S190SupplierPayment>().supplierId) }
     composable<S191SupplierRateComparison> { RateComparisonScreen(nav) }
     composable<S192MaterialWastageAudit> { MaterialAuditScreen(nav) }

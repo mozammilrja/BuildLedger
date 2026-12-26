@@ -3,4 +3,45 @@
     <string name="mat_for_work">Used for Account %1$s — %2$s</string>
     <string name="mat_for_work_on">The cost counts for this work at once. In the project\'s totals the bill counts once, on the supplier\'s account.</string>
     <string name="mat_for_work_off">It goes into the store. You can use it for any work later.</string>
+
+    <!-- 179: the day and the number of the bill -->
+    <string name="mat_day">Bought on</string>
+    <string name="mat_number">Bill number</string>
+    <string name="mat_log_hint">Tap a purchase to correct it, or something used to put it back.</string>
+
+    <!-- 299: one purchase -->
+    <string name="buy_title">Purchase</string>
+    <string name="buy_order">Order</string>
+    <string name="buy_open_order">Correct this order or take it back</string>
+    <string name="buy_gone">This purchase isn\'t there any more</string>
+    <string name="buy_cost">Cost</string>
+    <string name="buy_off">Taken back. It is no cost, no debt and no stock.</string>
+    <string name="buy_ordered">An order costs nothing until it is delivered.</string>
+    <string name="buy_lines">What was bought</string>
+    <string name="buy_line">%1$s %2$s at %3$s</string>
+    <string name="buy_damaged">%1$s %2$s of it arrived damaged</string>
+    <string name="buy_transport">Transport</string>
+    <string name="buy_total">Total of the bill</string>
+    <string name="buy_from">Supplier</string>
+    <string name="buy_day">Bought on</string>
+    <string name="buy_ordered_on">Ordered on</string>
+    <string name="buy_number">Bill number</string>
+    <string name="buy_no_number">None</string>
+    <string name="buy_for">Used for</string>
+    <string name="buy_store">In the store</string>
+    <string name="buy_for_work">Used for Account %1$s — %2$s</string>
+    <string name="buy_for_hint">Its cost counts for this work</string>
+    <string name="buy_note">Wrong quantity, price, day or supplier? Correct it here. What it was before stays in the history.</string>
+    <string name="buy_correct">Correct</string>
+    <string name="buy_correct_title">Correct this purchase</string>
+    <string name="buy_quantity">Quantity</string>
+    <string name="buy_rate">Rate (₹)</string>
+    <string name="buy_wrong_quantity">Enter a quantity greater than 0</string>
+    <string name="buy_wrong_rate">Enter the rate</string>
+    <string name="buy_save">Save correction</string>
+    <string name="buy_back">Take back</string>
+    <string name="buy_back_ask">Take this purchase back?</string>
+    <string name="buy_back_body">For a purchase that was recorded by mistake. %1$s is no cost any more and isn\'t owed to %2$s, and the material leaves the stock. The purchase stays in the list as cancelled.</string>
+    <string name="buy_back_order_ask">Take this order back?</string>
+    <string name="buy_back_order_body">For an order that won\'t be delivered. It stays in the list as cancelled.</string>
 </resources>

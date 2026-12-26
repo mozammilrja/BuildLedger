@@ -70,6 +70,23 @@ Implemented in `core/finance` (`FinancialEngine`, `ReconciliationDetector`, `Pay
 - A payment that two phones gave to different people counts for more than was paid. It is listed with the others, to be put right on its own page.
 - Two equal payments within a week are a possible duplicate unless it is known that different people got them, whether that was said when paying or later.
 
+## Work by category (2.1.1, screens 297 and 298; no change to the database)
+Everything is worked out from the ledger; nothing is stored for it, and nothing here is part of a total.
+- **Labour and mistri** are the wages of the work account, divided by what each person works as. Together with an agreed price, extra work, bonuses and deductions they are exactly the cost of the account (`CategoryMath.work`, tested with random ledgers).
+  On work with an agreed price the days are shown for reference and cost nothing extra.
+- **Material counts here when it is used for the work.** What was bought for the work costs what its bill says, with the transport on it and with what arrived broken, whatever the same material costs elsewhere or later. What came out of the
+  store costs the average of the other bills. In the totals of the project it counts once, when it is bought. So the categories together are not the cost of the house: what is still in the store is missing.
+- **Bought for a work (179):** one step records the bill on the supplier's account, the delivery, and its use for the work. The bill counts once.
+- **Correcting a purchase (299)** replaces its lines and their stock entries, and its use for the work with them, all in one step or not at all; nothing counts twice. **Taking it back** makes it no cost, no debt and no stock; it stays in the list as
+  cancelled. Both write what it was before into the history. They are refused if more would then be used than was bought, or if an expense belongs to the purchase, which would drop out of every total.
+- **Left over:** material goes back into the store (298, 182), never more than was used. It no longer counts for the work; the total of the project stays, because it was paid for.
+- **Other costs** are expenses recorded for the work. An expense that belongs to a purchase is left out, because the material is counted already.
+- **Paid, still to pay, paid ahead** come from the ledger. What was paid ahead on one work is never taken off what is owed for another.
+- **How far** is what was entered for the work; a completed work is 100 %. For several works it is their average, and 100 % only when all are finished.
+- **Still to come is an estimate,** from 10 % on: labour and mistri as before for the rest of the work, what was planned and isn't measured yet at its rate, and tiles for rooms that are still planned. Other material is not estimated, because most of it is bought at the
+  beginning. The page says so.
+- **Price per sq ft:** everything divided by the measured size, for tiles by the list of all floors and walls. Until the work is finished it is worked out from the estimated final cost and says "Probably".
+
 ## Sharma Residence reference (unit-tested)
 | Account | Cost | Paid | Result |
 |---|---|---|---|

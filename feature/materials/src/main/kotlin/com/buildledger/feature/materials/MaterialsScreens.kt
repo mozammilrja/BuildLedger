@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -67,7 +68,10 @@ import com.buildledger.core.navigation.S191SupplierRateComparison
 import com.buildledger.core.navigation.S192MaterialWastageAudit
 import com.buildledger.core.navigation.S193FilterMaterials
 import com.buildledger.core.navigation.S194DeleteMaterialDialog
+import com.buildledger.core.navigation.S299Purchase
+import com.buildledger.core.ui.PutBackSheet
 import com.buildledger.core.ui.inr
+import com.buildledger.core.ui.rememberOpen
 import java.math.BigDecimal
 
 internal fun q(v: BigDecimal) = IndianFormat.quantity(v)
@@ -256,8 +260,10 @@ fun StockMovementLogScreen(nav: NavController, vm: MaterialsViewModel = hiltView
     val fromDetail = nav.previousBackStackEntry?.savedStateHandle?.get<Long>("log.material")
     var materialId by rememberSaveable { mutableStateOf(fromDetail ?: 0L) }
     val m = s.material(materialId)
+    var back by rememberOpen(s.movements) { it.id }
     val list = s.movements.filter { materialId == 0L || it.materialId == materialId }.sortedWith(compareByDescending<StockMovementEntity> { it.epochDay }.thenByDescending { it.id })
     BlListScreen("Stock movement log", subtitle = m?.name ?: "All materials", onBack = { nav.popBackStack() }) {
+        if (list.isNotEmpty()) item { BlText(stringResource(R.string.mat_log_hint), BlTheme.type.bodySm, color = c.onSurfaceSecondary) }
         item { BlDropdown(listOf(0L) + s.materials.map { it.id }, materialId, { id -> s.material(id)?.name ?: "All materials" }, { materialId = it }, fieldLabel = "Material") }
         if (s.loaded && list.isEmpty()) item { BlEmptyState("swap_vert", "No stock movements", "Purchases, site usage, damage and returns appear here.") }
         items(list, key = { it.id }) { mv ->
@@ -269,11 +275,14 @@ fun StockMovementLogScreen(nav: NavController, vm: MaterialsViewModel = hiltView
                 StockMovementType.OUT_CONSUMPTION -> s.account(mv.workAccountId)?.let { "Issued to Account ${it.code} (${it.name})" } ?: "Issued on site"
                 else -> mv.type.label
             }
-            val detail = listOfNotNull(IndianFormat.date(mv.epochDay), bill?.challanNumber?.ifBlank { null } ?: bill?.billNumber, mv.notes.ifBlank { null }, if (materialId == 0L) mat?.name else null).joinToString(" • ")
+            val detail = listOfNotNull(IndianFormat.date(mv.epochDay), bill?.challanNumber?.ifBlank { null } ?: bill?.billNumber, mv.notes.trim().takeIf { it.isNotEmpty() && it != "Bill" }, if (materialId == 0L) mat?.name else null).joinToString(" • ")
+            // A bill, and what was used from it at once, is corrected on its own page; other use can be put back while something counts as used.
+            val open: (() -> Unit)? = if (bill != null) ({ nav.navigate(S299Purchase(bill.id)) }) else if (mv.type == StockMovementType.OUT_CONSUMPTION && s.usedBy(mv.materialId, mv.workAccountId).signum() > 0) ({ back = mv }) else null
             BlListCard(title, subtitle = detail, trailing = "${if (mv.type.sign > 0) "+" else "−"}${q(mv.quantity)} ${mat?.unit ?: ""}",
-                trailingColor = if (mv.type.sign > 0) c.success else c.onSurface)
+                trailingColor = if (mv.type.sign > 0) c.success else c.onSurface, onClick = open)
         }
     }
+    back?.let { mv -> PutBackSheet(s.material(mv.materialId)?.name.orEmpty(), s.material(mv.materialId)?.unit.orEmpty(), s.usedBy(mv.materialId, mv.workAccountId), { back = null }) { n, done -> vm.putBack(mv, n, done) } }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

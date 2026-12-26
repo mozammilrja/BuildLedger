@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -59,6 +60,7 @@ import com.buildledger.core.designsystem.component.BlEmptyState
 import com.buildledger.core.designsystem.component.BlIcon
 import com.buildledger.core.designsystem.component.BlIconButton
 import com.buildledger.core.designsystem.component.BlInfoNote
+import com.buildledger.core.designsystem.component.BlKeyValue
 import com.buildledger.core.designsystem.component.BlOverline
 import com.buildledger.core.designsystem.component.BlProgressBar
 import com.buildledger.core.designsystem.component.BlStageRow
@@ -208,25 +210,30 @@ fun WorkMeasurementsTabScreen(nav: NavController, vm: AccountViewModel = hiltVie
 data class MaterialLine(val materialId: Long, val material: MaterialEntity?, val quantity: BigDecimal, val avgRatePaise: BigDecimal?, val value: Money?, val entries: Int)
 
 /** Material used on an account, valued at each material's average purchase rate (informational; purchases already carry the cost). */
-data class MaterialUse(val lines: List<MaterialLine>, val movements: List<StockMovementEntity>) {
-    val totalValue: Money get() = lines.fold(Money.ZERO) { a, l -> a + (l.value ?: Money.ZERO) }
+data class MaterialUse(val lines: List<MaterialLine>, val movements: List<StockMovementEntity>, /** Transport on the bills that were bought for this work. */ val transport: Money = Money.ZERO) {
+    val totalValue: Money get() = lines.fold(transport) { a, l -> a + (l.value ?: Money.ZERO) }
 
     companion object {
-        fun of(moves: List<StockMovementEntity>, mats: List<MaterialEntity>, items: List<PurchaseItemEntity>, purchases: List<PurchaseEntity>): MaterialUse {
-            val counted = purchases.filter(FinanceRepository::countsAsCost).map { it.id }.toSet()
+        /**
+         * What was bought for this work costs what its bill says, whatever the same material costs elsewhere or later. What came out of the store costs the average of the other bills.
+         * [all]: the entries of the whole project, which tell the two apart.
+         */
+        fun of(moves: List<StockMovementEntity>, mats: List<MaterialEntity>, items: List<PurchaseItemEntity>, purchases: List<PurchaseEntity>, all: List<StockMovementEntity> = moves): MaterialUse {
+            val counted = purchases.filter(FinanceRepository::countsAsCost).associateBy { it.id }; val billed = items.filter { it.purchaseId in counted }; val lineOf = billed.associateBy { it.id }
+            fun direct(mv: StockMovementEntity) = lineOf[mv.purchaseItemId]?.takeIf { mv.type == StockMovementType.OUT_CONSUMPTION }
+            val forAWork = all.mapNotNull { direct(it)?.id }.toSet()
+            fun cost(l: List<PurchaseItemEntity>) = l.fold(BigDecimal.ZERO) { a, i -> a + BigDecimal.valueOf(i.ratePaise) * i.quantity }
+            fun average(l: List<PurchaseItemEntity>): BigDecimal? { val q = l.fold(BigDecimal.ZERO) { a, i -> a + i.quantity }; return if (q.signum() > 0) cost(l).divide(q, 2, RoundingMode.HALF_UP) else null }
             val lines = moves.groupBy { it.materialId }.map { (mid, list) ->
-                val m = mats.firstOrNull { it.id == mid }
-                val qty = list.fold(BigDecimal.ZERO) { a, mv -> if (mv.type == StockMovementType.IN_RETURN_FROM_SITE) a - mv.quantity else if (mv.type.sign < 0) a + mv.quantity else a }
-                val bought = items.filter { it.materialId == mid && it.purchaseId in counted }
-                val boughtQty = bought.fold(BigDecimal.ZERO) { a, i -> a + i.quantity }
-                val avg = when {
-                    boughtQty.signum() > 0 -> bought.fold(BigDecimal.ZERO) { a, i -> a + BigDecimal.valueOf(i.ratePaise) * i.quantity }.divide(boughtQty, 2, RoundingMode.HALF_UP)
-                    (m?.defaultRatePaise ?: 0) > 0 -> BigDecimal.valueOf(m!!.defaultRatePaise)
-                    else -> null
-                }
-                MaterialLine(mid, m, qty, avg, avg?.let { Money((it * qty).setScale(0, RoundingMode.HALF_UP).longValueExact()) }, list.size)
+                val m = mats.firstOrNull { it.id == mid }; val bought = billed.filter { it.materialId == mid }; val (own, other) = list.partition { direct(it) != null }
+                fun net(l: List<StockMovementEntity>) = l.fold(BigDecimal.ZERO) { a, mv -> if (mv.type == StockMovementType.IN_RETURN_FROM_SITE) a - mv.quantity else if (mv.type.sign < 0) a + mv.quantity else a }
+                val store = average(bought.filter { it.id !in forAWork }) ?: average(bought) ?: m?.defaultRatePaise?.takeIf { it > 0 }?.let(BigDecimal::valueOf)
+                val qty = net(list); val rest = net(other); val fromStore = if (rest.signum() == 0) BigDecimal.ZERO else store?.times(rest)
+                // The whole line, also what arrived broken: it was paid for this work.
+                val value = fromStore?.plus(cost(own.mapNotNull(::direct))); val each = if (own.isEmpty() || value == null || qty.signum() <= 0) store else value.divide(qty, 2, RoundingMode.HALF_UP)
+                MaterialLine(mid, m, qty, each, value?.let { Money(it.setScale(0, RoundingMode.HALF_UP).longValueExact()) }, list.size)
             }.sortedByDescending { it.value?.paise ?: 0 }
-            return MaterialUse(lines, moves)
+            return MaterialUse(lines, moves, moves.mapNotNull(::direct).map { it.purchaseId }.distinct().fold(Money.ZERO) { a, id -> a + Money(counted.getValue(id).transportPaise) })
         }
     }
 }
@@ -266,8 +273,9 @@ fun WorkMaterialsTabScreen(nav: NavController, vm: AccountViewModel = hiltViewMo
                 }
             }
         }
+        if (u.transport.isPositive) item { BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md)) { BlKeyValue(stringResource(R.string.cat_bill_transport), u.transport.inr()) } }
         if (u.lines.isNotEmpty()) item {
-            BlInfoNote("Valued at the average purchase rate. Material cost is counted once, on purchase; using it here doesn't add to this account's cost.", icon = "info")
+            BlInfoNote(stringResource(R.string.cat_valued), icon = "info")
         }
     }
     if (sheet) MaterialUseSheet(vm) { sheet = false }

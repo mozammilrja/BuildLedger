@@ -13,4 +13,12 @@
     <string name="voice_nothing">Nothing was understood.</string>
     <string name="voice_busy">Another app is listening at the moment.</string>
     <string name="voice_other">Listening didn\'t work.</string>
+
+    <!-- Material that goes back into the store -->
+    <string name="back_title">Back to the store</string>
+    <string name="back_used">%1$s: %2$s %3$s used</string>
+    <string name="back_hint">For what was left over, or was entered as used by mistake. It no longer counts for this work.</string>
+    <string name="back_quantity">Quantity that goes back</string>
+    <string name="back_wrong">Enter a quantity greater than 0</string>
+    <string name="back_save">Put back</string>
 </resources>

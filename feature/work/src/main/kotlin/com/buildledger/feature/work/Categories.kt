@@ -23,6 +23,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.buildledger.core.common.DefaultDispatcher
 import com.buildledger.core.common.Outcome
+import com.buildledger.core.common.TimeSource
 import com.buildledger.core.data.repo.FinanceRepository
 import com.buildledger.core.data.repo.MaterialRepository
 import com.buildledger.core.data.repo.ProjectFinance
@@ -60,6 +61,7 @@ import com.buildledger.core.finance.WorkShare
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.PricingMethod
+import com.buildledger.core.model.StockMovementType
 import com.buildledger.core.model.TileSurface
 import com.buildledger.core.model.WorkAccountStatus
 import com.buildledger.core.model.sumOfMoney
@@ -92,6 +94,8 @@ import com.buildledger.core.navigation.S179RecordMaterialPurchase
 import com.buildledger.core.navigation.S180RecordSiteConsumption
 import com.buildledger.core.navigation.S295WagesToPay
 import com.buildledger.core.navigation.S298WorkCategory
+import com.buildledger.core.navigation.S299Purchase
+import com.buildledger.core.ui.PutBackSheet
 import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -111,15 +115,17 @@ import java.math.RoundingMode
 import javax.inject.Inject
 
 /** [size]: the measured quantity in [unit], if there is one. */
-data class CategoryWork(val account: WorkAccountEntity, val share: WorkShare, val materials: List<MaterialLine>, val expenses: List<ExpenseEntity>, val size: BigDecimal? = null, val unit: String? = null)
+data class CategoryWork(val account: WorkAccountEntity, val share: WorkShare, val materials: List<MaterialLine>, val expenses: List<ExpenseEntity>, val size: BigDecimal? = null, val unit: String? = null, /** Every use of material and what went back. */ val moves: List<StockMovementEntity> = emptyList(), val transport: Money = Money.ZERO)
 
 /** A category with its works, everything that went into them, and the material used, one line for each. */
 data class CategoryState(val category: WorkCategoryEntity, val works: List<CategoryWork>) {
     val current: List<CategoryWork> get() = works.filter { it.account.archivedAt == null }
     val share: WorkShare by lazy { CategoryMath.together(works.map { it.share }, current.map { it.share }) }
     val materials: List<MaterialLine> by lazy {
-        works.flatMap { it.materials }.groupBy { it.materialId }.values.map { l -> l.first().copy(quantity = l.fold(BigDecimal.ZERO) { a, x -> a + x.quantity }, value = if (l.all { it.value == null }) null else l.sumOfMoney { it.value ?: Money.ZERO }, entries = l.sumOf { it.entries }) }
-            .sortedByDescending { it.value?.paise ?: 0 } }
+        works.flatMap { it.materials }.groupBy { it.materialId }.values.map { l -> val n = l.fold(BigDecimal.ZERO) { a, x -> a + x.quantity }; val v = if (l.all { it.value == null }) null else l.sumOfMoney { it.value ?: Money.ZERO }
+            l.first().copy(quantity = n, value = v, avgRatePaise = if (l.size == 1 || v == null || n.signum() <= 0) l.first().avgRatePaise else BigDecimal.valueOf(v.paise).divide(n, 2, RoundingMode.HALF_UP), entries = l.sumOf { it.entries }) }
+            .filter { it.quantity.signum() != 0 }.sortedByDescending { it.value?.paise ?: 0 } }
+    val transport: Money get() = works.sumOfMoney { it.transport }
     val expenses: List<ExpenseEntity> get() = works.flatMap { it.expenses }.sortedByDescending { it.epochDay }
     /** How large it is, and in which unit: only when every work here is measured in the same one. For tiles else what the list of all floors and walls says ([tiles], sq ft). */
     fun size(tiles: BigDecimal = BigDecimal.ZERO): Pair<BigDecimal, String>? {
@@ -155,7 +161,7 @@ data class TilePlan(val entries: List<TileRoomEntryEntity> = emptyList(), val mi
 }
 
 /** [started]: categories with a work; [others]: all that can still be started. */
-data class CategoriesState(val loaded: Boolean = false, val project: ProjectEntity? = null, val started: List<CategoryState> = emptyList(), val others: List<WorkCategoryEntity> = emptyList(), val tiles: TilePlan = TilePlan()) {
+data class CategoriesState(val loaded: Boolean = false, val project: ProjectEntity? = null, val started: List<CategoryState> = emptyList(), val others: List<WorkCategoryEntity> = emptyList(), val tiles: TilePlan = TilePlan(), /** The purchase each line belongs to. */ val billOf: Map<Long, Long> = emptyMap()) {
     fun one(id: Long): CategoryState? = started.firstOrNull { it.category.id == id } ?: others.firstOrNull { it.id == id }?.let { CategoryState(it, emptyList()) }
 }
 
@@ -163,16 +169,16 @@ data class CategoriesState(val loaded: Boolean = false, val project: ProjectEnti
 internal fun categories(project: ProjectEntity, f: ProjectFinance, finance: FinanceRepository, categories: List<WorkCategoryEntity>, moves: List<StockMovementEntity>, materials: List<MaterialEntity>): CategoriesState {
     val used = moves.filter { it.workAccountId != null }.groupBy { it.workAccountId }; val expenses = f.ledger.expenses.filter { it.workAccountId != null && it.linkedPurchaseId == null }.groupBy { it.workAccountId }
     val works = f.workAccounts.groupBy({ it.first.categoryId }) { (a, s) ->
-        val lines = MaterialUse.of(used[a.id].orEmpty(), materials, f.ledger.purchaseItems, f.ledger.purchases).lines
+        val use = MaterialUse.of(used[a.id].orEmpty(), materials, f.ledger.purchaseItems, f.ledger.purchases, moves)
         val input = finance.inputsFor(a, f.ledger); val other = expenses[a.id].orEmpty()
         val unit = if (a.pricing == PricingMethod.AREA || a.pricing == PricingMethod.VOLUME || a.pricing == PricingMethod.QUANTITY) a.unit else f.ledger.measurements.filter { it.workAccountId == a.id && it.verified }.map { it.unit }.distinct().singleOrNull()
-        CategoryWork(a, CategoryMath.work(input, s, a.progressPercent, a.status == WorkAccountStatus.COMPLETED, a.estimatedQuantity, lines.sumOfMoney { it.value ?: Money.ZERO }, other.sumOfMoney { Money(it.amountPaise) }), lines, other, input.measuredQuantity.takeIf { it.signum() > 0 && unit != null }, unit) }
+        CategoryWork(a, CategoryMath.work(input, s, a.progressPercent, a.status == WorkAccountStatus.COMPLETED, a.estimatedQuantity, use.totalValue, other.sumOfMoney { Money(it.amountPaise) }), use.lines, other, input.measuredQuantity.takeIf { it.signum() > 0 && unit != null }, unit, use.movements, use.transport) }
     val (started, others) = categories.sortedWith(compareBy({ it.sortOrder }, { it.name })).partition { it.id in works }
-    return CategoriesState(true, project, started.map { CategoryState(it, works.getValue(it.id)) }, others)
+    return CategoriesState(true, project, started.map { CategoryState(it, works.getValue(it.id)) }, others, billOf = f.ledger.purchaseItems.associate { it.id to it.purchaseId })
 }
 
 @HiltViewModel
-class WorkCategoriesViewModel @Inject constructor(private val projects: ProjectRepository, finance: FinanceRepository, materials: MaterialRepository, @DefaultDispatcher compute: CoroutineDispatcher) : ViewModel() {
+class WorkCategoriesViewModel @Inject constructor(private val projects: ProjectRepository, finance: FinanceRepository, private val materials: MaterialRepository, private val time: TimeSource, @DefaultDispatcher compute: CoroutineDispatcher) : ViewModel() {
     private val storing = Storing()
     init { viewModelScope.launch { projects.ensureDefaultCategories() } }
 
@@ -188,6 +194,12 @@ class WorkCategoriesViewModel @Inject constructor(private val projects: ProjectR
         val name = if (c.name !in names) c.name else (2..99).map { "${c.name} $it" }.first { it !in names }
         done(when (val r = projects.saveAccount(WorkAccountEntity(projectId = p.id, categoryId = c.id, code = projects.nextAccountCode(p.id), name = name, pricing = PricingMethod.DAILY_WAGE, unit = "day", scopeLabel = "Entire project", createdAt = 0, updatedAt = 0))) {
             is Outcome.Success -> null; is Outcome.Invalid -> r.errors.values.first(); is Outcome.Failure -> r.message })
+    } }
+
+    /** What was left over, or never used after all, no longer counts for the work. */
+    fun putBack(materialId: Long, accountId: Long, quantity: BigDecimal, done: (String?) -> Unit) = viewModelScope.launch { storing.once("back") {
+        val p = state.first { it.loaded }.project ?: return@launch
+        done(when (val r = materials.putBack(p.id, materialId, accountId, quantity, time.today().toEpochDay())) { is Outcome.Success -> null; is Outcome.Invalid -> r.errors.values.first(); is Outcome.Failure -> r.message })
     } }
 
     fun complete(accountId: Long, percent: Int, done: (String?) -> Unit) = viewModelScope.launch {
@@ -260,6 +272,8 @@ private enum class Doing { ATTENDANCE, MATERIAL, PROGRESS, PAY, OTHER, MEASURE }
 fun WorkCategoryScreen(nav: NavController, categoryId: Long, vm: WorkCategoriesViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle(); val c = BlTheme.colors; val k = s.one(categoryId); val w = k?.share ?: WorkShare()
     var starting by rememberSaveable { mutableStateOf(false) }; var asking by rememberSaveable { mutableStateOf<Doing?>(null) }; var material by rememberSaveable { mutableStateOf<Long?>(null) }; var progress by rememberSaveable { mutableStateOf<Long?>(null) }
+    // The material whose entries are open, and the work from which some of it goes back.
+    var entries by rememberSaveable { mutableStateOf<Long?>(null) }; var back by rememberSaveable { mutableStateOf<Long?>(null) }
     val open = k?.current.orEmpty(); val toBuy = if (k?.category?.isTiles == true) s.tiles.toBuy else Money.ZERO
     fun go(d: Doing, a: WorkAccountEntity) { asking = null
         when (d) { Doing.ATTENDANCE -> nav.navigate(S058BulkAttendanceEntry(accountId = a.id)); Doing.MATERIAL -> material = a.id; Doing.PROGRESS -> progress = a.id; Doing.PAY -> nav.navigate(if (a.byDay) S295WagesToPay else S073AddPayment(accountId = a.id)); Doing.MEASURE -> nav.navigate(S033WorkMeasurementsTab(a.id))
@@ -307,11 +321,12 @@ fun WorkCategoryScreen(nav: NavController, categoryId: Long, vm: WorkCategoriesV
         } }
         if (k.materials.isNotEmpty()) item(key = "materials") { BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
             BlText(stringResource(R.string.cat_used), BlTheme.type.titleSm, color = c.onSurfaceSecondary)
-            k.materials.forEach { m -> Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).blClickable(enabled = m.material != null) { nav.navigate(S178MaterialDetail(m.materialId)) }, verticalAlignment = Alignment.CenterVertically) {
+            k.materials.forEach { m -> Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).blClickable { entries = m.materialId }, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { BlText(m.material?.name.orEmpty(), BlTheme.type.titleSm); val unit = m.material?.unit.orEmpty(); val rate = m.avgRatePaise?.let { Money(it.setScale(0, RoundingMode.HALF_UP).longValueExact()).inr() }
                     BlText(if (rate == null) stringResource(R.string.cat_used_line_plain, IndianFormat.quantity(m.quantity), unit) else stringResource(R.string.cat_used_line, IndianFormat.quantity(m.quantity), unit, rate), BlTheme.type.bodySm, color = c.onSurfaceSecondary) }
                 BlText(m.value?.inr() ?: stringResource(R.string.cat_no_value), BlTheme.type.monoSm, color = if (m.value == null) c.warning else c.onSurface)
             } }
+            if (k.transport.isPositive) BlKeyValue(stringResource(R.string.cat_bill_transport), k.transport.inr())
         } }
         item(key = "other") { BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
             BlText(stringResource(R.string.cat_other), BlTheme.type.titleSm, color = c.onSurfaceSecondary)
@@ -327,6 +342,9 @@ fun WorkCategoryScreen(nav: NavController, categoryId: Long, vm: WorkCategoriesV
             BlText(stringResource(R.string.cat_work_line, x.share.labour.wages.inr(), x.share.mistri.wages.inr(), x.share.materials.inr()), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
         } }
     }
+    val line = k?.materials?.firstOrNull { it.materialId == entries }; val from = k?.works?.firstOrNull { it.account.id == back }
+    if (line != null && from != null) PutBackSheet(line.material?.name.orEmpty(), line.material?.unit.orEmpty(), from.materials.firstOrNull { it.materialId == line.materialId }?.quantity ?: BigDecimal.ZERO, { back = null; entries = null }) { n, done -> vm.putBack(line.materialId, from.account.id, n, done) }
+    else if (line != null) UsedSheet(line, k.works, s.billOf, nav, onBack = { back = it }) { entries = null }
     if (starting && k != null) StartSheet(k.category, vm, nav, onStarted = {}) { starting = false }
     asking?.let { d -> BlBottomSheet(stringResource(R.string.cat_which), { asking = null }) { SheetBody { open.forEach { x -> BlNavRow(x.account.title(), icon = "construction") { go(d, x.account) } } } } }
     open.firstOrNull { it.account.id == material }?.account?.let { a -> BlBottomSheet(stringResource(R.string.cat_material_for, a.name), { material = null }) { SheetBody {
@@ -336,6 +354,22 @@ fun WorkCategoryScreen(nav: NavController, categoryId: Long, vm: WorkCategoriesV
     } } }
     open.firstOrNull { it.account.id == progress }?.account?.let { a -> PercentSheet(a.name, a.progressPercent, { progress = null }) { v, fail -> vm.complete(a.id, v) { e -> if (e == null) progress = null else fail(e) } } }
 }
+
+/** Where the figure of one material comes from: each purchase, which can be corrected there, each use, and the way back into the store. */
+@Composable
+private fun UsedSheet(line: MaterialLine, works: List<CategoryWork>, billOf: Map<Long, Long>, nav: NavController, onBack: (Long) -> Unit, onDismiss: () -> Unit) = BlBottomSheet(line.material?.name.orEmpty(), onDismiss) { SheetBody {
+    val unit = line.material?.unit.orEmpty(); val here = works.filter { w -> w.moves.any { it.materialId == line.materialId } }
+    here.forEach { w -> if (here.size > 1) BlOverline(w.account.title())
+        w.moves.filter { it.materialId == line.materialId }.sortedWith(compareByDescending<StockMovementEntity> { it.epochDay }.thenByDescending { it.id }).forEach { m ->
+            val bill = billOf[m.purchaseItemId]; val back = m.type == StockMovementType.IN_RETURN_FROM_SITE; val much = "${if (back) "−" else ""}${IndianFormat.quantity(m.quantity)} $unit"
+            if (bill != null) BlNavRow(stringResource(R.string.cat_entry_bought), icon = "receipt_long", subtitle = IndianFormat.date(m.epochDay), value = much) { onDismiss(); nav.navigate(S299Purchase(bill)) }
+            else Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { BlText(stringResource(if (back) R.string.cat_entry_back else R.string.cat_entry_store), BlTheme.type.titleSm); BlText(listOf(IndianFormat.date(m.epochDay), m.notes).filter { it.isNotBlank() }.joinToString(" · "), BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary) }
+                BlText(much, BlTheme.type.monoSm) } }
+        if ((w.materials.firstOrNull { it.materialId == line.materialId }?.quantity?.signum() ?: 0) > 0) BlButton(stringResource(R.string.cat_put_back), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY, icon = "undo") { onBack(w.account.id) }
+    }
+    if (line.material != null) BlNavRow(stringResource(R.string.cat_stock_page), icon = "inventory_2") { onDismiss(); nav.navigate(S178MaterialDetail(line.materialId)) }
+} }
 
 /** Floor and walls of every room: what is laid, what is planned, and what isn't in the list yet. [take] sets how far the work is to what is laid. */
 @Composable

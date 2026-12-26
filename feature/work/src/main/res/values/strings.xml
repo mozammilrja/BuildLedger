@@ -97,4 +97,13 @@
     <string name="cat_empty_body">Start this work, and labour, mistri and material add up here.</string>
     <string name="cat_start_button">Start this work</string>
     <string name="cat_gone">This category isn\'t here any more</string>
+
+    <!-- 298: the entries behind one material, and 034 -->
+    <string name="cat_bill_transport">Transport on the bills</string>
+    <string name="cat_entry_bought">Bought for this work</string>
+    <string name="cat_entry_store">Taken from the store</string>
+    <string name="cat_entry_back">Back in the store</string>
+    <string name="cat_put_back">Put some back into the store</string>
+    <string name="cat_stock_page">Stock, price and all entries</string>
+    <string name="cat_valued">What was bought for this work counts with the price on its bill, everything else at the average price paid. The cost itself is counted once, on purchase.</string>
 </resources>

@@ -71,6 +71,10 @@ data class MaterialsSnapshot(
     fun account(id: Long?): WorkAccountEntity? = accounts.firstOrNull { it.id == id }
     fun purchase(id: Long?): PurchaseEntity? = purchases.firstOrNull { it.id == id }
     fun itemsOf(purchaseId: Long): List<PurchaseItemEntity> = items.filter { it.purchaseId == purchaseId }
+    /** The work a bill was bought for; null when its material went into the store. */
+    fun usedFor(purchaseId: Long): Long? { val lines = itemsOf(purchaseId).map { it.id }; return movements.firstOrNull { it.type == StockMovementType.OUT_CONSUMPTION && it.purchaseItemId in lines }?.workAccountId }
+    /** How much of a material counts as used by a work, or on site without naming one. */
+    fun usedBy(materialId: Long, accountId: Long?): BigDecimal = movements.filter { it.materialId == materialId && it.workAccountId == accountId }.fold(BigDecimal.ZERO) { a, m -> when (m.type) { StockMovementType.OUT_CONSUMPTION -> a + m.quantity; StockMovementType.IN_RETURN_FROM_SITE -> a - m.quantity; else -> a } }
     val lowStock: List<StockLevel> get() = stock.filter { it.isLow && it.material.archivedAt == null }
     val orders: List<PurchaseEntity> get() = purchases.filter { it.isPurchaseOrder || it.status == PurchaseStatus.ORDERED || it.challanNumber.isNotBlank() }
 
@@ -147,6 +151,14 @@ class MaterialsViewModel @Inject constructor(
         report(repo.recordMovement(StockMovementEntity(materialId = materialId, type = StockMovementType.OUT_CONSUMPTION, quantity = qty, epochDay = epochDay,
             workAccountId = accountId, notes = note.trim(), createdAt = 0), state.value.projectId, operationId).finished(), "Stock deducted", done)
     }
+
+    /** 299: a purchase that was recorded wrongly. */
+    fun correct(p: PurchaseEntity, items: List<PurchaseItemEntity>, usedOn: Long?, done: () -> Unit) = viewModelScope.launch { storing.once("correct") { report(repo.correctPurchase(p, items, usedOn), "Purchase corrected", done) } }
+    fun takeBack(purchaseId: Long) = viewModelScope.launch { storing.once("takeBack") { report(repo.takeBackPurchase(purchaseId), "Taken back") {} } }
+
+    /** 182: what was left over or wasn't used after all. */
+    fun putBack(m: StockMovementEntity, quantity: BigDecimal, done: (String?) -> Unit) = viewModelScope.launch { storing.once("putBack") {
+        when (val r = repo.putBack(state.value.projectId, m.materialId, m.workAccountId, quantity, time.today().toEpochDay())) { is Outcome.Success -> { messages.tryEmit("Back in the store"); done(null) }; is Outcome.Invalid -> done(r.errors.values.first()); is Outcome.Failure -> done(r.message) } } }
 
     fun saveSupplier(s: SupplierEntity, done: (Long) -> Unit) = viewModelScope.launch { storing.once("saveSupplier") {
         when (val r = repo.saveSupplier(s)) { is Outcome.Success -> done(r.value); else -> report(r, null) {} }

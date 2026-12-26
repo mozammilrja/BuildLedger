@@ -47,7 +47,7 @@ class AccessibilityTest {
         val own = n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString() + n.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString { it.text } + (n.config.getOrNull(SemanticsProperties.EditableText)?.text ?: "")
         return own
     }
-    private fun visit(n: SemanticsNode, f: (SemanticsNode) -> Unit) { f(n); n.children.forEach { visit(it, f) } }
+    private fun visit(n: SemanticsNode, f: (SemanticsNode) -> Unit) { if (!n.layoutInfo.isPlaced) return; f(n); n.children.forEach { visit(it, f) } }
 
     private fun audit(part: Int, large: Boolean) {
         val all = ALL_ROUTE_CLASSES + ADDED_ROUTE_CLASSES; val routes = all.chunked((all.size + PARTS - 1) / PARTS)[part]; val problems = sortedMapOf<String, MutableSet<String>>(); var looked = 0
@@ -63,7 +63,8 @@ class AccessibilityTest {
                 fun problem(kind: String, what: String) { problems.getOrPut(kind) { sortedSetOf() } += "$name $what" }
                 val roots = ui.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false); if (roots.isEmpty()) { problem("empty", ""); continue }
                 looked++
-                roots.forEach { root -> visit(root) { n ->
+                // On the app's own thread, never in the middle of a layout. The next row of a long list is prepared before it is placed: it isn't on the screen and has no position yet.
+                ui.runOnIdle { roots.forEach { root -> visit(root) { n ->
                     val words = spoken(n); val clickable = n.config.getOrNull(SemanticsActions.OnClick) != null && !n.config.contains(SemanticsProperties.Disabled)
                     if (words.any { it in '\uE000'..'\uF8FF' }) problem("icon read out", words.take(20))
                     val role = n.config.getOrNull(SemanticsProperties.Role)
@@ -71,9 +72,9 @@ class AccessibilityTest {
                     if (clickable && words.isBlank()) problem("no name", "${n.config.getOrNull(SemanticsProperties.Role)} ${n.boundsInRoot}")
                     if (clickable && n.boundsInRoot.width > 0) { val t = n.touchBoundsInRoot; val w = t.width / density; val h = t.height / density
                         // Only what is shown whole: something scrolled half away is measured too small.
-                        if (n.boundsInRoot.width >= n.size.width - 1 && n.boundsInRoot.height >= n.size.height - 1 && (w < 47.5f || h < 47.5f)) problem("too small", "'${words.take(24)}' ${w.toInt()}x${h.toInt()}") }
+                        if (n.boundsInRoot.width >= n.size.width - 1 && n.boundsInRoot.height >= n.size.height - 1 && (w < 47.5f || h < 47.5f)) problem("too small", "'${words.take(24)}' ${w.toInt()}x${h.toInt()} at ${n.boundsInRoot}") }
                     if (large) n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.let { get -> val l = ArrayList<TextLayoutResult>(); get(l); l.firstOrNull()?.let { t -> if (t.lineCount == 1 && t.isLineEllipsized(0) && t.layoutInput.maxLines == 1 && words.length < 24) problem("cut off", words) } }
-                } }
+                } } }
             }
         }
         assertTrue("looked at $looked of ${routes.size} screens\n" + problems.entries.joinToString("\n") { (k, v) -> "$k (${v.size}): ${v.joinToString("; ")}" }, problems.isEmpty() && looked >= routes.size - SKIPPED.size)

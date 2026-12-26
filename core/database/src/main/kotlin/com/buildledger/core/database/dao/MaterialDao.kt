@@ -64,6 +64,9 @@ interface MaterialDao {
     @Insert suspend fun insertMovement(m: StockMovementEntity): Long
     @Insert suspend fun insertMovements(m: List<StockMovementEntity>)
     @Query("DELETE FROM stock_movements WHERE purchaseItemId = :itemId") suspend fun deleteItemMovements(itemId: Long)
+    /** Every stock entry a bill made: received, damaged, and used at once by the work it was bought for. */
+    @Query("SELECT s.* FROM stock_movements s JOIN purchase_items i ON s.purchaseItemId = i.id WHERE i.purchaseId = :purchaseId") suspend fun movementsOfPurchase(purchaseId: Long): List<StockMovementEntity>
+    @Query("SELECT title FROM expenses WHERE linkedPurchaseId = :purchaseId ORDER BY id LIMIT 1") suspend fun expenseOfPurchase(purchaseId: Long): String?
 
     // Tiles
     @Query("SELECT * FROM tile_catalog ORDER BY name") fun observeTiles(): Flow<List<TileCatalogEntity>>

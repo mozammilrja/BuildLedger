@@ -84,7 +84,7 @@ class CategoryTest {
             for (n in listOf("Suresh Labour", "Ganesh Mistri")) { val box = isToggleable() and hasContentDescription(n); ui.waitUntil(8_000) { ui.onAllNodes(box).fetchSemanticsNodes().isNotEmpty() }; ui.onNode(box).performSemanticsAction(SemanticsActions.OnClick) }
             press("Apply to 2 Workers (₹1,200)"); see("Labour, 1 day"); see("Mistri, 1 day"); see("₹500"); see("₹700")
             // Tiles bought for this work: one step, and the cost is there.
-            press("Material"); press("Bought for this work"); see("Used for Account"); choose("Material", "New material…"); type("Material name", "Vitrified tile"); type("Unit", "box"); type("Quantity", "10"); type("Rate (₹)", "900"); choose("Supplier", "New supplier…"); type("New supplier name", "Sample: Tile shop")
+            press("Material"); press("Bought for this work"); see("Used for Account"); choose("Material", "New material…"); type("Material name", "Vitrified tile"); type("Unit", "box"); type("Quantity", "10"); type("Rate (₹)", "900"); choose("Supplier", "New supplier…"); type("New supplier name", "Sample: Tile shop"); type("Bill number", "T-101")
             press("Save Purchase (₹9,000)"); see("Cost so far"); see("₹10,200"); find("10 box at ₹900")
             // Transport is a cost of this work too; the form knows for which.
             press("Add other cost"); type("Expense title", "Transport of tiles"); choose("Category", "Transport"); type("Amount (₹)", "600"); see("Tiles & flooring"); press("Save Expense"); see("Transport of tiles"); press("Back"); find("₹10,800")

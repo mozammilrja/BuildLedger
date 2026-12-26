@@ -2,6 +2,15 @@
 
 ## 2.1.1 (8)
 The first public version of BuildLedger 2. Same key, installs over 2.0.0, 2.0.1 and 2.1.0 and keeps the data. Database version 12, unchanged.
+- **Every kind of work has a page of its own:** tiles, plaster, electrical and all others, under Work → "By category" and in Simple Mode. It shows what labour, mistri, material and other costs came to, how far the work is, and what is still
+  to pay. From 10 % on it estimates what labour and mistri will still cost, and so the final cost and the price per sq ft. A new work starts with one tap; attendance, material, payments and other costs are entered from the same page.
+- **All the tiles in the house, floor and walls:** what is laid in each room, what is planned, and which rooms aren't in the list yet. One tap sets the work to what is laid.
+- **Bought for a work:** a purchase can be counted for the work it is for, together with recording the bill, with its day and number. It costs once, on the supplier's account, and the work keeps the price of its own bill. Attendance opened for
+  a work ticks the people who work on it.
+- **A purchase can be corrected or taken back.** Until now a wrong quantity or price stayed for ever, and every purchase got the day it was typed in. Each purchase and order has a page now, opened from the work, the supplier, the orders, the
+  stock log or the search. Supplier, stock, work and totals follow at once; what it was before stays in the history.
+- **Material left over goes back into the store** and no longer counts for the work.
+- **Walls in the tile list were as large as the floor.** A wall is now all four walls of the room × the tiled height, and skirting the way round it. Entries saved earlier stay as they are; open them to correct them.
 - **"Who got this money?"** The versions before BuildLedger 2 recorded wages with a typed name at best, never with the worker. After moving the records, everybody's remaining amount would be too high. Now each worker, the attendance list,
   the pay page and "Wages to pay" say what isn't counted yet, and one page puts it right: one tap for each payment, or one for all where it is clear, by the name on it or because only one person worked there. It can be taken back, every step stays in the history, and no total changes.
 - **The payment form** counts a payment for the worker whose name is typed, if nobody else can be meant. It says so before saving, and it can be switched off.
@@ -12,7 +21,7 @@ The first public version of BuildLedger 2. Same key, installs over 2.0.0, 2.0.1 
 - **English on every phone.** On a phone set to another language, names of months and weekdays appeared in that language, digits could change, and in Urdu or Arabic the whole app ran from right to left.
 - **Messages no longer hide behind the window they belong to.** "Recovery exceeds the open advance" or "Choose both photos" appeared at the lower edge of the screen, underneath the open window, so Save seemed to do nothing.
 - **Windows that are taller than the screen can be scrolled,** for example a form in landscape or with large text, whose Save button couldn't be reached, and the licence texts in About.
-- **Two taps that did nothing:** a delivered bill in "Purchase orders" now opens its supplier, and adding a check to a list is greyed out until something is written.
+- **Two taps that did nothing:** a delivered bill in "Purchase orders" now opens, and adding a check to a list is greyed out until something is written.
 - **If the records can't be opened** (a storage fault, or the phone lost its key), the app no longer closes again and again. It says that nothing was deleted, and offers to try again or to restore a backup.
 
 ## 2.1.0 (7), signed 26/12/2026, not published

@@ -33,6 +33,11 @@
 - A long list begins at the top again.
 - Force-stopping the app, or swiping it out of the recent apps, ends the entry you were in, as in any app. Saved records are not affected.
 
+## Work by category
+- What is still to come is an estimate from what was spent so far. **Material you still have to buy isn't in it,** apart from tiles for rooms that are planned in the list.
+- Material counts for a kind of work once its use is recorded. What was bought without naming a work, as in all older versions, is in the store until you take it out for one.
+- Which rooms may need wall tiles is guessed from their names (kitchen, bath, toilet …). It is only a reminder.
+
 ## Other
 - Reminders can arrive some minutes late. **A one-time reminder that falls due while the phone is switched off is not shown afterwards.** Force-stopping the app stops reminders until it is opened again.
 - Bill scanning can misread, above all handwriting. Check every field.

@@ -1,0 +1,85 @@
+package com.buildledger.app
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.buildledger.core.data.repo.FinanceRepository
+import com.buildledger.core.database.BuildLedgerDatabase
+import com.buildledger.core.model.Money
+import com.buildledger.core.navigation.S182StockMovementLog
+import com.buildledger.core.navigation.S184SupplierDetail
+import com.buildledger.core.navigation.S187PurchaseOrders
+import com.buildledger.core.navigation.S298WorkCategory
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import javax.inject.Inject
+import kotlin.reflect.KClass
+
+/** A purchase is found from the work it was for, from its supplier and from the stock, corrected and taken back, through the real screens. */
+@HiltAndroidTest
+@RunWith(AndroidJUnit4::class)
+class PurchaseTest {
+    @get:Rule(order = 0) val hilt = HiltAndroidRule(this)
+    @get:Rule(order = 1) val ui = createEmptyComposeRule()
+    @Inject lateinit var sample: SampleHouse
+    @Inject lateinit var finance: FinanceRepository
+    @Inject lateinit var db: BuildLedgerDatabase
+    private var project = 0L
+
+    @Before fun setUp(): Unit = runBlocking { hilt.inject(); sample.settings(); project = sample.build(); sample.addCosts() }
+    @After fun tearDown(): Unit = runBlocking { sample.remove() }
+
+    private fun cost() = runBlocking { finance.observeFinance(project).first().summary.totalCost }
+    private fun open(r: KClass<*>, args: String = sample.args(r)) = ActivityScenario.launch<MainActivity>(Intent(ApplicationProvider.getApplicationContext<Context>(), MainActivity::class.java).putExtra("bl_route", r.simpleName).putExtra("bl_args", args))
+    private fun there(text: String) = ui.onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+    private fun see(text: String) = ui.waitUntil("shown: $text", 8_000) { there(text) }
+    private fun gone(text: String) = ui.waitUntil("not shown any more: $text", 8_000) { !there(text) }
+    private fun find(text: String) { val m = hasText(text, substring = true); ui.waitUntil("in the list: $text", 8_000) { runCatching { ui.onNode(hasScrollToNodeAction()).performScrollToNode(m) }.isSuccess } }
+    private fun press(name: String, part: Boolean = false) { val m = (hasText(name, substring = part) or hasContentDescription(name)) and hasClickAction(); fun shown() = ui.onAllNodes(m).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        ui.waitUntil("to press: $name", 8_000) { shown() || runCatching { ui.onNode(hasScrollToNodeAction()).performScrollToNode(m) }.isSuccess && shown() }
+        val all = ui.onAllNodes(m); val last = all[all.fetchSemanticsNodes().lastIndex]; runCatching { last.performScrollTo() }; last.performSemanticsAction(SemanticsActions.OnClick); ui.waitForIdle() }
+    private fun type(field: String, v: String) { val m = hasSetTextAction() and hasContentDescription(field); ui.waitUntil("field: $field", 8_000) { ui.onAllNodes(m).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }; ui.onNode(m).performTextReplacement(v) }
+
+    @Test fun fromTheWork_corrected_someBackInTheStore_andOneTakenBack() {
+        val before = cost()
+        open(S298WorkCategory::class).use {
+            see("Cost so far"); see("₹51,720"); press("Floor tiles 600×600"); see("Bought for this work"); press("Bought for this work")
+            see("₹20,400"); see("24 box at ₹850"); see("Tiles in the whole house"); press("Correct"); type("Quantity", "0"); press("Save correction"); see("Enter a quantity greater than 0")
+            type("Quantity", "20"); type("Rate (₹)", "800"); type("Bill number", "KJ-55"); press("Save correction"); see("20 box at ₹800"); see("₹16,000"); see("KJ-55"); press("Back")
+            find("₹47,320"); find("20 box at ₹800")
+            // Two boxes were left over. More than was used can't go back.
+            press("Floor tiles 600×600"); press("Put some back into the store"); type("Quantity that goes back", "30"); press("Put back"); see("Only 20 box are recorded as used here"); type("Quantity that goes back", "2"); press("Put back"); find("18 box at ₹800"); find("₹45,720")
+            // Taken back: this one was never bought.
+            press("Wall tiles 300×450"); press("Bought for this work"); see("₹18,600"); press("Take back"); see("Take this purchase back?"); press("Take back"); see("It is no cost, no debt and no stock"); gone("Correct"); press("Back"); find("₹27,120"); find("Tile adhesive 20 kg"); gone("Wall tiles 300×450")
+        }
+        assertEquals("each change once, and what went back into the store is still paid for", before - Money.rupees(4_400 + 18_600), cost())
+    }
+
+    @Test fun fromTheSupplier_theOrders_andTheStock() {
+        open(S184SupplierDetail::class).use { see("INV-408"); press("INV-408"); see("₹20,050"); see("50 bags at ₹385"); see("2 bags of it arrived damaged"); see("₹800"); see("In the store"); press("Back"); press("Payment • UPI"); see("Payment detail") }
+        // The sample took 45 bags for the plaster before this bill came: only its own 48 are gone when it is taken back.
+        open(S187PurchaseOrders::class).use { find("PO-7"); press("PO-7", part = true); see("Verify challan"); press("Correct this order or take it back"); see("An order costs nothing until it is delivered"); press("Take back"); see("Take this order back?"); press("Take back"); see("Cancelled") }
+        open(S182StockMovementLog::class).use { find("Issued to Account D"); press("Issued to Account D", part = true); see("45 bags used"); type("Quantity that goes back", "5"); press("Put back"); find("Returned to store"); find("+5 bags") }
+    }
+}

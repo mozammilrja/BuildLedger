@@ -42,6 +42,7 @@ materials, bills, photos, measurements and reports.
 - Optional, in a separate build: encrypted backup and sync between your phones through your own Google Drive.
 - Records, photos and documents are encrypted on your phone. Backups are encrypted with your own recovery password and key.
 - Every labourer and mistri with days worked, payments and what remains to be paid.
+- Every kind of work on one page, for example tiles: labour, mistri, material, how far it is, and the final cost. All the tiles in the house, floor and walls.
 - From the first plan to the handover: stages, budget, loans, quotations, rooms, inspections, warranties.
 - Phones and tablets, portrait and landscape. Simple Mode, large text, high contrast, optional voice entry that never leaves the phone.
 - 50 construction calculators, bill scanning on the phone, CSV import, PDF and Excel reports.

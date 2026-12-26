@@ -20,7 +20,7 @@ core/backup            Encrypted .blbak export / verified transactional restore
 core/reporting         Report model, report builders, PDF/CSV/XLSX/JSON/text/image exporters
 core/designsystem      Tokens, fonts, Material Symbols, components (no data dependencies)
 core/ui                Finance-aware UI pieces, image loading, camera, sharing
-core/navigation        261 @Serializable routes, top-level tabs, bottom-nav screen map
+core/navigation        300 @Serializable routes (261 of the design), top-level tabs, bottom-nav screen map
 feature/*              15 feature modules grouped by design module (see below)
 ```
 

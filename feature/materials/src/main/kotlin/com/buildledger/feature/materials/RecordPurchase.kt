@@ -31,6 +31,7 @@ import com.buildledger.core.database.entity.SupplierEntity
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.component.BlButton
+import com.buildledger.core.designsystem.component.BlDateField
 import com.buildledger.core.designsystem.component.BlDropdown
 import com.buildledger.core.designsystem.component.BlEmptyState
 import com.buildledger.core.designsystem.component.BlScreen
@@ -71,6 +72,7 @@ class RecordPurchaseViewModel @Inject constructor(
     private val kept = KeptForm(handle); private val operationId = kept.operationId
     /** Whether this form had just recorded its purchase when Android closed the app. */
     suspend fun recorded(): Boolean = kept.recorded(repo::recorded) != null
+    val today: java.time.LocalDate get() = time.today()
     @OptIn(ExperimentalCoroutinesApi::class)
     val state = projects.observeActiveProject().flatMapLatest { p ->
         if (p == null) flowOf(PurchaseFormState(loaded = true))
@@ -81,7 +83,7 @@ class RecordPurchaseViewModel @Inject constructor(
      * Records a delivered supplier bill with one line. The bill is the cost (once, on the supplier's account) and the
      * quantity enters stock; later consumption only moves stock. A new supplier name creates the supplier first.
      */
-    fun save(materialId: Long, newMaterial: Triple<String, String, String>?, quantity: BigDecimal, rate: Money, supplierId: Long?, newSupplier: String, usedOn: Long? = null, done: (Outcome<Long>) -> Unit) = viewModelScope.launch {
+    fun save(materialId: Long, newMaterial: Triple<String, String, String>?, quantity: BigDecimal, rate: Money, supplierId: Long?, newSupplier: String, usedOn: Long? = null, day: java.time.LocalDate = today, number: String = "", done: (Outcome<Long>) -> Unit) = viewModelScope.launch {
         val mid = if (newMaterial == null) materialId else when (val r = repo.saveMaterial(MaterialEntity(projectId = state.value.projectId, name = newMaterial.first,
             unit = newMaterial.second, category = newMaterial.third.ifBlank { "General" }, defaultRatePaise = rate.paise, createdAt = 0, updatedAt = 0))) {
             is Outcome.Success -> r.value
@@ -94,7 +96,7 @@ class RecordPurchaseViewModel @Inject constructor(
             is Outcome.Failure -> return@launch done(r)
         }
         done(repo.savePurchase(
-            PurchaseEntity(projectId = state.value.projectId, supplierId = sid, status = PurchaseStatus.DELIVERED, epochDay = time.today().toEpochDay(), createdAt = 0, updatedAt = 0),
+            PurchaseEntity(projectId = state.value.projectId, supplierId = sid, status = PurchaseStatus.DELIVERED, billNumber = number.trim().ifBlank { null }, epochDay = day.toEpochDay(), createdAt = 0, updatedAt = 0),
             listOf(PurchaseItemEntity(purchaseId = 0, materialId = mid, quantity = quantity, ratePaise = rate.paise)), operationId, usedOn,
         ))
     }
@@ -114,6 +116,7 @@ fun RecordPurchaseScreen(nav: NavController, materialId: Long, accountId: Long =
     var rate by rememberSaveable { mutableStateOf("") }
     var supplier by rememberSaveable { mutableStateOf<Long?>(null) }
     var newSupplier by rememberSaveable { mutableStateOf("") }
+    var day by rememberSaveable { mutableStateOf(vm.today) }; var number by rememberSaveable { mutableStateOf("") }
     var newName by rememberSaveable { mutableStateOf("") }
     var newUnit by rememberSaveable { mutableStateOf("") }
     var newCategory by rememberSaveable { mutableStateOf("") }
@@ -140,7 +143,7 @@ fun RecordPurchaseScreen(nav: NavController, materialId: Long, accountId: Long =
             }
             if (errors.isNotEmpty()) return@BlButton
             saving = true
-            vm.save(m?.id ?: 0, if (isNew) Triple(newName.trim(), newUnit.trim(), newCategory.trim()) else null, q!!, r!!, supplier.takeIf { it != NEW_SUPPLIER }, newSupplier.trim(), work?.id?.takeIf { forWork }) { o ->
+            vm.save(m?.id ?: 0, if (isNew) Triple(newName.trim(), newUnit.trim(), newCategory.trim()) else null, q!!, r!!, supplier.takeIf { it != NEW_SUPPLIER }, newSupplier.trim(), work?.id?.takeIf { forWork }, day, number) { o ->
                 saving = false
                 when (o) { is Outcome.Success -> nav.popBackStack(); is Outcome.Invalid -> errors = o.errors; is Outcome.Failure -> errors = mapOf("material" to o.message) }
             }
@@ -164,6 +167,10 @@ fun RecordPurchaseScreen(nav: NavController, materialId: Long, accountId: Long =
         BlDropdown(s.suppliers.map { it.id } + NEW_SUPPLIER, supplier, { id -> s.suppliers.firstOrNull { it.id == id }?.name ?: "New supplier…" }, { supplier = it; errors = errors - "supplier" },
             fieldLabel = "Supplier", error = if (supplier == NEW_SUPPLIER) null else errors["supplier"])
         if (supplier == NEW_SUPPLIER) BlTextField(newSupplier, { newSupplier = it; errors = errors - "supplier" }, label = "New supplier name", required = true, error = errors["supplier"])
+        Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
+            BlDateField(day, { day = it; errors = errors - "date" }, Modifier.weight(1f), label = stringResource(R.string.mat_day), maxDate = vm.today, error = errors["date"])
+            BlTextField(number, { number = it; errors = errors - "bill" }, Modifier.weight(1f), label = stringResource(R.string.mat_number), error = errors["bill"])
+        }
         if (work != null) BlSwitchRow(stringResource(R.string.mat_for_work, work.code, work.name), forWork, { forWork = it }, subtitle = stringResource(if (forWork) R.string.mat_for_work_on else R.string.mat_for_work_off))
         if (work == null || !forWork) BlText("The bill is added once to the supplier's account and the quantity enters stock. Using material on site later does not add cost again.",
             BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary)

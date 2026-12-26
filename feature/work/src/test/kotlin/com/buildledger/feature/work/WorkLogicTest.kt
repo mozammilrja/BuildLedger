@@ -46,6 +46,17 @@ class WorkLogicTest {
         assertEquals(5, use.movements.size)
     }
 
+    /** Tiles bought for this work at ₹850; later others buy the same at ₹900. What this work cost doesn't change any more. */
+    @Test fun boughtForAWork_costsWhatItsBillSays() {
+        val bills = listOf(purchase(1).copy(transportPaise = 80_000), purchase(2), purchase(3)); val items = listOf(PurchaseItemEntity(11, 1, 1, BigDecimal(24), 85_000), PurchaseItemEntity(12, 2, 1, BigDecimal(10), 90_000), PurchaseItemEntity(13, 3, 1, BigDecimal(5), 100_000))
+        val own = move(1, "24").copy(id = 1, purchaseItemId = 11); val elsewhere = move(1, "5").copy(id = 2, purchaseItemId = 13, workAccountId = 9); fun use(vararg moves: StockMovementEntity) = MaterialUse.of(moves.toList(), listOf(cement), items, bills, moves.toList() + elsewhere)
+        val one = use(own); assertEquals(Money.rupees(850 * 24), one.lines.single().value); assertEquals(0, BigDecimal(85_000).compareTo(one.lines.single().avgRatePaise)); assertEquals(Money.rupees(800), one.transport); assertEquals("with the transport on its bill", Money.rupees(850 * 24 + 800), one.totalValue)
+        val more = use(own, move(1, "2")); assertEquals("two from the store: at the price of what is in the store, not of what others bought for themselves", Money.rupees(850 * 24 + 900 * 2), more.lines.single().value); assertEquals(0, BigDecimal(26).compareTo(more.lines.single().quantity))
+        val less = use(own, move(1, "4", StockMovementType.IN_RETURN_FROM_SITE)); assertEquals("four went back into the store", Money.rupees(850 * 24 - 900 * 4), less.lines.single().value); val other = move(1, "3").copy(workAccountId = 9)
+        MaterialUse.of(listOf(other), listOf(cement), items, bills, listOf(own, elsewhere, other)).let { assertEquals("another work takes three from the store", Money.rupees(900 * 3), it.lines.single().value); assertEquals(Money.ZERO, it.transport) }
+        val broken = MaterialUse.of(listOf(own.copy(quantity = BigDecimal(22))), listOf(cement), items, bills); assertEquals("two arrived broken: they were paid for this work too", Money.rupees(850 * 24), broken.lines.single().value)
+    }
+
     @Test fun pricingChoice_mapsEveryMethod() {
         assertEquals(PricingChoice.UNIT, PricingChoice.of(PricingMethod.VOLUME))
         assertEquals(PricingChoice.DAILY, PricingChoice.of(PricingMethod.HOURLY))

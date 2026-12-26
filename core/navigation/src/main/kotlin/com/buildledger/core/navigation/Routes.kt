@@ -578,6 +578,8 @@ import kotlinx.serialization.Serializable
 /** Tiles, plaster, electrical: labour, mistri, material and how far each is. */
 @Serializable data object S297WorkByCategory
 @Serializable data class S298WorkCategory(val categoryId: Long)
+/** One bill or order: see it, correct it, take it back. */
+@Serializable data class S299Purchase(val purchaseId: Long)
 
 /** Saved state of the page that opens a form without arguments (092): the work it is for. */
 const val FOR_WORK = "for.work"
@@ -586,7 +588,7 @@ const val FOR_WORK = "for.work"
 val ADDED_ROUTE_CLASSES: List<kotlin.reflect.KClass<*>> = listOf(S261RecoverySetup::class, S262AutomaticBackup::class, S263CloudBackup::class, S264CloudBackups::class, S265Sync::class, S266SyncQuestions::class, S267SyncDecision::class, S268EaseOfUse::class, S269GuidedEntry::class, S270SimpleMoney::class, S271SimpleMore::class,
     S272PlanHub::class, S273Journey::class, S274Stage::class, S275BudgetForecast::class, S276Funding::class, S277FundingSource::class, S278CashFlow::class, S279EmiCalculator::class,
     S280Quotations::class, S281Quotation::class, S282CompareQuotations::class, S283Estimate::class, S284RoomPlans::class, S285RoomPlan::class, S286Quality::class, S287Inspection::class, S288WarrantyMaintenance::class, S289Handover::class, S290Formulas::class, S291HouseEstimate::class, S292RestoreCheck::class,
-    S293WorkerAccount::class, S294PayWorker::class, S295WagesToPay::class, S296PaidToWhom::class, S297WorkByCategory::class, S298WorkCategory::class)
+    S293WorkerAccount::class, S294PayWorker::class, S295WagesToPay::class, S296PaidToWhom::class, S297WorkByCategory::class, S298WorkCategory::class, S299Purchase::class)
 
 val ALL_ROUTE_CLASSES: List<kotlin.reflect.KClass<*>> = listOf(
     S001SplashScreen::class,
