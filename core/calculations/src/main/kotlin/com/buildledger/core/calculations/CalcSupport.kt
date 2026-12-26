@@ -3,6 +3,7 @@ package com.buildledger.core.calculations
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
 import java.math.BigDecimal
+import java.math.BigInteger
 import java.math.MathContext
 import java.math.RoundingMode
 
@@ -51,7 +52,18 @@ internal fun cost(rate: Money, qty: BigDecimal): Money =
 internal object BigMath {
     val PI: BigDecimal = bd("3.14159265358979323846264338327950288")
 
-    fun sqrt(x: BigDecimal): BigDecimal = x.sqrt(MC)
+    /** The square root rounded like every other result here. Java's own `BigDecimal.sqrt`, which gives the same digits, came to Android with Android 13. */
+    fun sqrt(x: BigDecimal, mc: MathContext = MC): BigDecimal {
+        require(x.signum() >= 0) { "No square root of a negative number" }; val scale = BigDecimal.ZERO.setScale(x.scale() / 2); if (x.signum() == 0) return scale
+        // Read as a whole number of 10^-2k it has more than twice the digits wanted, so its whole root has all of them.
+        val k = maxOf(0, mc.precision + 2 - Math.floorDiv(x.precision() - x.scale(), 2)); val shifted = x.scaleByPowerOfTen(2 * k); val n = shifted.toBigInteger()
+        var root = BigInteger.ONE.shiftLeft((n.bitLength() + 1) / 2)
+        while (true) { val next = root.add(n.divide(root)).shiftRight(1); if (next >= root) break; root = next }
+        // A root that doesn't end here gets one more digit that says so: a last half is then rounded the right way.
+        val ends = root.multiply(root) == n && shifted.compareTo(BigDecimal(n)) == 0
+        val r = (if (ends) BigDecimal(root, k) else BigDecimal(root.multiply(BigInteger.TEN).add(BigInteger.ONE), k + 1)).round(mc)
+        return r.stripTrailingZeros().add(scale, MathContext(mc.precision, RoundingMode.UNNECESSARY)) // no more zeros behind the point than Java leaves
+    }
 
     fun hypot(a: BigDecimal, b: BigDecimal): BigDecimal = sqrt(a * a + b * b)
 

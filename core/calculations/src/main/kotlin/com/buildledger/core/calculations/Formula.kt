@@ -25,7 +25,7 @@ class Formula private constructor(private val root: Node, /** In the order they 
         }
         private fun power(a: BigDecimal, b: BigDecimal): BigDecimal { val n = runCatching { b.stripTrailingZeros().intValueExact() }.getOrElse { throw Problem("Powers must be whole numbers") }; if (n !in -20..20) throw Problem("Powers go up to 20"); return if (n >= 0) a.pow(n, MC) else BigDecimal.ONE.divide(a.pow(-n, MC), MC) }
         private fun call(f: String, a: List<BigDecimal>): BigDecimal = when (f) {
-            "min" -> a.min(); "max" -> a.max(); "ceil" -> a[0].setScale(0, RoundingMode.CEILING); "floor" -> a[0].setScale(0, RoundingMode.FLOOR); "sqrt" -> if (a[0].signum() < 0) throw Problem("There is no root of a negative number") else a[0].sqrt(MC)
+            "min" -> a.min(); "max" -> a.max(); "ceil" -> a[0].setScale(0, RoundingMode.CEILING); "floor" -> a[0].setScale(0, RoundingMode.FLOOR); "sqrt" -> if (a[0].signum() < 0) throw Problem("There is no root of a negative number") else BigMath.sqrt(a[0], MC)
             else -> a[0].setScale(a.getOrNull(1)?.toInt()?.coerceIn(0, 10) ?: 0, RoundingMode.HALF_UP)
         }
     }

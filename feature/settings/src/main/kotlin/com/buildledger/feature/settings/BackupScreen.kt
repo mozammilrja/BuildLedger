@@ -228,7 +228,7 @@ fun RecordsUnreadable(onRetry: () -> Unit, vm: BackupViewModel = hiltViewModel()
     BlScreen("BuildLedger") {
         if (busy != null || restored != null) { BlLoading(busy.orEmpty()); return@BlScreen }
         problem?.let { BlAlertBanner(stringResource(R.string.unreadable_failed), it, tone = BadgeTone.ERROR, icon = "error") }
-        BlEmptyState("error", stringResource(R.string.unreadable_title), stringResource(R.string.unreadable_body), primaryAction = stringResource(R.string.unreadable_retry), onPrimary = onRetry,
+        BlEmptyState("error", stringResource(R.string.unreadable_title), stringResource(R.string.unreadable_body), primaryAction = stringResource(R.string.unreadable_retry), primaryIcon = "refresh", onPrimary = onRetry,
             secondaryAction = stringResource(R.string.unreadable_restore), onSecondary = { open.launch(arrayOf("*/*")) })
         BlInfoNote(stringResource(R.string.unreadable_note), icon = "info")
     }

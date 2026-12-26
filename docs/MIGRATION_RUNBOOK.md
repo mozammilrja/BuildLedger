@@ -5,7 +5,7 @@ A list to print or tick off. Your current BuildLedger is not changed, stopped or
 You do the steps yourself on the phone, because they show your records and need your password. Nobody who helps you needs to see either.
 
 ## Before
-- [ ] BuildLedger 2 is installed (2.1.0 or later) and you have tried it with a test house. **Everything in it is replaced** by your records.
+- [ ] BuildLedger 2 is installed (2.1.1 or later) and you have tried it with a test house. **Everything in it is replaced** by your records.
 - [ ] A computer or a USB drive for a second copy of the backup.
 
 ## 1. Note what is there (old app)
@@ -43,6 +43,7 @@ A wrong password or a damaged file says so and changes nothing.
 - [ ] "Photos and documents" says that every file was read back.
 - [ ] The five figures of every project are the ones in your table, to the paisa.
 - [ ] Last payment, two or three photos, one bill, one report. Theme and units.
+- [ ] **Work → attendance reports → Wages to pay.** Your payments to labourers and mistris were recorded without choosing the worker, so it says "… not counted for anybody". Tap it: one tap for each payment, or one for all that carry a clear name. Then what remains is right for everybody. No total changes, and you can do it later.
 - [ ] Reminders are listed. In the old app, switch reminders off, or you get each one twice.
 
 **Any difference: stop.** Keep working in the old app. Nothing is lost; the backup and the old app are complete.

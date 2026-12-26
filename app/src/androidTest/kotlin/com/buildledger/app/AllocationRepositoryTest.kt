@@ -137,10 +137,13 @@ class AllocationRepositoryTest {
     @Test fun whoGotIt_countsForTheQuestionOfDuplicates(): Unit = runBlocking {
         fun open() = runBlocking { pf().ledger.issues.count { it.type.name == "DUPLICATE_PAYMENT" && it.status.name == "OPEN" } }
         val a = pay(700); val b = pay(700); assertEquals(1, open())
-        alloc.give(a, Recipient.worker(ramesh)); alloc.give(b, Recipient.worker(suresh)); ledger.detectDiscrepancies(project, account); assertEquals(0, open())
+        alloc.give(a, Recipient.worker(ramesh)); val g = alloc.give(b, Recipient.worker(suresh)) as Outcome.Success; ledger.detectDiscrepancies(project, account); assertEquals(0, open())
+        alloc.takeBack(g.value); ledger.detectDiscrepancies(project, account); assertEquals("taken back: there again", 1, open()); alloc.give(b, Recipient.worker(suresh)); ledger.detectDiscrepancies(project, account); assertEquals(0, open())
         suspend fun similar(w: Long?) = ledger.similarPayments(PaymentEntity(projectId = project, workAccountId = account, workerId = w, type = PaymentType.PAYMENT, amountPaise = 70_000, epochDay = today, mode = PaymentMode.CASH, createdAt = 0, updatedAt = 0)).map { it.id }
         assertEquals(listOf(a), similar(ramesh)); assertEquals(listOf(b), similar(suresh)); assertEquals(setOf(a, b), similar(null).toSet())
         pay(900); pay(900); assertEquals(1, open()); val c = pay(700, worker = ramesh); assertEquals("a second time for the same one, beside the other pair", 2, open()); ledger.deletePayment(c, "Twice"); assertEquals("only what is gone is resolved", 1, open())
+        // What a person has decided isn't asked again.
+        val left = pf().ledger.issues.first { it.type.name == "DUPLICATE_PAYMENT" && it.status.name == "OPEN" }; ledger.resolveIssue(left.id, com.buildledger.core.model.ReconciliationStatus.RESOLVED, "Two real payments"); ledger.detectDiscrepancies(project, account); assertEquals(0, open())
     }
 
     @Test fun ineligibleRecipient_andOverAllocation_rejected(): Unit = runBlocking {

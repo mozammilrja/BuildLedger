@@ -5,6 +5,10 @@
   The key is 256 random bits (stored as 64 hex characters), generated on first launch by `DatabaseKeyProvider`.
 - **Key protection:** the database key is encrypted with an AES-256-GCM key held in the Android Keystore (`KeystoreCipher`)
   and stored in `noBackupFilesDir`. The raw key is never written to disk.
+- **The key derived from it** (2.1.1): SQLCipher makes the key of a file from that passphrase and the file's salt with 256,000 rounds of PBKDF2-HMAC-SHA512, again for each connection. The rounds protect short passwords; this
+  one is 256 random bits. The app therefore works the same key out once and stores it next to the passphrase, wrapped by the same Keystore key (`db.derived.enc`). Whoever could read one could read the other, so nothing is weaker. The file
+  itself is unchanged and still opens by the passphrase. A key is tried on the file before it is kept, belongs to one salt, and is worked out again when it is missing, damaged or of another file (`DatabaseKeyTest`).
+- **A database that can't be opened is never deleted or changed.** The app says so and offers to try again or to restore a backup (`DatabaseKeyTest`, `RecordsUnreadable`).
 - **Photos and documents** (from 1.1.0) are encrypted by the app with Google Tink's streaming AEAD (AES-256-GCM-HKDF, 4 KB segments, file name authenticated).
   The key is random, separate from the database key, and wrapped by the Android Keystore (`SecureFiles`). Changed, cut or swapped files are refused.
   - Viewers and PDF pages are decrypted in memory. Opening or sharing a file hands the chosen app a decrypting descriptor for that one file; no plain copy is written.

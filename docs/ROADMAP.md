@@ -1,6 +1,6 @@
 # Roadmap
 
-> **State on 26/12/2026:** everything up to 2.0.0 is built and signed; 2.0.1 corrects what the first session on a phone found; 2.1.0 adds wages by person. Left: the hand checks on the phone, and the real Google account (`FEATURE_MATRIX.md`).
+> **State on 26/12/2026:** everything up to 2.0.0 is built and signed; 2.0.1 corrects what the first session on a phone found; 2.1 adds wages by person. Left: the hand checks on the phone, and the real Google account (`FEATURE_MATRIX.md`).
 
 > **Order set by the owner on 25/12/2026:** 1.2.0 identities, recovery key, automatic backups (built) → 1.3.0 Google sign-in and cloud recovery → 1.4.0 sync → 1.5.0 Simple Mode and accessibility →
 > 1.6.0 construction journey and budget → 1.7.0 quotations, BOQ, rooms → 1.8.0 quality, tools, reports → 1.9.0 warranty, maintenance, publication → 2.0.0 everything verified.

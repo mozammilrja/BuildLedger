@@ -54,9 +54,9 @@ materials, bills, photos, measurements and reports.
 <h3>Android</h3>
 <p><sub>Android 12+ · ARM phones · English · about 30 MB</sub></p>
 
-<a href="https://github.com/mozammilrja/BuildLedger/releases/download/v2.1.0/buildledger-2.1.0-7.apk"><img src="https://img.shields.io/badge/Download_for_Android-APK_2.1.0-E32636?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Download BuildLedger 2.1.0 for Android (APK)" height="48" /></a>
+<a href="https://github.com/mozammilrja/BuildLedger/releases/download/v2.1.1/buildledger-2.1.1-8.apk"><img src="https://img.shields.io/badge/Download_for_Android-APK_2.1.1-E32636?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Download BuildLedger 2.1.1 for Android (APK)" height="48" /></a>
 
-<p><sub><a href="https://github.com/mozammilrja/BuildLedger/releases/tag/v2.1.0">Release notes and checksum</a> · <a href="https://github.com/mozammilrja/BuildLedger/releases">All versions</a></sub></p>
+<p><sub><a href="https://github.com/mozammilrja/BuildLedger/releases/tag/v2.1.1">Release notes and checksum</a> · <a href="https://github.com/mozammilrja/BuildLedger/releases">All versions</a></sub></p>
 
 </div>
 

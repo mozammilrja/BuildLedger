@@ -8,5 +8,5 @@ import com.buildledger.core.designsystem.component.BlScreen
 @Composable
 fun RestoreBlockedScreen(onRetry: () -> Unit) = BlScreen("BuildLedger") {
     BlEmptyState("error", "Finishing a restore", "Your data is safe, but the phone couldn't put it back in place yet. Free some storage and try again. " +
-        "Don't clear the app's data or uninstall it.", primaryAction = "Try again", onPrimary = onRetry)
+        "Don't clear the app's data or uninstall it.", primaryAction = "Try again", primaryIcon = "refresh", onPrimary = onRetry)
 }

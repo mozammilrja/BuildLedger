@@ -43,6 +43,7 @@ fun BlEmptyState(
     body: String,
     modifier: Modifier = Modifier,
     primaryAction: String? = null,
+    primaryIcon: String = "add",
     onPrimary: (() -> Unit)? = null,
     secondaryAction: String? = null,
     onSecondary: (() -> Unit)? = null,
@@ -54,7 +55,7 @@ fun BlEmptyState(
         }
         BlText(title, BlTheme.type.headlineSm, textAlign = TextAlign.Center)
         BlText(body, BlTheme.type.bodyMd, color = c.onSurfaceSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = BlSpace.lg))
-        if (primaryAction != null && onPrimary != null) BlButton(primaryAction, Modifier.fillMaxWidth(), icon = "add", onClick = onPrimary)
+        if (primaryAction != null && onPrimary != null) BlButton(primaryAction, Modifier.fillMaxWidth(), icon = primaryIcon, onClick = onPrimary)
         if (secondaryAction != null && onSecondary != null) BlButton(secondaryAction, Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY, onClick = onSecondary)
     }
 }

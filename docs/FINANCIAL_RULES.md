@@ -56,13 +56,19 @@ Implemented in `core/finance` (`FinancialEngine`, `ReconciliationDetector`, `Pay
 - Migration v4 → v5: each pre-v5 payment naming a worker (else a contractor) becomes exactly one allocation of its full
   amount (`migrated-<paymentId>`, idempotent); reversal entries get none.
 
-## Wages by person (2.1.0, screens 293 to 295; no change to the database)
+## Wages by person (2.1, screens 293 to 296; no change to the database)
 - **Remaining = wages earned − payments naming this person, for each work account on its own**, and only on accounts that pay by the day or hour. On work with an agreed price attendance is for reference; nothing is owed for it.
 - What one person was paid ahead on one work lowers neither what is owed to them for other work nor what others get. The total to pay is the sum of the remaining amounts only.
 - The statement (`WorkforceMath.statement`) lists days and payments by date, on one day the work before the money. Its last line always equals the balance (`position`), tested with random ledgers.
 - Paying a person (294) makes an ordinary payment of the work account that names the worker. What is more than the remaining amount becomes a separate advance, stored together with it or not at all. It asks first when the same amount
   was just recorded for the same person, when something is paid ahead, and when the account as a whole is overpaid by it, for example because earlier payments name nobody.
-- Payments without a name can't be taken off anybody's wages. They are shown with a way to allocate them, so that nobody is paid twice.
+- **A payment for wages that doesn't say who got it is taken off nobody's wages.** The versions before 2.0.0 recorded all of them like that, at best with a typed name. Every place that shows what remains says how much isn't counted yet,
+  and paying somebody asks first when the same amount is among it.
+- **Screen 296 puts it right:** one person gets what is still open of a payment. That appends to the payment's allocations; it creates no payment and no cost, and no total changes. It can be taken back, and the history keeps both.
+- **A typed name is only a suggestion** (`PayeeNames`): somebody with exactly this name, or the only one who can be meant; in doubt nobody. A person confirms it, one by one or all together. In the payment form (073) it is the same: the
+  line "Count it for …" is there before saving and can be switched off.
+- A payment that two phones gave to different people counts for more than was paid. It is listed with the others, to be put right on its own page.
+- Two equal payments within a week are a possible duplicate unless it is known that different people got them, whether that was said when paying or later.
 
 ## Sharma Residence reference (unit-tested)
 | Account | Cost | Paid | Result |

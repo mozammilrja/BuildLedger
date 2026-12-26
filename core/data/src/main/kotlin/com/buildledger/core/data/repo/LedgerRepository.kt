@@ -128,6 +128,7 @@ class LedgerRepository @Inject constructor(
     }
 
     private class Rollback(val outcome: Outcome<Long>) : RuntimeException()
+    private companion object { const val NOT_THERE_ANY_MORE = "No longer detected after ledger changes" }
 
     /**
      * Records [payment] and [advance] atomically (089 "record excess as advance"): both are saved or neither is.
@@ -202,13 +203,16 @@ class LedgerRepository @Inject constructor(
                 if (current == null) {
                     dao.insertIssue(ReconciliationIssueEntity(projectId = projectId, workAccountId = accountId, type = finding.type, amountPaise = finding.amount.paise,
                         description = finding.description, fingerprint = fingerprint, relatedPaymentIds = finding.paymentIds.joinToString(","), detectedAt = now))
-                } else if (current.amountPaise != finding.amount.paise && current.status == ReconciliationStatus.OPEN) {
-                    dao.updateIssue(current.copy(amountPaise = finding.amount.paise, description = finding.description, relatedPaymentIds = finding.paymentIds.joinToString(",")))
+                } else {
+                    val seen = current.copy(amountPaise = finding.amount.paise, description = finding.description, relatedPaymentIds = finding.paymentIds.joinToString(","))
+                    if (current.status == ReconciliationStatus.OPEN) { if (current.amountPaise != finding.amount.paise) dao.updateIssue(seen) }
+                    // Resolved by itself before, and there again. What a person decided stays decided.
+                    else if (current.status == ReconciliationStatus.RESOLVED && current.resolutionNote == NOT_THERE_ANY_MORE) dao.updateIssue(seen.copy(status = ReconciliationStatus.OPEN, detectedAt = now, resolvedAt = null, resolutionNote = ""))
                 }
             }
             // A finding that is no longer there is resolved automatically, with a note saying why: nothing is overpaid any more, or two equal payments turned out to be for two people.
             existing.filter { it.status == ReconciliationStatus.OPEN && findings.none { f2 -> f2.type == it.type && mark(f2) == it.fingerprint } }.forEach {
-                dao.updateIssue(it.copy(status = ReconciliationStatus.RESOLVED, resolvedAt = now, resolutionNote = "No longer detected after ledger changes"))
+                dao.updateIssue(it.copy(status = ReconciliationStatus.RESOLVED, resolvedAt = now, resolutionNote = NOT_THERE_ANY_MORE))
             }
         }
     }
