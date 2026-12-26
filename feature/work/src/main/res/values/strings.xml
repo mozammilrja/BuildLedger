@@ -99,7 +99,7 @@
     <string name="cat_gone">This category isn\'t here any more</string>
 
     <!-- 298: the entries behind one material, and 034 -->
-    <string name="cat_bill_transport">Transport on the bills</string>
+    <string name="cat_bill_transport">Transport and tax on the bills</string>
     <string name="cat_entry_bought">Bought for this work</string>
     <string name="cat_entry_store">Taken from the store</string>
     <string name="cat_entry_back">Back in the store</string>

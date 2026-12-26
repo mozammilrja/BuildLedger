@@ -52,8 +52,7 @@ interface MaterialDao {
     @Query("SELECT * FROM purchase_items") fun observeAllItems(): Flow<List<PurchaseItemEntity>>
     @Query("SELECT * FROM purchase_items WHERE materialId = :materialId") fun observeMaterialItems(materialId: Long): Flow<List<PurchaseItemEntity>>
     @Insert suspend fun insertItems(items: List<PurchaseItemEntity>): List<Long>
-    /** Replacing a bill's lines on edit; their stock movements go with them (FK cascade). */
-    @Query("DELETE FROM purchase_items WHERE purchaseId = :purchaseId") suspend fun deleteItems(purchaseId: Long)
+    @Query("DELETE FROM purchase_items WHERE id = :id") suspend fun deleteItem(id: Long)
     @Update suspend fun updateItem(i: PurchaseItemEntity)
 
     @Query("SELECT * FROM stock_movements WHERE materialId = :materialId ORDER BY epochDay DESC, id DESC") fun observeMovements(materialId: Long): Flow<List<StockMovementEntity>>
@@ -62,6 +61,8 @@ interface MaterialDao {
     @Query("SELECT * FROM stock_movements WHERE materialId = :materialId") suspend fun movements(materialId: Long): List<StockMovementEntity>
     @Query("SELECT s.* FROM stock_movements s WHERE s.workAccountId = :accountId ORDER BY s.epochDay DESC") fun observeAccountMovements(accountId: Long): Flow<List<StockMovementEntity>>
     @Insert suspend fun insertMovement(m: StockMovementEntity): Long
+    @Update suspend fun updateMovement(m: StockMovementEntity)
+    @Query("DELETE FROM stock_movements WHERE id = :id") suspend fun deleteMovement(id: Long)
     @Insert suspend fun insertMovements(m: List<StockMovementEntity>)
     @Query("DELETE FROM stock_movements WHERE purchaseItemId = :itemId") suspend fun deleteItemMovements(itemId: Long)
     /** Every stock entry a bill made: received, damaged, and used at once by the work it was bought for. */

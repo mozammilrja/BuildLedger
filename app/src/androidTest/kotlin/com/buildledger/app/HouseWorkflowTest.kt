@@ -125,6 +125,19 @@ class HouseWorkflowTest {
         assertEquals(a.on { engine.contents().toSortedMap() }, b.on { engine.contents().toSortedMap() })
     }
 
+    /** The same wrong bill, corrected on both phones before they have talked to each other: the owner is asked, and it is never counted twice. */
+    @Test fun aBillCorrectedOnTwoPhones_isAsked_neverDoubled() {
+        val (_, sync) = two(); fun Running.work() = one("SELECT id FROM work_accounts WHERE code = 'A'").toLong()
+        a.on { val p = seeder.seed(); val s = add("suppliers", "name" to "Gupta", "isActive" to 1L); val m = materials.saveMaterial(com.buildledger.core.database.entity.MaterialEntity(projectId = p, name = "Tiles", category = "Tiles", unit = "box", createdAt = 0, updatedAt = 0)).ok()
+            materials.savePurchase(com.buildledger.core.database.entity.PurchaseEntity(projectId = p, supplierId = s, billNumber = "9", epochDay = today, createdAt = 0, updatedAt = 0), listOf(com.buildledger.core.database.entity.PurchaseItemEntity(purchaseId = 0, materialId = m, quantity = d("10"), ratePaise = 900_000)), usedOn = work()).ok() }; sync(a); sync(b)
+        fun correct(ph: TestPhone, quantity: String, rate: Long) = ph.on { val id = one("SELECT id FROM purchases").toLong(); val i = db.materialDao().items(id).single(); materials.correctPurchase(db.materialDao().purchase(id)!!, listOf(i.copy(quantity = d(quantity), receivedQuantity = d(quantity), ratePaise = rate * 100)), listOf(work())).ok() }
+        val state = "SELECT (SELECT COUNT(*) || ':' || MAX(quantity) || ':' || MAX(ratePaise) FROM purchase_items), (SELECT GROUP_CONCAT(type || ' ' || quantity) FROM (SELECT * FROM stock_movements ORDER BY type))"
+        correct(a, "8", 900); correct(b, "9", 850); sync(a); assertTrue("asked", sync(b).conflicts > 0); b.on { assertEquals("until it is decided, what was entered here", "1:9:85000|IN_PURCHASE 9,OUT_CONSUMPTION 9", one(state)) }
+        repeat(6) { listOf(b, a).forEach { x -> x.on { query("SELECT id FROM sync_conflicts WHERE resolvedAt IS NULL").forEach { c -> assertEquals(null, this.sync.resolve(c.toLong(), if (x === b) com.buildledger.core.data.sync.Decision.OTHER_PHONE else com.buildledger.core.data.sync.Decision.THIS_PHONE)) } } }; sync(b); sync(a) }
+        listOf(a, b).forEach { x -> x.on { assertEquals(x.name, "1:8:90000|IN_PURCHASE 8,OUT_CONSUMPTION 8", one(state)); assertEquals("0", one("SELECT COUNT(*) FROM sync_conflicts WHERE resolvedAt IS NULL")); assertEquals(SHARMA[0] + rs(7_200), now(one("SELECT id FROM projects").toLong()).finance.summary.totalCost) } }
+        assertEquals(a.on { engine.contents().toSortedMap() }, b.on { engine.contents().toSortedMap() })
+    }
+
     /** The two decisions differ (another kind of work, and another account made meanwhile): still one account, and the owner is asked which version is right. */
     @Test fun offersAcceptedDifferently_areAsked_neverDoubled() {
         val (_, sync) = two(); a.on { val p = seeder.seed(); house.saveQuotation(q(p, "Anil"), listOf(i("Wall", "1000", 12))).ok() }; sync(a); sync(b)

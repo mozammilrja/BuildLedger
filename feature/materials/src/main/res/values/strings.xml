@@ -7,6 +7,12 @@
     <!-- 179: the day and the number of the bill -->
     <string name="mat_day">Bought on</string>
     <string name="mat_number">Bill number</string>
+    <string name="mat_transport">Transport, tax and other (₹)</string>
+    <string name="mat_paid">Paid already</string>
+    <string name="mat_paid_off">It is added to what you owe the supplier.</string>
+    <string name="mat_paid_on">%1$s is recorded as paid to the supplier too, on the same day.</string>
+    <string name="mat_paid_on_plain">The payment to the supplier is recorded too, on the same day.</string>
+    <string name="mat_paid_how">Paid by</string>
     <string name="mat_log_hint">Tap a purchase to correct it, or something used to put it back.</string>
 
     <string name="mat_on_bill">On the bill %1$s of %2$s, %3$s</string>
@@ -30,7 +36,9 @@
     <string name="buy_lines">What was bought</string>
     <string name="buy_line">%1$s %2$s at %3$s</string>
     <string name="buy_damaged">%1$s %2$s of it arrived damaged</string>
-    <string name="buy_transport">Transport</string>
+    <string name="buy_transport">Transport, tax and other</string>
+    <string name="buy_transport_field">Transport, tax and other (₹)</string>
+    <string name="buy_wrong_transport">Enter the amount for transport, or leave it empty</string>
     <string name="buy_total">Total of the bill</string>
     <string name="buy_more">Another material on this bill</string>
     <string name="buy_more_hint">Same supplier, day and number</string>
@@ -57,7 +65,7 @@
     <string name="buy_save">Save correction</string>
     <string name="buy_back">Take back</string>
     <string name="buy_back_ask">Take this purchase back?</string>
-    <string name="buy_back_body">For a purchase that was recorded by mistake. %1$s is no cost any more and isn\'t owed to %2$s, and the material leaves the stock. The purchase stays in the list as cancelled.</string>
+    <string name="buy_back_body">For a purchase that was recorded by mistake. %1$s is no cost any more and isn\'t owed to %2$s, and the material leaves the stock. It stays in the list as cancelled. What you paid the supplier stays recorded; if that is wrong too, open the payment on the supplier\'s page.</string>
     <string name="buy_back_order_ask">Take this order back?</string>
     <string name="buy_back_order_body">For an order that won\'t be delivered. It stays in the list as cancelled.</string>
 </resources>

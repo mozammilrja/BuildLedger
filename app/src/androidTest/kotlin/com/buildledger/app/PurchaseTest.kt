@@ -22,6 +22,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.buildledger.core.data.repo.FinanceRepository
 import com.buildledger.core.database.BuildLedgerDatabase
 import com.buildledger.core.model.Money
+import com.buildledger.core.navigation.S179RecordMaterialPurchase
 import com.buildledger.core.navigation.S182StockMovementLog
 import com.buildledger.core.navigation.S184SupplierDetail
 import com.buildledger.core.navigation.S187PurchaseOrders
@@ -85,6 +86,16 @@ class PurchaseTest {
             press("Wall tiles 300×450"); press("Bought for this work"); see("₹18,600"); press("Take back"); see("Take this purchase back?"); press("Take back"); see("It is no cost, no debt and no stock"); gone("Correct"); press("Back"); find("₹27,120"); find("Tile adhesive 20 kg"); gone("Wall tiles 300×450")
         }
         assertEquals("each change once, and what went back into the store is still paid for", before - Money.rupees(4_400 + 18_600), cost())
+    }
+
+    /** Bought for a work and paid at the counter, with transport on the bill: it counts for the work, and nothing more is owed. */
+    @Test fun paidAtTheCounter_withTransport() {
+        fun owed() = runBlocking { finance.observeFinance(project).first().summary.grossDues }
+        val before = cost(); val due = owed()
+        open(S179RecordMaterialPurchase::class).use {
+            see("Used for Account D"); type("Quantity", "10"); type("Rate (₹)", "400"); type("Transport, tax and other (₹)", "250"); see("It is added to what you owe the supplier"); press("Paid already"); see("₹4,250 is recorded as paid to the supplier too"); choose("Paid by", "UPI"); press("Save Purchase (₹4,250)"); gone("Record purchase") }
+        assertEquals(before + Money.rupees(4_250) to due, cost() to owed())
+        open(S298WorkCategory::class, "{\"categoryId\":${db.openHelper.readableDatabase.query("SELECT categoryId FROM work_accounts WHERE projectId = $project AND code = 'D'").use { it.moveToFirst(); it.getLong(0) }}}").use { find("Transport and tax on the bills"); see("₹250") }
     }
 
     /** One paper bill with two materials, and an order with two that comes in part. */

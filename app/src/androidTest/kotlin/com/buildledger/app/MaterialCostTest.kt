@@ -93,6 +93,21 @@ class MaterialCostTest {
         assertEquals("another bill of this supplier has the number", true, bill(1, 5, number = "7").let { materials.correctPurchase(db.materialDao().purchase(id)!!.copy(billNumber = "7"), db.materialDao().items(id), listOf(work)) is Outcome.Invalid }); assertEquals("nothing of a refused correction stays", "8", usedOn(work))
     }
 
+    /** Paid at the counter: the bill with its transport and the payment, together and once. Nothing is owed. */
+    @Test fun paidAtOnce_isBillAndPayment_onceAndTogether(): Unit = runBlocking {
+        val time = SystemTimeSource(); val buying = com.buildledger.core.data.repo.Buying(db, materials, com.buildledger.core.data.repo.LedgerRepository(db, db.ledgerDao(), finance, Recorder(db.siteDao(), time), time)); val before = projectCost(); suspend fun due() = finance.observeFinance(project).first().supplier(supplier)!!
+        fun line(quantity: Int) = PurchaseItemEntity(purchaseId = 0, materialId = cement, quantity = BigDecimal(quantity), ratePaise = 90_000)
+        fun new(day: Long, number: String) = PurchaseEntity(projectId = project, supplierId = supplier, billNumber = number, epochDay = day, transportPaise = 25_000, createdAt = 0, updatedAt = 0)
+        val id = List(2) { (buying.buy(new(today - 3, "C-1"), line(10), null, com.buildledger.core.model.PaymentMode.CASH, "counter") as Outcome.Success).value }.distinct().single(); assertEquals(before + Money.rupees(9_250), projectCost()); due().let { assertEquals(Money.rupees(9_250) to Money.ZERO, it.totalPaid to it.outstanding) }
+        db.ledgerDao().observeSupplierPayments(supplier).first().single().let { assertEquals(listOf(925_000L, today - 3, "C-1"), listOf(it.amountPaise, it.epochDay, it.reference)) }
+        // The next material on the same bill, paid too; then one that is owed.
+        assertTrue(buying.buy(new(today, ""), line(1), null, com.buildledger.core.model.PaymentMode.UPI, "second", bill = id) is Outcome.Success); due().let { assertEquals(Money.rupees(10_150) to Money.ZERO, it.totalPaid to it.outstanding) }; assertTrue(buying.buy(new(today, "C-2"), line(1), null, null, "third") is Outcome.Success); assertEquals(Money.rupees(1_150), due().outstanding)
+        // Refused as a whole: no bill, no payment.
+        assertTrue(buying.buy(new(today + 1, "C-3"), line(1), null, com.buildledger.core.model.PaymentMode.CASH, "tomorrow") is Outcome.Invalid); assertTrue(buying.buy(new(today, "C-1"), line(1), null, com.buildledger.core.model.PaymentMode.CASH, "again") is Outcome.Invalid); assertEquals(2, db.ledgerDao().observeSupplierPayments(supplier).first().size); assertEquals(Money.rupees(1_150), due().outstanding)
+        // Taken back: the money that was paid is still paid, and shown as paid ahead.
+        assertTrue(materials.takeBackPurchase(id) is Outcome.Success); due().let { assertEquals(Money.rupees(1_150) to Money.rupees(10_150), it.totalCost to it.totalPaid) }
+    }
+
     /** A paper bill with several materials: one number, one supplier, each line for its own work. */
     @Test fun aBillWithSeveralMaterials_eachForItsWork(): Unit = runBlocking {
         val work = work(); val before = projectCost(); val sand = (materials.saveMaterial(MaterialEntity(projectId = project, name = "Sand", category = "Sand", unit = "cu ft", createdAt = 0, updatedAt = 0)) as Outcome.Success).value; val id = bill(10, 900, work, "T-1"); fun line(rate: Long) = PurchaseItemEntity(purchaseId = 0, materialId = sand, quantity = BigDecimal(50), ratePaise = rate * 100)

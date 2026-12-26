@@ -9,7 +9,8 @@ The first public version of BuildLedger 2. Same key, installs over 2.0.0, 2.0.1 
   a work ticks the people who work on it.
 - **A purchase can be corrected or taken back.** Until now a wrong quantity or price stayed for ever, and every purchase got the day it was typed in. Each purchase and order has a page now, opened from the work, the supplier, the orders, the
   stock log or the search. Supplier, stock, work and totals follow at once; what it was before stays in the history.
-- **A bill can have several materials,** each for its own work: "Another material on this bill".
+- **A bill can have several materials,** each for its own work: "Another material on this bill". Transport and tax on it have a field.
+- **Paid at the counter:** "Paid already" records the payment to the supplier together with the purchase, so nothing is shown as owed.
 - **An order with several materials, as an accepted offer makes it, could never be delivered.** Now every material has its own quantity on delivery, also when only a part comes.
 - **Material left over goes back into the store** and no longer counts for the work.
 - **Walls in the tile list were as large as the floor.** A wall is now all four walls of the room × the tiled height, and skirting the way round it. Entries saved earlier stay as they are; open them to correct them.

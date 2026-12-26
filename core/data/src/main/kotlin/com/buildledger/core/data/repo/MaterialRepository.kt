@@ -142,8 +142,8 @@ class MaterialRepository @Inject constructor(
     }
 
     /**
-     * Corrects a recorded bill or order: quantities, prices, supplier, day, number, and for every line the work it was bought for ([usedOn], null = into the store). The lines and their
-     * stock entries are replaced, so nothing counts twice; what it was before is kept in the history.
+     * Corrects a recorded bill or order: quantities, prices, supplier, day, number, and for every line the work it was bought for ([usedOn], null = into the store). Its stock entries
+     * follow, so nothing counts twice; what it was before is kept in the history.
      */
     suspend fun correctPurchase(p: PurchaseEntity, items: List<PurchaseItemEntity>, usedOn: List<Long?>): Outcome<Long> =
         if (dao.purchase(p.id)?.status.let { it == null || it == PurchaseStatus.CANCELLED }) Outcome.Invalid("bill", "This purchase can't be corrected any more") else recordPurchase(p, items, usedOn)
@@ -193,17 +193,20 @@ class MaterialRepository @Inject constructor(
                 val works = if (p.id == 0L) emptyList() else (uses(p.id).values + usedOn).filterNotNull().distinct()
                 val touched = if (p.id == 0L) emptyList() else (oldItems + items).map { it.materialId }.distinct(); val stockBefore = touched.associateWith { stock(it) }; val usedBefore = touched.flatMap { m -> works.map { m to it } }.associateWith { (m, w) -> used(m, w) }
                 val id = if (p.id == 0L) dao.insertPurchase(p.copy(createdAt = now, updatedAt = now)) else { dao.updatePurchase(p.copy(updatedAt = now)); p.id }
-                // Editing replaces the lines (and their stock movements) — never adds a second copy of the bill.
-                if (p.id != 0L) { dao.items(id).forEach { dao.deleteItemMovements(it.id) }; dao.deleteItems(id) }
-                val ids = dao.insertItems(items.map { it.copy(id = 0, purchaseId = id) })
-                if (counts) {
-                    items.forEachIndexed { n, i -> val itemId = ids[n]; val work = usedOn.getOrNull(n)
-                        if (i.receivedQuantity.signum() > 0) dao.insertMovement(StockMovementEntity(materialId = i.materialId, type = StockMovementType.IN_PURCHASE, quantity = i.receivedQuantity, epochDay = p.epochDay, purchaseItemId = itemId, notes = p.billNumber?.let { "Bill $it" }.orEmpty(), createdAt = now))
-                        if (i.damagedQuantity.signum() > 0) dao.insertMovement(StockMovementEntity(materialId = i.materialId, type = StockMovementType.OUT_DAMAGED, quantity = i.damagedQuantity, epochDay = p.epochDay, purchaseItemId = itemId, notes = "Damaged on delivery", createdAt = now))
-                        val whole = i.receivedQuantity - i.damagedQuantity
-                        // Belongs to the line: whoever corrects or takes back the bill changes this use with it.
-                        if (work != null && whole.signum() > 0) dao.insertMovement(StockMovementEntity(materialId = i.materialId, type = StockMovementType.OUT_CONSUMPTION, quantity = whole, epochDay = p.epochDay, purchaseItemId = itemId, workAccountId = work, notes = "Bought for this work", createdAt = now))
+                // A correction changes the lines and stock entries that are there. If it replaced them, two phones correcting the same bill would leave both versions, counted twice.
+                val ids = if (p.id == 0L) dao.insertItems(items.map { it.copy(id = 0, purchaseId = id) }) else {
+                    val kept = items.map { it.id }.toSet(); oldItems.filter { it.id !in kept }.forEach { dao.deleteItemMovements(it.id); dao.deleteItem(it.id) }
+                    items.map { i -> val was = oldItems.firstOrNull { it.id == i.id }; val now = i.copy(purchaseId = id); if (was == null) dao.insertItems(listOf(now.copy(id = 0))).single() else { if (now != was) dao.updateItem(now); was.id } } }
+                val there = dao.movementsOfPurchase(id).groupBy { it.purchaseItemId to it.type }
+                items.forEachIndexed { n, i -> val itemId = ids[n]; val work = usedOn.getOrNull(n)
+                    suspend fun entry(type: StockMovementType, quantity: BigDecimal, on: Long?, note: String) {
+                        val old = there[itemId to type].orEmpty(); val m = old.firstOrNull(); if (!counts || quantity.signum() <= 0) { old.forEach { dao.deleteMovement(it.id) }; return }
+                        if (m == null) dao.insertMovement(StockMovementEntity(materialId = i.materialId, type = type, quantity = quantity, epochDay = p.epochDay, purchaseItemId = itemId, workAccountId = on, notes = note, createdAt = now))
+                        else m.copy(materialId = i.materialId, quantity = quantity, epochDay = p.epochDay, workAccountId = on, notes = note).let { if (it != m) dao.updateMovement(it) }
                     }
+                    entry(StockMovementType.IN_PURCHASE, i.receivedQuantity, null, p.billNumber?.let { "Bill $it" }.orEmpty()); entry(StockMovementType.OUT_DAMAGED, i.damagedQuantity, null, "Damaged on delivery")
+                    // Belongs to the line: whoever corrects or takes back the bill changes this use with it.
+                    entry(StockMovementType.OUT_CONSUMPTION, if (work == null) BigDecimal.ZERO else i.receivedQuantity - i.damagedQuantity, work, "Bought for this work")
                 }
                 // Nobody can have used more than there was. What was wrong before this correction may stay, but not get worse.
                 for (m in touched) { val left = stock(m); val name = dao.material(m)?.let { "${it.unit} ${it.name}" }.orEmpty()

@@ -158,9 +158,9 @@ class OnceOnlyTest {
             main { f.save() }; until("stored") { f.state.value.savedId > 0 }; val late = form(SavedStateHandle(old)); until("the questions are over") { late.state.value.step == GuideStep.SAVED && late.state.value.savedId == f.state.value.savedId }
         }
         SavedStateHandle(mapOf("materialId" to id(S178MaterialDetail::class, "materialId"))).let { h ->
-            fun form(h: SavedStateHandle) = main { RecordPurchaseViewModel(h, projects, materials, time) }
-            val f = form(h); look(f.state) { it.loaded && it.projectId > 0 && it.suppliers.isNotEmpty() }; val old = kept(h); val n = count("purchases"); var r: Outcome<Long>? = null
-            main { f.save(id(S178MaterialDetail::class, "materialId"), null, BigDecimal.ONE, Money.rupees(10), f.state.value.suppliers.first().id, "") { r = it } }; until("bought") { r != null }; assertEquals("$r", n + 1, count("purchases"))
+            fun form(h: SavedStateHandle) = main { RecordPurchaseViewModel(h, projects, materials, com.buildledger.core.data.repo.Buying(db, materials, ledger), time) }
+            val f = form(h); look(f.state) { it.loaded && it.projectId > 0 && it.suppliers.isNotEmpty() }; val old = kept(h); val n = count("purchases"); val pays = count("payments"); var r: Outcome<Long>? = null
+            main { f.save(id(S178MaterialDetail::class, "materialId"), null, BigDecimal.ONE, Money.rupees(10), f.state.value.suppliers.first().id, "", paid = com.buildledger.core.model.PaymentMode.CASH) { r = it } }; until("bought") { r != null }; assertEquals("$r", n + 1, count("purchases")); assertEquals("and paid at once", pays + 1, count("payments"))
             assertEquals(true, runBlocking { form(SavedStateHandle(old)).recorded() }); assertEquals(false, runBlocking { form(SavedStateHandle(mapOf("materialId" to 0L))).recorded() })
         }
     }

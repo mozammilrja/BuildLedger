@@ -242,7 +242,7 @@ class SampleHouse @Inject constructor(
             // A payment is for a work or for a supplier, not both; and this one is the day without attendance.
             "S073" to mapOf("supplierId" to ""), "S089" to mapOf("supplierId" to ""), "S069" to mapOf("epochDay" to ""),
             // A worker's page opens with the work where most is owed to them, not with the plastering, which has an agreed price.
-            "S293" to mapOf("accountId" to ""), "S294" to mapOf("accountId" to ""), "S296" to mapOf("accountId" to ""), "S298" to mapOf("categoryId" to "tiles"), "S299" to mapOf("purchaseId" to "bought"))[screen].orEmpty(); val d = route.serializer().descriptor
+            "S293" to mapOf("accountId" to ""), "S294" to mapOf("accountId" to ""), "S296" to mapOf("accountId" to ""), "S298" to mapOf("categoryId" to "tiles"), "S299" to mapOf("purchaseId" to "bought"), "S179" to mapOf("purchaseId" to ""))[screen].orEmpty(); val d = route.serializer().descriptor
         return (0 until d.elementsCount).mapNotNull { i -> val n = d.getElementName(i); val id = ids[special[n] ?: n]
             when { d.getElementDescriptor(i).kind == PrimitiveKind.STRING -> when { n == "subject" && screen == "S282" -> "\"$n\":\"Painting\""; n == "reportKey" -> "\"$n\":\"project_summary\""; d.isElementOptional(i) -> null; else -> "\"$n\":\"x\"" }
                 id != null -> "\"$n\":$id"; d.isElementOptional(i) -> null; else -> "\"$n\":1" } }.joinToString(",", "{", "}")
