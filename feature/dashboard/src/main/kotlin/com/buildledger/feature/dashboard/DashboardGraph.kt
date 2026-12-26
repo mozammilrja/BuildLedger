@@ -208,7 +208,7 @@ fun HomeDashboard(nav: NavController, vm: DashboardViewModel = hiltViewModel()) 
         // Header: project selector (opens switcher 008) + quick add (009).
         Column {
             Row(Modifier.fillMaxWidth().padding(horizontal = BlSpace.page, vertical = BlSpace.md), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(BlRadius.sm)).blClickable { nav.navigate(S008ProjectSwitcher) }, verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Row(Modifier.widthIn(max = BlWindow.DIALOG).fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(BlRadius.sm)).blClickable { nav.navigate(S008ProjectSwitcher) }, verticalAlignment = Alignment.CenterVertically) {
                     if (s.cover != null) LocalImage(s.cover?.thumbnailPath ?: s.cover?.relativePath, project.name, Modifier.size(40.dp).clip(RoundedCornerShape(BlRadius.sm)).border(1.dp, c.border, RoundedCornerShape(BlRadius.sm)))
                     else Box(Modifier.size(40.dp).clip(RoundedCornerShape(BlRadius.sm)).background(c.surfaceElevated), contentAlignment = Alignment.Center) { BlIcon("house", tint = c.onSurfaceSecondary) }
                     Spacer(Modifier.width(BlSpace.md))
@@ -219,7 +219,7 @@ fun HomeDashboard(nav: NavController, vm: DashboardViewModel = hiltViewModel()) 
                         }
                         BlText(listOf(project.location, project.status.label).filter { it.isNotBlank() }.joinToString(" · "), BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 1)
                     }
-                }
+                } }
                 BlIconButton("add", "Quick add", primary = true) { nav.navigate(S009GlobalQuickAddMenu) }
             }
             BlDivider()
@@ -250,9 +250,11 @@ fun HomeDashboard(nav: NavController, vm: DashboardViewModel = hiltViewModel()) 
                     Triple("inventory_2", "Material", S177AllMaterialsCatalog), Triple("edit_note", "Work log", S197StageProgressTracker),
                     Triple("photo_camera", "Camera", S207SitePhotosGallery), Triple("add_business", "New work", S027WorkCategoryGrid),
                 )
-                actions.chunked(4).forEach { row ->
+                val across = BlWindow.columns(4, 58.dp)
+                actions.chunked(across).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
                         row.forEachIndexed { i, (icon, label, route) -> BlActionTile(icon, label, Modifier.weight(1f), accent = icon == "how_to_reg") { nav.navigate(route) } }
+                        repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
@@ -353,7 +355,7 @@ fun QuickAddMenu(nav: NavController, vm: DashboardViewModel = hiltViewModel()) {
     Box(Modifier.fillMaxSize()) {
         BlScrim { nav.popBackStack() }
         Column(Modifier.align(Alignment.BottomCenter).widthIn(max = BlWindow.READING).fillMaxWidth().clip(RoundedCornerShape(topStart = BlRadius.xl, topEnd = BlRadius.xl))
-            .background(c.surfaceElevated).blConsumeTaps().windowInsetsPadding(WindowInsets.navigationBars).padding(BlSpace.page),
+            .background(c.surfaceElevated).blConsumeTaps().windowInsetsPadding(WindowInsets.navigationBars).verticalScroll(rememberScrollState()).padding(BlSpace.page),
             verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -369,7 +371,8 @@ fun QuickAddMenu(nav: NavController, vm: DashboardViewModel = hiltViewModel()) {
                 Triple("add_business", "Add work", S027WorkCategoryGrid), Triple("photo_camera", "Add photo", S207SitePhotosGallery),
                 Triple("document_scanner", "Import data", S221SmartImportOfflineOcr),
             )
-            items.chunked(3).forEach { row ->
+            val across = BlWindow.columns(3, 78.dp)
+            items.chunked(across).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
                     row.forEach { (icon, label, route) ->
                         BlActionTile(icon, label, Modifier.weight(1f), accent = icon == "how_to_reg") {
@@ -377,6 +380,7 @@ fun QuickAddMenu(nav: NavController, vm: DashboardViewModel = hiltViewModel()) {
                             else nav.navigate(route) { popUpTo<S009GlobalQuickAddMenu> { inclusive = true } }
                         }
                     }
+                    repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

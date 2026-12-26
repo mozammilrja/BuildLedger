@@ -256,7 +256,7 @@ fun TilesHubScreen(nav: NavController, vm: TilesViewModel = hiltViewModel()) {
             Triple("border_bottom", "Skirting" to "4-inch perimeter", S159SkirtingTileCalculator()), Triple("format_color_fill", "Adhesive & Grout" to "20kg bags & epoxy", S162TileAdhesiveGrout()),
             Triple("texture", "Granite & Marble" to "Counter & molding", S163GraniteMarble()), Triple("view_day", "Wooden / SPC" to "Planks & underlay", S164WoodenLaminateFloor()),
         )
-        tiles.chunked(2).forEach { row ->
+        tiles.chunked(com.buildledger.core.designsystem.component.BlWindow.columns(2, 128.dp)).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
                 row.forEach { (icon, t, route) ->
                     BlCard(Modifier.weight(1f), onClick = { nav.navigate(route) }, padding = PaddingValues(BlSpace.md), verticalSpacing = 4.dp) {

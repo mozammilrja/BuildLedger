@@ -104,7 +104,7 @@ fun AttendanceCalendarScreen(nav: NavController, workerId: Long, vm: WorkforceVi
                 CalendarDay(d.dayOfMonth, mark.symbol, when (mark) { DayMark.FULL -> BadgeTone.SUCCESS; DayMark.PARTIAL -> BadgeTone.WARNING; DayMark.ABSENT -> BadgeTone.ERROR; DayMark.NONE -> BadgeTone.NEUTRAL },
                     isToday = d.toEpochDay() == selected, says = IndianFormat.date(d.toEpochDay()) + when (mark) { DayMark.FULL -> ", full day"; DayMark.PARTIAL -> ", part of the day"; DayMark.ABSENT -> ", absent"; DayMark.NONE -> "" })
             }, onDay = { dom -> month.atDay(dom).takeIf { !it.isAfter(vm.today) }?.let { selected = it.toEpochDay() } })
-            Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.md)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(BlSpace.md), verticalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
                 BlLegend(c.success, "P Full"); BlLegend(c.warning, "½ Part / hourly"); BlLegend(c.primary, "A Absent")
             }
         }

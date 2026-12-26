@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,7 +28,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
@@ -36,6 +39,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +59,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.sp
 import com.buildledger.core.designsystem.BlRadius
 import com.buildledger.core.designsystem.BlSpace
@@ -120,10 +128,10 @@ fun BlTextField(
         FieldStyle.MONO -> BlTheme.type.monoMd
         FieldStyle.DISPLAY -> BlTheme.type.displayMdMobile
     }.copy(color = if (enabled) c.onSurface else c.onSurfaceSecondary)
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
+    Column(Modifier.widthIn(max = BlWindow.READING).then(modifier).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
         if (label != null) BlFieldLabel(label, required)
         FieldBox(error, focused, if (style == FieldStyle.DISPLAY) 56.dp else if (singleLine) 48.dp else 96.dp) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = BlSpace.lg, vertical = if (singleLine) 0.dp else BlSpace.md), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = if (BlWindow.tight) BlSpace.sm else BlSpace.lg, vertical = if (singleLine) 0.dp else BlSpace.md), verticalAlignment = Alignment.CenterVertically) {
                 if (leadingIcon != null) { BlIcon(leadingIcon, size = 18.dp, tint = c.onSurfaceSecondary); Spacer(Modifier.width(BlSpace.sm)) }
                 Box(Modifier.weight(1f)) {
                     if (value.isEmpty() && placeholder.isNotEmpty()) BlText(placeholder, textStyle, color = if (placeholderInUse) c.onSurface else c.onSurfaceMuted, maxLines = if (singleLine) 1 else 4)
@@ -171,7 +179,7 @@ fun BlPickerField(
         FieldBox(error, false, 48.dp, Modifier.clip(RoundedCornerShape(BlRadius.default)).blClickable(role = Role.DropdownList, onClick = onClick)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = BlSpace.md), verticalAlignment = Alignment.CenterVertically) {
                 BlText(value.ifEmpty { placeholder }, if (mono) BlTheme.type.monoMd else BlTheme.type.bodyMd, Modifier.weight(1f),
-                    color = if (value.isEmpty()) c.onSurfaceMuted else c.onSurface, maxLines = 1)
+                    color = if (value.isEmpty()) c.onSurfaceMuted else c.onSurface, maxLines = 1, whole = true)
                 BlIcon(trailingIcon, size = 18.dp, tint = c.onSurfaceSecondary)
             }
         }
@@ -233,25 +241,32 @@ fun BlDateField(
     var open by remember { mutableStateOf(false) }
     BlPickerField(date?.format(DMY) ?: "", modifier, label, placeholder, required, error, trailingIcon = "calendar_month", mono = true) { open = true }
     if (open && !LocalAppLocked.current) {
+        // A whole month needs height. On a phone on its side the date is typed instead.
+        val low = BlWindow.low
         val state = rememberDatePickerState(
             initialSelectedDateMillis = (date ?: LocalDate.now()).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+            initialDisplayMode = if (low) DisplayMode.Input else DisplayMode.Picker,
             selectableDates = object : androidx.compose.material3.SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long): Boolean =
                     maxDate == null || Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate() <= maxDate
             },
         )
-        DatePickerDialog(
-            onDismissRequest = { open = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { onDate(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
-                    open = false
-                }) { BlText("Select", BlTheme.type.labelLg, color = BlTheme.colors.primary) }
-            },
-            dismissButton = { TextButton(onClick = { open = false }) { BlText("Cancel", BlTheme.type.labelLg) } },
-        ) { DatePicker(state) }
+        LaunchedEffect(low) { if (low) state.displayMode = DisplayMode.Input }
+        val select = { state.selectedDateMillis?.let { onDate(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }; open = false }
+        val yes = @Composable { TextButton(onClick = select) { BlText("Select", BlTheme.type.labelLg, color = BlTheme.colors.primary) } }; val no = @Composable { TextButton(onClick = { open = false }) { BlText("Cancel", BlTheme.type.labelLg) } }
+        if (BlWindow.width >= CALENDAR) DatePickerDialog(onDismissRequest = { open = false }, confirmButton = yes, dismissButton = no) { DatePicker(state, showModeToggle = !low) }
+        // Android's calendar is 360 dp wide whatever the screen. On a narrower one, the smallest phones and a closed foldable, it is drawn a little smaller, so that its buttons stay inside.
+        else { val part = BlWindow.width / CALENDAR; Dialog(onDismissRequest = { open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density * part, density.fontScale)) {
+                Column(Modifier.width(360.dp).clip(DatePickerDefaults.shape).background(DatePickerDefaults.colors().containerColor).verticalScroll(rememberScrollState())) {
+                    DatePicker(state, showModeToggle = !low); Row(Modifier.align(Alignment.End).padding(bottom = 8.dp, end = 6.dp)) { no(); yes() } }
+            }
+        } }
     }
 }
+
+private val CALENDAR = 368.dp
 
 /** Settings-style row with a switch (screens 251–255). */
 @Composable
@@ -286,7 +301,7 @@ fun BlNavRow(title: String, modifier: Modifier = Modifier, icon: String? = null,
             BlText(title, BlTheme.type.titleSm.copy(fontSize = 14.sp), color = if (danger) c.primary else c.onSurface)
             if (subtitle != null) BlText(subtitle, BlTheme.type.bodySm, color = c.onSurfaceSecondary)
         }
-        if (value != null) { BlText(value, BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1); Spacer(Modifier.width(BlSpace.xs)) }
+        if (value != null) { BlText(value, BlTheme.type.monoSm, Modifier.blAtMost(0.6f), color = c.onSurfaceSecondary, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.End); Spacer(Modifier.width(BlSpace.xs)) }
         BlIcon("chevron_right", size = 18.dp, tint = c.onSurfaceSecondary)
     }
 }

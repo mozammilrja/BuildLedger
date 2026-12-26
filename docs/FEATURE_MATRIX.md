@@ -16,7 +16,7 @@
 | 9 | Quality | 11 checklists, own points, inspections, approvals, snags with corrective action, incidents, curing | Own checklist templates |
 | 10 | Tools | 50 calculators, EMI, rough house cost, own formulas, offline bill scan with tax and lines (needs no Google services), CSV and text import, voice entry on the phone | Voice entry with real speech |
 | 11 | Maintenance, warranty | Warranties, recurring maintenance with history, daily notice, handover per work | |
-| 12 | Interface | Light, dark, system, high contrast; Simple and Advanced Mode; text to 150 %; less movement; screen reader names; side menu, two columns and card rows for tablets and landscape | About 900 older texts are in code; most older screens use one centred column on tablets |
+| 12 | Interface | Light, dark, system, high contrast; Simple and Advanced Mode; text to 150 % on top of Android's own size; every page checked on 17 kinds of displays; less movement; screen reader names; side menu, two columns and card rows for tablets and landscape | About 900 older texts are in code; most older screens use one centred column on tablets |
 | 13 | Screens | 300 routes: 261 of the design and 39 added, all registered and opened in tests | |
 | 14 | Reports | 20 reports; PDF, Excel, CSV, JSON, text, PNG, JPEG | |
 | 15 | Open source | GPL-3.0-or-later with a permission for the Google libraries, contributor files, CI, clean export, original icon | Build without ML Kit (F-Droid) |

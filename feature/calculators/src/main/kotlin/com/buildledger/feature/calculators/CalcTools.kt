@@ -337,7 +337,7 @@ private fun StatTile(icon: String, count: Int, label: String, modifier: Modifier
 @Composable
 private fun HubGroup(title: String, tiles: List<HubTile>, nav: NavController) {
     BlText(title, BlTheme.type.titleSm, color = BlTheme.colors.onSurfaceSecondary)
-    tiles.chunked(2).forEach { row ->
+    tiles.chunked(com.buildledger.core.designsystem.component.BlWindow.columns(2, 128.dp)).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
             row.forEach { t ->
                 BlCard(Modifier.weight(1f), onClick = {

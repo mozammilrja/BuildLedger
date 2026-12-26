@@ -67,6 +67,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -270,7 +271,7 @@ class SettleViewModel @Inject constructor(
 
     /** Records a payment of exactly the engine's outstanding amount, read at the moment of saving. */
     fun settle(onSaved: (Long) -> Unit) = viewModelScope.launch {
-        val s = state.value
+        val s = state.first { it.loaded }
         val a = s.account(accountId) ?: return@launch
         val due = s.summary(accountId)?.outstanding ?: Money.ZERO
         if (!due.isPositive) { error.value = "Nothing is due on this account"; return@launch }

@@ -266,8 +266,9 @@ private fun LedgerRow(label: String, s: AccountSummary, onClick: (() -> Unit)?) 
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).then(if (onClick != null) Modifier.blClickable(onClick = onClick) else Modifier).padding(vertical = BlSpace.sm),
         verticalAlignment = Alignment.CenterVertically) {
         BlText(label, BlTheme.type.bodySm, Modifier.weight(1f).padding(end = BlSpace.sm), maxLines = 2)
-        BlText("${s.totalCost.inr()} · ", BlTheme.type.monoSm, maxLines = 1)
-        BlText(tail, BlTheme.type.monoSm, color = color, maxLines = 1)
+        // On small phones and with large text the two amounts stand below each other, so that the name keeps its room.
+        if (com.buildledger.core.designsystem.component.BlWindow.tight) Column(horizontalAlignment = Alignment.End) { BlText(s.totalCost.inr(), BlTheme.type.monoSm, maxLines = 1); BlText(tail, BlTheme.type.monoSm, color = color, maxLines = 1) }
+        else { BlText("${s.totalCost.inr()} · ", BlTheme.type.monoSm, maxLines = 1); BlText(tail, BlTheme.type.monoSm, color = color, maxLines = 1) }
     }
 }
 

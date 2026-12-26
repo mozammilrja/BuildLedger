@@ -256,7 +256,7 @@ fun StageProgressScreen(nav: NavController, vm: SiteViewModel = hiltViewModel())
         BlBottomSheet(st.stage, onDismiss = { editing = null }) {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
-                    listOf(0, 25, 50, 75, 100).forEach { p -> BlButton("$p%", Modifier.weight(1f), style = if (v == "$p") BlButtonStyle.PRIMARY else BlButtonStyle.SECONDARY, height = 40.dp) { v = "$p" } }
+                    listOf(0, 25, 50, 75, 100).forEach { p -> BlButton("$p%", Modifier.weight(1f), style = if (v == "$p") BlButtonStyle.PRIMARY else BlButtonStyle.SECONDARY, height = 40.dp, horizontalPadding = 4.dp) { v = "$p" } }
                 }
                 BlTextField(v, { v = it }, label = "Progress", suffix = "%", style = FieldStyle.MONO, keyboardType = KeyboardType.Number, error = if (v.isNotEmpty() && v.toIntOrNull() !in 0..100) "Enter 0 to 100" else null)
                 BlButton("Save progress", Modifier.fillMaxWidth(), enabled = v.toIntOrNull() in 0..100) {

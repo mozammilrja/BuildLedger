@@ -54,6 +54,7 @@ import com.buildledger.core.designsystem.component.BlSegmented
 import com.buildledger.core.designsystem.component.BlText
 import com.buildledger.core.designsystem.component.BlTextField
 import com.buildledger.core.designsystem.component.BlTopBar
+import com.buildledger.core.designsystem.component.BlWindow
 import com.buildledger.core.designsystem.component.FieldStyle
 import com.buildledger.core.designsystem.component.blClickable
 import com.buildledger.core.navigation.S031WorkOverview
@@ -152,7 +153,7 @@ internal fun AccountScaffold(
             AccountTabRow(tab) { nav.openAccountTab(it, accountId, tab) }
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(start = BlSpace.page, end = BlSpace.page, top = BlSpace.lg, bottom = BlSpace.xl),
+                contentPadding = PaddingValues(start = BlSpace.page + BlWindow.margin, end = BlSpace.page + BlWindow.margin, top = BlSpace.lg, bottom = BlSpace.xl),
                 verticalArrangement = Arrangement.spacedBy(BlSpace.md),
                 content = content,
             )

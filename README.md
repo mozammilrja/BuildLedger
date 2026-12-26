@@ -7,7 +7,7 @@
 
 <a href="https://github.com/mozammilrja/BuildLedger/releases/latest"><img src="https://img.shields.io/github/v/release/mozammilrja/BuildLedger?style=for-the-badge&labelColor=0d1117" alt="Latest release" /></a>
 <a href="https://github.com/mozammilrja/BuildLedger/releases"><img src="https://img.shields.io/github/downloads/mozammilrja/BuildLedger/total?style=for-the-badge&labelColor=0d1117" alt="Downloads" /></a>
-<a href="#download-now"><img src="https://img.shields.io/badge/Android-12%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Android 12 or later" /></a>
+<a href="#download-now"><img src="https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Android 10 or later" /></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-E32636?style=for-the-badge&labelColor=0d1117" alt="Licence: GPL-3.0-or-later" /></a>
 <a href="docs/PRIVACY.md"><img src="https://img.shields.io/badge/Works-offline-444444?style=for-the-badge&labelColor=0d1117" alt="Works offline" /></a>
 
@@ -25,10 +25,10 @@ materials, bills, photos, measurements and reports.
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="Ledger" width="30%" />
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="Monthly attendance" width="30%" />
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" alt="Calculators" width="30%" />
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" alt="Slab concrete calculator" width="30%" />
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" alt="Tiles: labour, mistri, material, how far it is and the final cost" width="30%" />
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7.png" alt="Home with project totals, light theme" width="30%" />
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" alt="Plan and budget" width="30%" />
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/9.png" alt="Reports" width="30%" />
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" alt="Wages: what remains to be paid to each labourer and mistri" width="30%" />
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/9.png" alt="Plan and budget" width="30%" />
 
 <sub>Sample data. Screenshots of BuildLedger 2.</sub>
 
@@ -44,7 +44,7 @@ materials, bills, photos, measurements and reports.
 - Every labourer and mistri with days worked, payments and what remains to be paid.
 - Every kind of work on one page, for example tiles: labour, mistri, material, how far it is, and the final cost. All the tiles in the house, floor and walls.
 - From the first plan to the handover: stages, budget, loans, quotations, rooms, inspections, warranties.
-- Phones and tablets, portrait and landscape. Simple Mode, large text, high contrast, optional voice entry that never leaves the phone.
+- Every size of display: small phones, foldables, tablets, portrait and landscape. Simple Mode, large text, high contrast, optional voice entry that never leaves the phone.
 - 50 construction calculators, bill scanning on the phone, CSV import, PDF and Excel reports.
 - Money is exact to the paisa. An overpayment to one contractor is never quietly set against another's dues.
 
@@ -53,7 +53,7 @@ materials, bills, photos, measurements and reports.
 <h1><a id="download-now"></a>Download now</h1>
 
 <h3>Android</h3>
-<p><sub>Android 12+ · ARM phones · English · about 30 MB</sub></p>
+<p><sub>Android 10+ · ARM phones · English · about 30 MB</sub></p>
 
 <a href="https://github.com/mozammilrja/BuildLedger/releases/download/v2.1.1/buildledger-2.1.1-8.apk"><img src="https://img.shields.io/badge/Download_for_Android-APK_2.1.1-E32636?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Download BuildLedger 2.1.1 for Android (APK)" height="48" /></a>
 

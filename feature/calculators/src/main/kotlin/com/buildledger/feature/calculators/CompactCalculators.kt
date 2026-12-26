@@ -100,7 +100,7 @@ fun DimensionPadScreen(nav: NavController, calculationId: Long) = CompactFrame(n
     // Blank fields use the calculator's defaults (as the formula does), so rows and subtotal always agree.
     val defaults = s.calculator.inputs.associate { it.key to it.default }
     val u = if (s.unit == LengthUnit.METRES) "m" else "ft"
-    Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(BlSpace.xs), verticalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
         BlChip("Area", !volume) { vm.set("mode", "area") }
         BlChip("Volume", volume) { vm.set("mode", "volume") }
         BlChip("Nos", counts) { counts = !counts }

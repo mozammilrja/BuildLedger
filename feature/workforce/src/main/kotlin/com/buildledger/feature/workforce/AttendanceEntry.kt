@@ -89,6 +89,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -162,7 +163,7 @@ private fun ShiftEditor(f: ShiftForm, onChange: ((ShiftForm) -> ShiftForm) -> Un
     Column(verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
         com.buildledger.core.designsystem.component.BlFieldLabel(label, required = true)
         BlAttendanceToggle(f.status.takeIf { it != AttendanceStatus.CUSTOM && it != AttendanceStatus.HOURLY }, { st -> onChange { it.copy(status = st, fraction = st.defaultFraction, errors = emptyMap()) } })
-        Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(BlSpace.xs), verticalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
             BlChip("Custom fraction", f.status == AttendanceStatus.CUSTOM, icon = "tune") { onChange { it.copy(status = AttendanceStatus.CUSTOM, errors = emptyMap()) } }
             BlChip("Hourly", f.status == AttendanceStatus.HOURLY, icon = "schedule") { onChange { it.copy(status = AttendanceStatus.HOURLY, errors = emptyMap()) } }
         }
@@ -230,8 +231,10 @@ class MarkAttendanceViewModel @Inject constructor(
         if (first) kept.keep(viewModelScope, combine(_day, _worker, _account, _form) { d, w, a, f -> mapOf("day" to d, "worker" to w, "account" to a) + f.entries() }.stateIn(viewModelScope, SharingStarted.Eagerly, _form.value.entries() + mapOf("day" to day.value, "worker" to _worker.value, "account" to _account.value))) { it }
     }
 
+    private var waiting = false
+    /** On a slow phone Save can be tapped before the people are there. It waits for them, and for an entry of this day that exists already, instead of losing the tap or replacing that entry. */
     fun save(onSaved: (Long) -> Unit) = viewModelScope.launch {
-        val s = snapshot.value
+        if (waiting) return@launch; waiting = true; val s = try { snapshot.first { it.loaded } } finally { waiting = false }; prefill(s); if (_form.value.saving) return@launch
         val w = _worker.value ?: run { _form.update { it.copy(errors = mapOf("worker" to "Choose a worker")) }; return@launch }
         val acc = account(s) ?: run { _form.update { it.copy(errors = mapOf("account" to "Create a work account first")) }; return@launch }
         val f = _form.value
@@ -387,7 +390,7 @@ fun BulkAttendanceScreen(nav: NavController, entry: NavBackStackEntry, vm: BulkA
         title = "Bulk attendance", subtitle = "${IndianFormat.date(day)} • ${chosen.size} selected", onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { BlIconButton("calendar_today", "Change date") { nav.navigate(S068AttendanceDatePickerSheet(day)) } },
         header = {
-            Row(Modifier.padding(horizontal = BlSpace.page), horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
+            androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = BlSpace.page), horizontalArrangement = Arrangement.spacedBy(BlSpace.xs), verticalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
                 val allFull = chosen.isNotEmpty() && chosen.all { vm.statusOf(it, st) == AttendanceStatus.PRESENT }
                 val allHalf = chosen.isNotEmpty() && chosen.all { vm.statusOf(it, st) == AttendanceStatus.HALF_DAY }
                 BlChip("Mark All Full", allFull) { vm.markAll(rows, AttendanceStatus.PRESENT) }

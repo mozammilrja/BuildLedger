@@ -36,7 +36,7 @@ subprojects {
             namespace = "com.buildledger." + modulePath.removePrefix(":").replace(':', '.')
             compileSdk { version = release(37) { minorApiLevel = 2 } }
             defaultConfig {
-                minSdk = 31
+                minSdk = 29
                 testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
             }
             compileOptions {

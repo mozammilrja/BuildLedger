@@ -44,10 +44,18 @@ object BlWindow {
     private val size @Composable get() = LocalWindowInfo.current.containerSize
     val width: Dp @Composable get() = with(LocalDensity.current) { size.width.toDp() }
     private val height: Dp @Composable get() = with(LocalDensity.current) { size.height.toDp() }
-    /** Tablets, and phones on their side: the places go to the left, where there is room. */
-    val sideNavigation: Boolean @Composable get() = width >= 600.dp || height < 480.dp
+    /** Tablets, and phones on their side: the places go to the left, where there is room. In half a screen, narrow and low, they stay below. */
+    val sideNavigation: Boolean @Composable get() = width >= 600.dp || height < 480.dp && width > height
     /** Two things fit next to each other. Large text needs the whole width sooner. */
     val twoPanes: Boolean @Composable get() = width / LocalDensity.current.fontScale.coerceAtLeast(1f) >= 680.dp
+    /** Smaller than the phones the designs were drawn for, or larger text: then lines get smaller before they lose something, and things stand below each other. */
+    val tight: Boolean @Composable get() = LocalDensity.current.fontScale > 1.05f || width < 384.dp
+    /** The empty space left and right of a list in a wide window, so that its lines stay short enough to read. */
+    val margin: Dp @Composable get() = ((width - READING - (if (sideNavigation) 89.dp else 0.dp)) / 2).coerceAtLeast(0.dp)
+    /** A phone on its side, half a screen, or a small phone with large text: the bars above and below get narrower, so that something is left to read between them. */
+    val low: Boolean @Composable get() = height / LocalDensity.current.fontScale.coerceAtLeast(1f) < 480.dp
+    /** How many small boxes stand in a row: [designed], or fewer where the words in them, [each] wide at the usual text size, would break. */
+    @Composable fun columns(designed: Int, each: Dp): Int { val room = width.coerceAtMost(READING) - (if (sideNavigation) 89.dp else 0.dp) - BlSpace.page * 2 + BlSpace.sm; return (room / (each * LocalDensity.current.fontScale.coerceAtLeast(1f) + BlSpace.sm)).toInt().coerceIn(1, designed) }
 }
 
 /** Side by side when there is room, else one below the other. */

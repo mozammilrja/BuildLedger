@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
@@ -47,6 +48,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -92,9 +94,16 @@ fun BlText(
     maxLines: Int = Int.MAX_VALUE,
     textAlign: TextAlign? = null,
     fontSize: TextUnit = TextUnit.Unspecified,
-) = Text(text, modifier, color = color, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis, textAlign = textAlign, fontSize = fontSize,
-    // With large text, a short line that doesn't fit gets smaller instead of losing its last digits. At the normal size nothing changes.
-    autoSize = if (maxLines == 1 && text.length < 28 && LocalDensity.current.fontScale > 1.05f) { val size = if (fontSize != TextUnit.Unspecified) fontSize else style.fontSize; TextAutoSize.StepBased(minFontSize = size * 0.5f, maxFontSize = size, stepSize = 0.5.sp) } else null)
+    /** Always whole, on every screen: for values in narrow boxes. */
+    whole: Boolean = false,
+) {
+    // On a very small phone or with large text, a short text gets smaller before a word or an amount in it is divided or cut off, and may take a second line; in running text long words are
+    // hyphenated. On every other screen nothing changes.
+    val tight = whole || BlWindow.tight; val short = text.length < 60 || maxLines <= 3 && text.length < 130; val size = if (fontSize != TextUnit.Unspecified) fontSize else style.fontSize
+    // On a tablet a line stays short enough to read.
+    Text(text, if (BlWindow.width > BlWindow.READING) Modifier.widthIn(max = BlWindow.READING).then(modifier) else modifier, color = color, style = if (tight && !short) style.copy(hyphens = Hyphens.Auto) else style, maxLines = if (tight && maxLines == 1 && ' ' in text.trim()) 2 else maxLines, overflow = TextOverflow.Ellipsis,
+        textAlign = textAlign, fontSize = fontSize, autoSize = if (tight && short && text.isNotEmpty()) WholeWords(size) else null)
+}
 
 /** Dimmed area behind a sheet or dialog drawn by the app itself. Tapping it closes; a screen reader finds it as "Close", apart from the content. */
 @Composable
@@ -169,18 +178,19 @@ fun BlButton(
     }
     val shape = RoundedCornerShape(50)
     Row(
-        modifier = modifier
+        // Never across a whole tablet.
+        modifier = Modifier.widthIn(max = BlWindow.READING).then(modifier)
             .heightIn(min = height)
             .clip(shape)
             .background(if (enabled) bg else bg.copy(alpha = 0.4f), shape)
             .then(if (border != null) Modifier.border(1.dp, border, shape) else Modifier)
             .blClickable(enabled, onClick = onClick)
-            .padding(horizontal = horizontalPadding),
+            .padding(horizontal = if (BlWindow.tight) horizontalPadding.coerceAtMost(BlSpace.md) else horizontalPadding),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { BlIcon(icon, size = 18.dp, tint = if (enabled) fg else fg.copy(alpha = 0.5f)); Spacer(Modifier.width(BlSpace.sm)) }
-        BlText(text, BlTheme.type.labelLg.copy(fontSize = 15.sp), Modifier.weight(1f, fill = false).padding(vertical = BlSpace.xs), color = if (enabled) fg else fg.copy(alpha = 0.6f), maxLines = 2, textAlign = TextAlign.Center)
+        BlText(text, BlTheme.type.labelLg.copy(fontSize = 15.sp), Modifier.weight(1f, fill = false).padding(vertical = BlSpace.xs), color = if (enabled) fg else fg.copy(alpha = 0.6f), maxLines = 2, textAlign = TextAlign.Center, whole = true)
     }
 }
 
@@ -190,7 +200,7 @@ fun BlBottomActionBar(modifier: Modifier = Modifier, content: @Composable RowSco
     val c = BlTheme.colors
     Column(modifier.fillMaxWidth().background(c.background)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
-        Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = BlWindow.READING).fillMaxWidth().padding(horizontal = BlSpace.page, vertical = BlSpace.lg), horizontalArrangement = Arrangement.spacedBy(BlSpace.md), content = content)
+        Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = BlWindow.READING).fillMaxWidth().padding(horizontal = BlSpace.page, vertical = if (BlWindow.low) BlSpace.sm else BlSpace.lg), horizontalArrangement = Arrangement.spacedBy(BlSpace.md), content = content)
     }
 }
 
@@ -256,23 +266,25 @@ fun BlChip(text: String, selected: Boolean, modifier: Modifier = Modifier, icon:
     }
 }
 
-/** Equal-width segmented choice (Payment method UPI/Cash/Bank; units ft/m). */
+/** Equal-width segmented choice (Payment method UPI/Cash/Bank; units ft/m). Where the words have no room, in two rows or more. */
 @Composable
 fun <T> BlSegmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, height: Dp = 44.dp, accent: Boolean = false) {
     val c = BlTheme.colors
     val selBg = if (accent) c.primary else c.selected
     val selFg = if (accent) c.onPrimary else c.onSelected
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
-        options.forEach { (value, label) ->
+    val perRow = if (BlWindow.tight) BlWindow.columns(options.size, 6.2.dp * (options.maxOfOrNull { it.second.length } ?: 1).coerceAtLeast(3) + 8.dp).let { if (it >= options.size) it else if (options.size == 4 && it == 3) 2 else it } else options.size
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(BlSpace.xs)) { options.chunked(perRow.coerceAtLeast(1)).forEach { part -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
+        part.forEach { (value, label) ->
             val sel = value == selected
             val shape = RoundedCornerShape(BlRadius.default)
             Box(
                 Modifier.weight(1f).height(height).clip(shape).background(if (sel) selBg else c.surface, shape)
                     .border(1.dp, if (sel) selBg else c.border, shape).blClickable(role = Role.RadioButton, selected = sel) { onSelect(value) },
                 contentAlignment = Alignment.Center,
-            ) { BlText(label, BlTheme.type.labelMd.copy(fontSize = 13.sp), color = if (sel) selFg else c.onSurface, maxLines = 1) }
+            ) { BlText(label, BlTheme.type.labelMd.copy(fontSize = 13.sp), Modifier.padding(horizontal = 2.dp), color = if (sel) selFg else c.onSurface, maxLines = 1, textAlign = TextAlign.Center) }
         }
-    }
+        repeat(perRow - part.size) { Spacer(Modifier.weight(1f)) }
+    } } }
 }
 
 /** Circular avatar with initials ("RM"). */
@@ -298,12 +310,15 @@ fun BlProgressBar(fraction: Float, modifier: Modifier = Modifier, color: Color =
 fun BlDivider(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(1.dp).background(BlTheme.colors.border))
 
 /** Label/value row used in breakdown cards ("Base (2,809 sq ft × ₹65)" … "₹1,82,585"). */
+/** Takes no more than this [part] of the row, so that the name beside it keeps its room. */
+fun Modifier.blAtMost(part: Float): Modifier = layout { m, c -> val p = m.measure(if (c.hasBoundedWidth) c.copy(minWidth = 0, maxWidth = (c.maxWidth * part).toInt()) else c); layout(p.width, p.height) { p.place(0, 0) } }
+
 @Composable
 fun BlKeyValue(label: String, value: String, modifier: Modifier = Modifier, emphasis: Boolean = false, valueColor: Color = BlTheme.colors.onSurface, mono: Boolean = true) {
     Row(modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         BlText(label, if (emphasis) BlTheme.type.titleSm else BlTheme.type.bodySm.copy(fontSize = 13.sp), Modifier.weight(1f).padding(end = BlSpace.sm),
             color = if (emphasis) BlTheme.colors.onSurface else BlTheme.colors.onSurfaceSecondary)
-        BlText(value, if (mono) BlTheme.type.monoSm.copy(fontSize = 13.sp) else BlTheme.type.titleSm, color = valueColor, maxLines = 1)
+        BlText(value, if (mono) BlTheme.type.monoSm.copy(fontSize = 13.sp) else BlTheme.type.titleSm, Modifier.blAtMost(0.66f), color = valueColor, maxLines = 2, textAlign = TextAlign.End)
     }
 }
 
@@ -330,7 +345,7 @@ fun BlActionTile(icon: String, label: String, modifier: Modifier = Modifier, acc
     val c = BlTheme.colors
     val shape = RoundedCornerShape(BlRadius.default)
     Column(
-        modifier.heightIn(min = 68.dp).clip(shape).background(c.surface, shape).border(1.dp, c.border, shape).blClickable(onClick = onClick).padding(BlSpace.sm),
+        modifier.heightIn(min = 68.dp).clip(shape).background(c.surface, shape).border(1.dp, c.border, shape).blClickable(onClick = onClick).padding(horizontal = BlSpace.xs, vertical = BlSpace.sm),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(BlSpace.xs, Alignment.CenterVertically),
     ) {
         BlIcon(icon, size = 20.dp, tint = if (accent) c.primary else c.onSurface)
@@ -367,7 +382,7 @@ fun BlListCard(
             }
             if (trailing != null || trailingCaption != null) {
                 Spacer(Modifier.width(BlSpace.sm))
-                Column(horizontalAlignment = Alignment.End) {
+                Column(Modifier.blAtMost(0.6f), horizontalAlignment = Alignment.End) {
                     if (trailing != null) BlText(trailing, BlTheme.type.monoSm.copy(fontSize = 13.sp), color = trailingColor, maxLines = 1)
                     if (trailingCaption != null) BlText(trailingCaption, BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 1)
                 }

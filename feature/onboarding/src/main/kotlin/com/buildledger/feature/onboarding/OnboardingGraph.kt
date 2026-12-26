@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -62,6 +63,7 @@ import com.buildledger.core.designsystem.component.BlOverline
 import com.buildledger.core.designsystem.component.BlScreen
 import com.buildledger.core.designsystem.component.BlSegmented
 import com.buildledger.core.designsystem.component.BlText
+import com.buildledger.core.designsystem.component.BlWindow
 import com.buildledger.core.designsystem.component.BlTextField
 import com.buildledger.core.designsystem.component.FieldStyle
 import com.buildledger.core.designsystem.component.blClickable
@@ -165,21 +167,23 @@ fun SplashScreen(nav: NavController, vm: OnboardingViewModel = hiltViewModel()) 
             BlText("100% Offline · On-Device Storage", BlTheme.type.labelMd, color = c.onSurfaceSecondary)
         }
         Spacer(Modifier.height(BlSpace.md))
-        BlText("v1.0 · Android ${android.os.Build.VERSION.RELEASE}", BlTheme.type.monoSm, color = c.onSurfaceSecondary)
+        val context = androidx.compose.ui.platform.LocalContext.current; val version = androidx.compose.runtime.remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty().substringBefore('-') }
+        BlText("v$version · Android ${android.os.Build.VERSION.RELEASE}", BlTheme.type.monoSm, color = c.onSurfaceSecondary)
     }
 }
 
 @Composable
 private fun OnboardingFrame(step: Int, nav: NavController, vm: OnboardingViewModel, footer: @Composable () -> Unit, content: @Composable () -> Unit) {
     val c = BlTheme.colors
-    Column(Modifier.fillMaxSize().background(c.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = BlSpace.page, vertical = BlSpace.lg), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize().background(c.background).windowInsetsPadding(WindowInsets.safeDrawing), horizontalAlignment = Alignment.CenterHorizontally) {
+        val low = BlWindow.low; val wide = Modifier.widthIn(max = BlWindow.READING).fillMaxWidth()
+        Row(Modifier.fillMaxWidth().padding(horizontal = BlSpace.page, vertical = if (low) 0.dp else BlSpace.lg), verticalAlignment = Alignment.CenterVertically) {
             repeat(3) { i -> Box(Modifier.padding(end = 6.dp).height(4.dp).width(if (i == step) 24.dp else 6.dp).clip(RoundedCornerShape(50)).background(if (i == step) c.primary else c.onSurfaceMuted)) }
             Spacer(Modifier.weight(1f))
             BlText("Skip", BlTheme.type.labelLg, Modifier.heightIn(min = 48.dp).blClickable { vm.complete { nav.finishOnboarding(S006HomeDashboardDark) } }.padding(12.dp), color = c.onSurfaceSecondary)
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.xl, Alignment.CenterVertically)) { content() }
-        Box(Modifier.padding(BlSpace.page)) { footer() }
+        Column(Modifier.weight(1f).then(wide).verticalScroll(rememberScrollState()).padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.xl, Alignment.CenterVertically)) { content(); if (low) Box(Modifier.padding(bottom = BlSpace.page)) { footer() } }
+        if (!low) Box(wide.padding(BlSpace.page)) { footer() }
     }
 }
 

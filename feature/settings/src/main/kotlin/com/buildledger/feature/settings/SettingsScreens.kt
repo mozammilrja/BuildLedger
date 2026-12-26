@@ -282,7 +282,7 @@ fun SearchScreen(nav: NavController) {
         BlSearchField(q, { q = it }, placeholder = "Search workers, bills, measurements...", onSearch = { go(q) })
         BlButton("Search", Modifier.fillMaxWidth(), enabled = q.isNotBlank()) { go(q) }
         BlOverline("Try")
-        Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(BlSpace.xs), verticalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
             listOf("Plaster", "Account A", "Cement").forEach { s -> BlChip(s, false) { q = s; go(s) } }
         }
         BlText("Searches every project on this phone: workers, accounts, payments, bills, materials, diary, photos. Nothing is sent anywhere.", BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceMuted)

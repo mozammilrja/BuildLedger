@@ -25,7 +25,7 @@ android {
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         applicationId = "com.buildledger.app"
-        minSdk = 31
+        minSdk = 29
         targetSdk = 37
         versionCode = 8
         versionName = "2.1.1"
@@ -79,7 +79,7 @@ android {
     buildFeatures { compose = true; buildConfig = true }
     androidResources { localeFilters += "en" } // English only: no translations, also not from libraries
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
-    // Android's own checks over all modules: above all calls that Android 12 doesn't have. `scripts/gw :app:lintOfflineRelease`
+    // Android's own checks over all modules: above all calls that Android 10 doesn't have. `scripts/gw :app:lintOfflineRelease`
     lint { checkDependencies = true; textReport = true; htmlReport = false; xmlReport = false; textOutput = file("build/reports/lint.txt") }
 }
 

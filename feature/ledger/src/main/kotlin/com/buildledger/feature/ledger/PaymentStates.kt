@@ -1,5 +1,6 @@
 package com.buildledger.feature.ledger
 
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,6 +10,7 @@ import com.buildledger.core.designsystem.component.BlIcon
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
@@ -93,7 +95,12 @@ fun PaymentValidationState(nav: NavController, vm: PaymentStateViewModel = hiltV
     val remaining = adjustedMax?.let { Money(it) } ?: o?.remaining ?: Money.ZERO
     fun back(result: String?) { nav.previousBackStackEntry?.savedStateHandle?.set(OVERPAY_RESULT, result); nav.popBackStack() }
     BlScreen("Log payment", onBack = { back(null) }, bottomBar = {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
+        // On its side the phone has room for the three next to each other, not above each other.
+        if (com.buildledger.core.designsystem.component.BlWindow.low) {
+            BlButton("Fix & Retry", Modifier.weight(1f), horizontalPadding = BlSpace.sm) { back(null) }
+            BlButton("Record excess as advance", Modifier.weight(1f), style = BlButtonStyle.SECONDARY, horizontalPadding = BlSpace.sm) { back("advance") }
+            BlButton("Record and flag for verification", Modifier.weight(1f), style = BlButtonStyle.OUTLINED, horizontalPadding = BlSpace.sm) { back("verify") }
+        } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
             BlButton("Fix & Retry", Modifier.fillMaxWidth()) { back(null) }
             BlButton("Record excess as advance", Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY) { back("advance") }
             BlButton("Record and flag for verification", Modifier.fillMaxWidth(), style = BlButtonStyle.OUTLINED) { back("verify") }
@@ -113,8 +120,8 @@ fun PaymentSuccessState(nav: NavController, vm: PaymentStateViewModel = hiltView
     val o by vm.outcome.collectAsStateWithLifecycle()
     val c = BlTheme.colors
     // Design 090: no app bar; a centred result (tinted check, overline, dot-matrix amount, one sentence) and the bottom action.
-    Column(Modifier.fillMaxSize().background(c.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = BlSpace.xl), horizontalAlignment = Alignment.CenterHorizontally,
+    Column(Modifier.fillMaxSize().background(c.background).windowInsetsPadding(WindowInsets.safeDrawing), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = BlSpace.xl), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(BlSpace.md, Alignment.CenterVertically)) {
             Box(Modifier.size(56.dp).clip(CircleShape).background(c.success.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                 BlIcon("check_circle", size = 28.dp, tint = c.success, filled = true)
@@ -129,7 +136,7 @@ fun PaymentSuccessState(nav: NavController, vm: PaymentStateViewModel = hiltView
             }
             BlText(msg, BlTheme.type.bodyMd, color = c.onSurfaceSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
-        Column(Modifier.fillMaxWidth().padding(BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
+        Column(Modifier.widthIn(max = com.buildledger.core.designsystem.component.BlWindow.READING).fillMaxWidth().padding(BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
             // Ledger tab root: clear the payment flow back to the graph start (no state restore, which could bring this screen back).
             BlButton("Back to Ledger", Modifier.fillMaxWidth()) {
                 nav.navigate(S071LedgerOverview) { popUpTo(nav.graph.findStartDestination().id); launchSingleTop = true }

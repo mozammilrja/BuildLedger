@@ -96,7 +96,8 @@ fun MaterialsHubScreen(nav: NavController, vm: MaterialsViewModel = hiltViewMode
         if (low.isNotEmpty()) BlAlertBanner("${low.size} Low Stock Alert${if (low.size == 1) "" else "s"}",
             low.take(3).joinToString(", ") { "${it.material.name} (${q(it.stock)} ${it.material.unit})" }, icon = "inventory_2", onClick = { nav.navigate(S181LowStockAlerts) })
         val tiles = s.stock.filter { it.material.archivedAt == null }.sortedByDescending { it.received }.take(4)
-        tiles.chunked(2).forEach { row ->
+        val across = com.buildledger.core.designsystem.component.BlWindow.columns(2, 128.dp)
+        tiles.chunked(across).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
                 row.forEach { st ->
                     BlCard(Modifier.weight(1f), onClick = { nav.navigate(S178MaterialDetail(st.material.id)) }, padding = PaddingValues(BlSpace.md), verticalSpacing = 4.dp) {
@@ -105,7 +106,7 @@ fun MaterialsHubScreen(nav: NavController, vm: MaterialsViewModel = hiltViewMode
                         BlText("${st.material.unit}${if (st.isLow) " (Low)" else " in stock"}", BlTheme.type.monoSm, color = if (st.isLow) c.warning else c.onSurfaceSecondary)
                     }
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+                if (row.size < across) Spacer(Modifier.weight(1f))
             }
         }
         val suppliers = s.suppliers.count { it.isActive }

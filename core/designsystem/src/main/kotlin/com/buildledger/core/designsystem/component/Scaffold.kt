@@ -32,15 +32,20 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentWithReceiverOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.activeTab
@@ -60,7 +65,7 @@ fun BlTopBar(
     val c = BlTheme.colors
     Column(modifier.fillMaxWidth().background(c.background)) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = BlSpace.page, vertical = BlSpace.md),
+            Modifier.fillMaxWidth().heightIn(min = if (BlWindow.low) 52.dp else 68.dp).padding(horizontal = BlSpace.page, vertical = if (BlWindow.low) BlSpace.xs else BlSpace.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
@@ -155,22 +160,29 @@ fun BlListScreen(
 ) {
     val c = BlTheme.colors
     Box(modifier.fillMaxSize().background(c.background)) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
             BlTopBar(title, subtitle = subtitle, onBack = onBack, actions = actions)
-            val side = ((BlWindow.width - BlWindow.READING - (if (BlWindow.sideNavigation) 89.dp else 0.dp)) / 2).coerceAtLeast(0.dp)
-            if (header != null) Column(Modifier.fillMaxWidth().padding(top = BlSpace.md, start = side, end = side), verticalArrangement = Arrangement.spacedBy(BlSpace.md), content = header)
+            val side = BlWindow.margin
+            // On a phone on its side the part above the list scrolls away with it; otherwise nothing would be left for the list. What is typed in it stays when the phone is turned.
+            val low = BlWindow.low; val above by rememberUpdatedState(header); val top = remember { movableContentWithReceiverOf<ColumnScope> { above?.invoke(this) } }
+            if (header != null && !low) Column(Modifier.fillMaxWidth().padding(top = BlSpace.md, start = side, end = side), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) { top() }
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(), state = state,
                 contentPadding = PaddingValues(start = BlSpace.page + side, end = BlSpace.page + side, top = BlSpace.md, bottom = BlSpace.xl),
                 verticalArrangement = Arrangement.spacedBy(BlSpace.sm),
-                content = content,
-            )
+            ) {
+                if (header != null && low) item(key = "above the list") { Column(Modifier.fillMaxWidth().toTheEdges(BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) { top() } }
+                content()
+            }
             if (bottomBar != null) BlBottomActionBar(Modifier.windowInsetsPadding(WindowInsets.navigationBars), content = bottomBar)
         }
         if (snackbar != null) BlSpeaks(snackbar)
         if (snackbar != null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 88.dp))
     }
 }
+
+/** Over the margins of the list, because what stands above lists has margins of its own. */
+private fun Modifier.toTheEdges(margin: androidx.compose.ui.unit.Dp) = layout { m, c -> val x = margin.roundToPx(); val p = m.measure(c.offset(horizontal = 2 * x)); layout((p.width - 2 * x).coerceAtLeast(0), p.height) { p.place(-x, 0) } }
 
 /** Spacer helper to keep content clear of the floating bottom nav. */
 @Composable fun BlNavSpacer() = Spacer(Modifier.height(8.dp))

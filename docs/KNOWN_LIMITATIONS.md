@@ -1,8 +1,8 @@
 # Known limitations: BuildLedger 2.1.1
 
 ## Not proven yet
-- **On a phone only in part.** On a Nothing Phone (2a) with Android 17, 2.0.0 was installed, started and measured, and all screens were opened in both themes. The remaining automatic tests ran on Android 16 and Android 12
-  emulators, and so did everything new since then. Fingerprint, camera with paper, speech, TalkBack by ear and reminders over hours are still to be tried by hand.
+- **On a phone only in part.** On a Nothing Phone (2a) with Android 17, 2.0.0 was installed, started and measured, and all screens were opened in both themes. The remaining automatic tests ran on
+  emulators with Android 10, 11, 12 and 16, and so did everything new since then. Fingerprint, camera with paper, speech, TalkBack by ear and reminders over hours are still to be tried by hand.
 - **Google edition: sign-in, Drive backup, restore and sync have only run against a stand-in for Google's servers.** Not for real records until tested with a real account.
 
 ## Moving from 1.x
@@ -18,7 +18,7 @@
 - One copy of the data exists: on this phone. Without backups, a lost phone means lost records. Automatic backups stay on the phone unless the folder is on an SD card or copied elsewhere.
 
 ## Voice entry
-- Off until switched on. Needs a phone with on-device speech recognition; which languages it understands, and whether they have to be downloaded in Android's settings first, depends on the phone.
+- Off until switched on. Needs Android 12 and a phone with on-device speech recognition; which languages it understands, and whether they have to be downloaded in Android's settings first, depends on the phone.
 - It listens in English only, in the kind your phone has installed (Indian, British, American or another).
 - Not in fields for amounts, numbers and passwords, on purpose: a misheard figure would be worse than typing.
 - Real speech was not tested, only a stand-in. Check every text.

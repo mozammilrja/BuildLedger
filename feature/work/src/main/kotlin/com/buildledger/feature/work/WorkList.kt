@@ -58,6 +58,7 @@ import com.buildledger.core.designsystem.component.BlNavRow
 import com.buildledger.core.designsystem.component.BlScreen
 import com.buildledger.core.designsystem.component.BlText
 import com.buildledger.core.designsystem.component.BlTextField
+import com.buildledger.core.designsystem.component.BlWindow
 import com.buildledger.core.designsystem.component.blClickable
 import com.buildledger.core.finance.AccountInputs
 import com.buildledger.core.finance.AccountSummary
@@ -259,10 +260,11 @@ fun WorkCategoryGridScreen(nav: NavController, vm: CategoryViewModel = hiltViewM
         list.groupBy { it.groupName }.toList().sortedBy { (g, _) -> order.indexOf(g).let { if (it < 0) order.size else it } }.forEach { (group, items) ->
             Column(verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
                 BlText(group, BlTheme.type.titleSm, color = c.onSurfaceSecondary)
-                items.chunked(3).forEach { row ->
+                val across = BlWindow.columns(3, 88.dp)
+                items.chunked(across).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
                         row.forEach { cat -> CategoryCell(cat, Modifier.weight(1f)) { nav.navigate(S029CreateWorkAccount(cat.id)) } }
-                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                        repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }

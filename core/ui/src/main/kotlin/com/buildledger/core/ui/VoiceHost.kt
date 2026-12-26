@@ -44,12 +44,13 @@ interface SpeechEngine {
 }
 
 /**
- * Android's recognizer that works on the phone itself. Never the ordinary one: that may send the voice to a server. Without the on-device one there is
- * simply no voice entry. The app gets text only; it neither records nor keeps sound.
+ * Android's recognizer that works on the phone itself. Never the ordinary one: that may send the voice to a server. Without the on-device one, which came
+ * with Android 12, there is simply no voice entry. The app gets text only; it neither records nor keeps sound.
  */
 object OnDeviceSpeech : SpeechEngine {
-    override fun available(context: Context) = SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+    override fun available(context: Context) = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
     override fun listen(context: Context, partial: (String) -> Unit, done: (String) -> Unit, problem: (SpeechEngine.Problem) -> Unit): () -> Unit {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) { problem(SpeechEngine.Problem.UNAVAILABLE); return {} }
         val r = runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }.getOrElse { problem(SpeechEngine.Problem.UNAVAILABLE); return {} }; var over = false
         fun finish(then: () -> Unit) { if (!over) { over = true; r.destroy(); then() } }
         fun Bundle?.best() = this?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()

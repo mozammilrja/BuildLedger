@@ -1,6 +1,7 @@
 package com.buildledger.app.lock
 
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.activity.compose.BackHandler
 import androidx.biometric.BiometricPrompt
@@ -41,6 +42,9 @@ import com.buildledger.core.designsystem.component.BlIcon
 import com.buildledger.core.designsystem.component.BlText
 import com.buildledger.core.designsystem.component.blClickable
 
+/** Android 10 refuses to combine the phone's own lock with strong biometrics only, and closes the app for asking; there every kind the phone accepts for its own lock counts. */
+internal fun unlockWith(sdk: Int = android.os.Build.VERSION.SDK_INT) = (if (sdk >= 30) BIOMETRIC_STRONG else BIOMETRIC_WEAK) or DEVICE_CREDENTIAL
+
 /**
  * App lock gate. Biometric (strong) or the device screen lock is always available; the optional app PIN
  * is checked with retry limits. Device credential doubles as the recovery path for a forgotten PIN.
@@ -58,7 +62,7 @@ fun LockScreen(activity: FragmentActivity, biometric: Boolean, onUnlock: () -> U
     }
     val info = remember {
         BiometricPrompt.PromptInfo.Builder().setTitle("Unlock BuildLedger").setSubtitle("Your ledger stays on this device")
-            .setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL).build()
+            .setAllowedAuthenticators(unlockWith()).build()
     }
     LaunchedEffect(Unit) { if (biometric) prompt.authenticate(info) }
     // Shown in its own window above the app: back leaves the app instead of navigating the hidden screens.

@@ -213,7 +213,9 @@ class SyncTest {
     @Test fun yearsOfRecords_areExchangedInOneGo() {
         val a = phone("a"); val b = phone("b"); val n = 20_000
         a.on { val h = house(); val w = account(h, "A"); db.openHelper.writableDatabase.run { beginTransaction(); repeat(n) { exec("INSERT INTO payments (projectId, workAccountId, type, amountPaise, epochDay, mode, reference, payeeName, verification, notes, createdAt, updatedAt, deleteReason) VALUES ($h, $w, 'PAYMENT', ${it + 1}, 20000, 'CASH', '', 'Ramesh $it', 'VERIFIED', '', 0, 0, '')") }; setTransactionSuccessful(); endTransaction() } }
-        fun time(what: String, limit: Long, block: () -> Unit) { val t = System.nanoTime(); block(); val ms = (System.nanoTime() - t) / 1_000_000; android.util.Log.i("BLPerf", "sync of $n payments, $what: $ms ms"); assertTrue("$what took $ms ms", ms < limit) }
+        // The limits are there to notice when the time grows faster than the number of records. On the emulator, Android 10 needs half as long again as Android 16 for the same (128 s instead of 86 s).
+        val slow = if (android.os.Build.VERSION.SDK_INT < 31) 2 else 1
+        fun time(what: String, limit: Long, block: () -> Unit) { val t = System.nanoTime(); block(); val ms = (System.nanoTime() - t) / 1_000_000; android.util.Log.i("BLPerf", "sync of $n payments, $what: $ms ms"); assertTrue("$what took $ms ms", ms < limit * slow) }
         time("sending", 60_000) { a.sync() }; time("receiving", 90_000) { b.sync() }; b.on { assertEquals("$n|${n.toLong() * (n + 1) / 2}", one("SELECT COUNT(*), SUM(amountPaise) FROM payments")) }
         a.on { exec("UPDATE payments SET notes = 'x' WHERE id = 7") }; time("one more change, both phones", 15_000) { a.sync(); b.sync() }
     }

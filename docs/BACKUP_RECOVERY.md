@@ -1,7 +1,7 @@
 # Backup and recovery
 
 **Today:** Settings → Local Backup & Restore writes one `.blbak` file with all records, photos, documents and settings, encrypted with your recovery
-password (PBKDF2-HMAC-SHA256, 310,000 rounds, AES-256-GCM). It can be restored on any phone with Android 12 or later. Nobody can open it without the
+password (PBKDF2-HMAC-SHA256, 310,000 rounds, AES-256-GCM). It can be restored on any phone with Android 10 or later. Nobody can open it without the
 password, including the developer. App lock is not included.
 
 - Restore checks the whole file first and changes everything or nothing, also if the app is killed.

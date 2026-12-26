@@ -12,7 +12,8 @@ import kotlin.reflect.KClass
 private var last: KClass<*>? = null
 
 /** Opens a screen anew, also when it is the one that is open already, and returns as soon as the app has gone there. Its content may still be loading. */
-internal fun ActivityScenario<MainActivity>.openAnew(ui: ComposeTestRule, screen: KClass<*>, args: String) {
+internal fun ActivityScenario<MainActivity>.openAnew(ui: ComposeTestRule, screen: KClass<*>, args: String, /** Without the small screen in between, unless it is the same one again. */ quick: Boolean = false) {
+    if (quick && last != null && screen != last) { go(screen, args, ui); return }
     // The same screen twice in a row counts as one request, so a small one without data goes in between.
     go(listOf<KClass<*>>(S256CurrencyNumberFormat::class, S258AboutBuildledger::class).first { it != screen && it != last }, "{}", ui); go(screen, args, ui)
 }
