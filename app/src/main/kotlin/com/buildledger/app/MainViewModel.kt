@@ -62,8 +62,8 @@ class MainViewModel @Inject constructor(
     private var externalActivityAt = 0L
     private var unlockedAt = 0L
 
-    /** True when the content must stay hidden: locked, or not known yet. */
-    val contentHidden: Boolean get() = preferences.value?.let { it.appLockEnabled && _locked.value } ?: true
+    /** True when the content must stay hidden: locked, or not known yet. The page that says that the records can't be opened shows nothing of them. */
+    val contentHidden: Boolean get() = _records.value != false && preferences.value?.let { it.appLockEnabled && _locked.value } ?: true
 
     /**
      * Registered once per ViewModel (not per activity instance), so a configuration change doesn't replay ON_START and

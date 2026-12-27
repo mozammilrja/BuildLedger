@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.core.view.WindowCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -19,6 +20,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.buildledger.core.data.prefs.UserPreferencesRepository
 import com.buildledger.core.data.repo.DemoDataSeeder
 import com.buildledger.core.data.repo.ProjectRepository
+import com.buildledger.core.model.ThemePreference
 import com.buildledger.core.ui.OnDeviceSpeech
 import com.buildledger.core.ui.SpeechEngine
 import com.buildledger.core.ui.VoiceEngines
@@ -61,6 +63,13 @@ class AdaptiveAndVoiceTest {
         val below = ui.onNode(home).fetchSemanticsNode().boundsInRoot; s.turn(true); val left = ui.onNode(home).fetchSemanticsNode().boundsInRoot; assertTrue("$below then $left", below.top > below.left && left.left < 40 && left.top > 0)
         await("₹2,81,835"); val cost = ui.onAllNodes(hasText("₹2,81,835"), useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot; val work = ui.onAllNodes(hasText("Active work accounts"), useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot; assertTrue("side by side: $cost, $work", work.left > cost.right); s.turn(false)
     } }
+
+    /** Clock and battery are dark on light pages and light on dark ones: after the black start page, on its side, upright again, and when the design is changed meanwhile. */
+    @Test fun theClockCanBeRead_alsoAfterTurning(): Unit = runBlocking { val theme = prefs.current().theme; try { for (first in listOf(ThemePreference.LIGHT, ThemePreference.DARK)) { prefs.setTheme(first)
+        ActivityScenario.launch<MainActivity>(Intent(ctx, MainActivity::class.java)).use { s -> await("Quick actions")
+            fun check(now: ThemePreference, moment: String) { Thread.sleep(700); ui.waitForIdle(); var dark = false; s.onActivity { dark = WindowCompat.getInsetsController(it.window, it.window.decorView).isAppearanceLightStatusBars }; assertEquals("dark symbols, $first at first, $moment", now == ThemePreference.LIGHT, dark) }
+            check(first, "started"); s.turn(true); check(first, "turned"); s.turn(false); check(first, "turned back")
+            val other = if (first == ThemePreference.LIGHT) ThemePreference.DARK else ThemePreference.LIGHT; runBlocking { prefs.setTheme(other) }; check(other, "changed"); s.turn(true); check(other, "changed and turned") } } } finally { prefs.setTheme(theme) } }
 
     private class Stub(val answer: (partial: (String) -> Unit, done: (String) -> Unit, problem: (SpeechEngine.Problem) -> Unit) -> Unit, val there: Boolean = true) : SpeechEngine { var stopped = 0
         override fun available(context: Context) = there

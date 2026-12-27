@@ -292,8 +292,8 @@ internal fun MonoValue(text: String, color: Color = BlTheme.colors.onSurface) = 
 @Composable
 internal fun FigureRow(cells: List<Triple<String, String, Color?>>, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth()) {
-        cells.forEach { (label, value, color) ->
-            Column(Modifier.weight(1f)) {
+        cells.forEachIndexed { i, (label, value, color) ->
+            Column(Modifier.weight(1f).padding(end = if (i < cells.lastIndex) BlSpace.sm else 0.dp)) {
                 BlOverline(label)
                 BlText(value, BlTheme.type.monoSm, color = color ?: BlTheme.colors.onSurface, maxLines = 1)
             }

@@ -213,7 +213,7 @@ fun BlOverline(text: String, modifier: Modifier = Modifier, color: Color = BlThe
 @Composable
 fun BlSectionHeader(title: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        BlText(title, BlTheme.type.titleSm, Modifier.weight(1f), color = BlTheme.colors.onSurfaceSecondary)
+        BlText(title, BlTheme.type.titleSm, Modifier.weight(1f).padding(end = BlSpace.sm), color = BlTheme.colors.onSurfaceSecondary)
         if (action != null && onAction != null) {
             BlText(action, BlTheme.type.labelMd.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
                 Modifier.heightIn(min = 32.dp).blClickable(onClick = onAction).padding(vertical = 6.dp), color = BlTheme.colors.onSurface)
@@ -349,7 +349,8 @@ fun BlActionTile(icon: String, label: String, modifier: Modifier = Modifier, acc
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(BlSpace.xs, Alignment.CenterVertically),
     ) {
         BlIcon(icon, size = 20.dp, tint = if (accent) c.primary else c.onSurface)
-        BlText(label, BlTheme.type.labelSm, color = c.onSurface, maxLines = 2, textAlign = TextAlign.Center)
+        // Eight of them stand in half a tablet too, where "Attendance" and "Calculator" have as little room as on a small phone.
+        BlText(label, BlTheme.type.labelSm, color = c.onSurface, maxLines = 2, textAlign = TextAlign.Center, whole = true)
     }
 }
 

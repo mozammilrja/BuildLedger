@@ -193,10 +193,10 @@ private fun WorkCard(r: WorkRow, onClick: () -> Unit) {
             BlDivider()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (pending) {
-                    BlText("Cost ${s.totalCost.inr()}", BlTheme.type.monoSm, Modifier.weight(1f))
+                    BlText("Cost ${s.totalCost.inr()}", BlTheme.type.monoSm, Modifier.weight(1f).padding(end = BlSpace.sm))
                     BlText("Recorded ${s.totalPaid.inr()}", BlTheme.type.monoSm)
                 } else {
-                    BlText("Paid ${s.totalPaid.inr()} / ${s.totalCost.inr()}", BlTheme.type.monoSm, Modifier.weight(1f), maxLines = 1)
+                    BlText("Paid ${s.totalPaid.inr()} / ${s.totalCost.inr()}", BlTheme.type.monoSm, Modifier.weight(1f).padding(end = BlSpace.sm), maxLines = 1)
                     when (s.status) {
                         BalanceStatus.DUE -> BlText("Due ${s.outstanding.inr()}", BlTheme.type.monoSm)
                         BalanceStatus.SETTLED -> BlText("Settled", BlTheme.type.monoSm, color = c.success)

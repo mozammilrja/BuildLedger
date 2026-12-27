@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.3 (10), in work
+Same key, installs over every version from 2.0.0 on and keeps the data. Database version 13, unchanged.
+- **The clock and the battery can be read after turning the phone,** in the light theme. In 2.1.2 they turned white on white, because the black start page came first; in earlier versions the same happened after changing the design.
+- **On an opened foldable and on 10-inch tablets** the full names on Home, "Attendance" and "Calculator", were divided at the end, and "Net difference" was cut off. They are whole now.
+- **A gap between two amounts** in four more places, which touched on small phones with large text and with Android's largest text: the cards in "Construction work", the figures of a worker and of a contractor, and those of a floor and a room.
+
 ## 2.1.2 (9)
 The first public version of BuildLedger 2. Same key, installs over 2.0.0, 2.0.1, 2.1.0 and 2.1.1 and keeps the data. Database version 13, unchanged.
 - **A splash screen of its own.** The icon is there at once, the name comes up below it, and the red brick glows until the records are open; then it fades into the finished Home page. Until now the icon was followed by an empty page with a spinner.

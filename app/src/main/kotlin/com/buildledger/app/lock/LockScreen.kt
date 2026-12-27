@@ -67,10 +67,12 @@ fun LockScreen(activity: FragmentActivity, biometric: Boolean, digits: Int, onUn
     var pin by remember { mutableStateOf("") }
     var checking by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    // The question for the finger comes by itself. That there is no finger to ask for, or that it was put away to type the PIN, is no news then.
+    var asked by remember { mutableStateOf(false) }
     val prompt = remember {
         BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onUnlock()
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { message = errString.toString() }
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { if (asked && errorCode !in PUT_AWAY) message = errString.toString() }
         })
     }
     val info = remember {
@@ -80,10 +82,11 @@ fun LockScreen(activity: FragmentActivity, biometric: Boolean, digits: Int, onUn
     LaunchedEffect(Unit) { if (biometric) prompt.authenticate(info) }
     // Shown in its own window above the app: back leaves the app instead of navigating the hidden screens.
     BackHandler { activity.moveTaskToBack(true) }
+    fun ask() { asked = true; prompt.authenticate(info) }
     // Every try counts, so one PIN is never sent twice.
     fun check() { if (checking) return; checking = true; verifyPin(pin) { err -> checking = false; message = err; if (err != null) pin = "" } }
     val most = if (digits > 0) digits else 8
-    fun press(key: String) { when { key == FINGER -> prompt.authenticate(info); checking -> {}; key == DELETE -> pin = pin.dropLast(1); most > pin.length -> { pin += key; if (pin.length == digits) check() } } }
+    fun press(key: String) { when { key == FINGER -> ask(); checking -> {}; key == DELETE -> pin = pin.dropLast(1); most > pin.length -> { pin += key; if (pin.length == digits) check() } } }
 
     // On a small phone the words need the room more than the picture: what was wrong has to be seen without scrolling.
     val words = @Composable { roomy: Boolean, half: Boolean ->
@@ -109,7 +112,7 @@ fun LockScreen(activity: FragmentActivity, biometric: Boolean, digits: Int, onUn
     val buttons = @Composable { roomy: Boolean ->
         if (digits == 0) BlButton("Unlock", Modifier.fillMaxWidth(), enabled = pin.length >= 4) { check() }
         // The key with the finger does the same.
-        if (roomy) BlButton("Use device screen lock", Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY) { prompt.authenticate(info) }
+        if (roomy) BlButton("Use device screen lock", Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY) { ask() }
     }
     BoxWithConstraints(
         // This is a window of its own, so no touch gets to what lies under it. Nothing here may take touches away from the keys: up to 2.1.0 a finger that moved a little while pressing one did nothing.
@@ -132,5 +135,6 @@ fun LockScreen(activity: FragmentActivity, biometric: Boolean, digits: Int, onUn
 }
 
 private val DOTS = 20.dp
+private val PUT_AWAY = setOf(BiometricPrompt.ERROR_USER_CANCELED, BiometricPrompt.ERROR_NEGATIVE_BUTTON, BiometricPrompt.ERROR_CANCELED)
 private const val DELETE = "delete"; private const val FINGER = "finger"
 private val KEYS = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", FINGER, "0", DELETE)

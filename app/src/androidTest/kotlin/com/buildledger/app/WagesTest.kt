@@ -87,7 +87,7 @@ class WagesTest {
     private fun worker(name: String) = runBlocking { workforce.observeWorkers().first().first { it.name == name && it.isActive && it.id in now().ledger.attendance.map { a -> a.workerId } }.id }
     private fun position(id: Long) = now().let { WorkforceMath.position(id, finance.attendanceFacts(it), FinanceRepository.workerPayments(it)) }
     private fun open(r: KClass<*>, args: String = "{}") = ActivityScenario.launch<MainActivity>(Intent(ApplicationProvider.getApplicationContext<Context>(), MainActivity::class.java).putExtra("bl_route", r.simpleName).putExtra("bl_args", args))
-    private fun see(text: String) = ui.waitUntil(8_000) { ui.onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+    private fun see(text: String) = ui.orSaysWhatIsThere("\"$text\"") { ui.waitUntil(8_000) { ui.onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() } }
     /** Further down in a list: scrolls there first. */
     private fun find(text: String) { val m = hasText(text, substring = true); ui.waitUntil(8_000) { runCatching { ui.onNode(hasScrollToNodeAction()).performScrollToNode(m) }.isSuccess } }
     private fun press(name: String) { val m = (hasText(name) or hasContentDescription(name)) and hasClickAction(); ui.waitUntil(8_000) { ui.onAllNodes(m).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
@@ -120,19 +120,19 @@ class WagesTest {
     @Test fun paymentPdf_forAll_andForOneByName_downloadedAndShared() {
         val inst = InstrumentationRegistry.getInstrumentation(); val files = inst.targetContext.contentResolver; val ganesh = worker("Ganesh Mistri"); val before = now(); sample.removeDownloads()
         val chooser = Instrumentation.ActivityMonitor(IntentFilter(Intent.ACTION_CHOOSER), Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true)
-        fun pages(name: String): Int { val (_, uri) = sample.downloads().single { it.first == name }; return files.openFileDescriptor(uri, "r")!!.use { f -> PdfRenderer(f).use { it.pageCount } } }; val date = IndianFormat.date(today).replace('/', '-')
+        fun pages(name: String): Int { val (_, uri) = sample.downloads().single { it.first.startsWith(name) && it.first.endsWith(".pdf") } /* Android adds "(1)" if another app has put a file of that name there */; return files.openFileDescriptor(uri, "r")!!.use { f -> PdfRenderer(f).use { it.pageCount } } }; val date = IndianFormat.date(today).replace('/', '-')
         open(S295WagesToPay::class).use {
-            press("Payment PDF"); see("All workers (3)"); see("Remaining to pay, everybody together"); see("₹2,750"); see("Paid ahead, kept apart"); see("₹7,300"); press("Download"); see("Saved in Downloads: All_workers_payments_$date.pdf")
-            choose("For whom", "Ganesh Mistri, Mistri"); see("Remaining to pay"); see("₹2,500"); ui.waitUntil("only Ganesh", 8_000) { ui.onAllNodes(hasText("₹2,750"), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() }; press("Download"); see("Saved in Downloads: Ganesh_Mistri_payments_$date.pdf")
+            press("Payment PDF"); see("All workers (3)"); see("Remaining to pay, everybody together"); see("₹2,750"); see("Paid ahead, kept apart"); see("₹7,300"); press("Download"); see("Saved in Downloads: All_workers_payments_$date")
+            choose("For whom", "Ganesh Mistri, Mistri"); see("Remaining to pay"); see("₹2,500"); ui.waitUntil("only Ganesh", 8_000) { ui.onAllNodes(hasText("₹2,750"), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() }; press("Download"); see("Saved in Downloads: Ganesh_Mistri_payments_$date")
             inst.addMonitor(chooser); try { press("Share PDF"); ui.waitUntil("Android is asked where to send it", 8_000) { chooser.hits == 1 } } finally { inst.removeMonitor(chooser) }
             // A period of its own: what remained before is said first.
             press("Last 7 days"); see("Remaining before ${IndianFormat.date(today - 6)}"); see("Remaining to pay on ${IndianFormat.date(today)}"); press("Choose dates"); see("From"); press("All dates")
         }
-        assertEquals(1, pages("Ganesh_Mistri_payments_$date.pdf")); assertTrue(pages("All_workers_payments_$date.pdf") >= 1)
+        assertEquals(1, pages("Ganesh_Mistri_payments_$date")); assertTrue(pages("All_workers_payments_$date") >= 1)
         // One kind of work, from its own page: only what belongs to it. From there to everything, and to one type of worker.
         val category = db.openHelper.readableDatabase.query("SELECT id FROM work_categories WHERE name LIKE 'Tiles%'").use { it.moveToFirst(); it.getLong(0) }
         val tiles = runBlocking { projects.saveAccount(WorkAccountEntity(projectId = project, categoryId = category, code = "T", name = "Kitchen tiles", pricing = PricingMethod.DAILY_WAGE, unit = "day", createdAt = 0, updatedAt = 0)) as Outcome.Success }.value; runBlocking { workforce.mark(project, AttendanceDraft(ganesh, tiles, today, AttendanceStatus.PRESENT)) }
-        open(S298WorkCategory::class, "{\"categoryId\":$category}").use { find("Payment PDF"); press("Payment PDF"); see("Tiles & flooring"); see("All workers (1)"); see("₹700"); choose("For which work", "All kinds of work"); see("All workers (3)"); see("₹3,450"); choose("For whom", "All: Mistri (2)"); see("₹3,200"); press("Download"); see("Saved in Downloads: Mistri_payments_$date.pdf") }
+        open(S298WorkCategory::class, "{\"categoryId\":$category}").use { find("Payment PDF"); press("Payment PDF"); see("Tiles & flooring"); see("All workers (1)"); see("₹700"); choose("For which work", "All kinds of work"); see("All workers (3)"); see("₹3,450"); choose("For whom", "All: Mistri (2)"); see("₹3,200"); press("Download"); see("Saved in Downloads: Mistri_payments_$date") }
         runBlocking { db.openHelper.writableDatabase.run { execSQL("DELETE FROM attendance WHERE workAccountId = $tiles"); execSQL("DELETE FROM work_accounts WHERE id = $tiles") } }
         // The same from the worker's own page. Looking at a PDF, or sending it, changes nothing.
         open(S293WorkerAccount::class, "{\"workerId\":$ganesh}").use { press("Payment PDF"); see("Ganesh Mistri, Mistri"); see("₹2,500"); see("Days worked") }; assertEquals(before.ledger, now().ledger)

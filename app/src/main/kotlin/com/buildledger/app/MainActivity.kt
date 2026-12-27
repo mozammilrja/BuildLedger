@@ -3,6 +3,7 @@ package com.buildledger.app
 import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.platform.LocalConfiguration
 import com.buildledger.core.designsystem.SameTextSize
 import com.buildledger.feature.onboarding.StartPage
 import com.buildledger.feature.settings.restartApp
@@ -101,6 +102,8 @@ class MainActivity : FragmentActivity() {
         splash.setKeepOnScreenCondition { vm.preferences.value.let { it == null || vm.records.value == null && !it.startsOpen() } }
         splash.setOnExitAnimationListener { it.remove(); bars() }
         bars()
+        // Back in the page one had left, after Android closed the app in the background: no figures of Home to wait for.
+        val again = savedInstanceState != null
         setContent {
             val prefs by vm.preferences.collectAsStateWithLifecycle()
             val locked by vm.locked.collectAsStateWithLifecycle()
@@ -109,7 +112,8 @@ class MainActivity : FragmentActivity() {
             if (readable == null && !p.startsOpen()) return@setContent
             var starting by remember { mutableStateOf(readable == null) }
             val dark = when (p.theme) { ThemePreference.DARK -> true; ThemePreference.LIGHT -> false; ThemePreference.SYSTEM -> isSystemInDarkTheme() }
-            LaunchedEffect(dark || starting) { bars(dark || starting) }
+            // Also after turning, folding or dividing the screen: Android's helper then sets the bars again, always as it was told the very first time, and that was for the black start page.
+            LaunchedEffect(dark || starting, LocalConfiguration.current) { bars(dark || starting) }
             val focus = LocalFocusManager.current
             val keyboard = LocalSoftwareKeyboardController.current
             LaunchedEffect(showLock) {
@@ -124,7 +128,7 @@ class MainActivity : FragmentActivity() {
                     LaunchedEffect(Unit) { window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE); shield.show() }
                     BuildLedgerTheme(darkTheme = dark, textScale = p.textScale / 100f) { com.buildledger.feature.settings.RecordsUnreadable(onRetry = { restartApp(this@MainActivity) }) }
                 }
-                if (starting) StartPage(ready = readable == false || readable == true && figuresThere(), still = p.reduceMotion) { starting = false }
+                if (starting) StartPage(ready = readable == false || readable == true && (again || figuresThere()), still = p.reduceMotion) { starting = false }
             }
         }
         if (vm.contentHidden) shield.hide()

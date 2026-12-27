@@ -53,7 +53,7 @@ object BlWindow {
     /** The empty space left and right of a list in a wide window, so that its lines stay short enough to read. */
     val margin: Dp @Composable get() = ((width - READING - (if (sideNavigation) 89.dp else 0.dp)) / 2).coerceAtLeast(0.dp)
     /** A phone on its side, half a screen, or a small phone with large text: the bars above and below get narrower, so that something is left to read between them. */
-    val low: Boolean @Composable get() = height / LocalDensity.current.fontScale.coerceAtLeast(1f) < 480.dp
+    val low: Boolean @Composable get() = height / LocalDensity.current.fontScale.coerceAtLeast(1f) < 500.dp
     /** How many small boxes stand in a row: [designed], or fewer where the words in them, [each] wide at the usual text size, would break. */
     @Composable fun columns(designed: Int, each: Dp): Int { val room = width.coerceAtMost(READING) - (if (sideNavigation) 89.dp else 0.dp) - BlSpace.page * 2 + BlSpace.sm; return (room / (each * LocalDensity.current.fontScale.coerceAtLeast(1f) + BlSpace.sm)).toInt().coerceIn(1, designed) }
 }

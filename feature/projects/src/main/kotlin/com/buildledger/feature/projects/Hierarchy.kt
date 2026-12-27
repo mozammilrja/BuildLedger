@@ -176,7 +176,7 @@ fun FloorDetailsScreen(nav: NavController, vm: FloorDetailsViewModel = hiltViewM
         if (s == null) return@BlScreen
         BlCard(Modifier.fillMaxWidth()) {
             Row {
-                StatFigure("Floor area", s.floor.areaSqFt?.let { IndianFormat.quantity(it) } ?: "—", Modifier.weight(1f), unit = if (s.floor.areaSqFt != null) "sq ft" else null)
+                StatFigure("Floor area", s.floor.areaSqFt?.let { IndianFormat.quantity(it) } ?: "—", Modifier.weight(1f).padding(end = BlSpace.sm), unit = if (s.floor.areaSqFt != null) "sq ft" else null)
                 StatFigure("Floor cost", s.cost.inr(), Modifier.weight(1f))
             }
         }
@@ -288,7 +288,7 @@ fun RoomDetailsScreen(nav: NavController, vm: RoomDetailsViewModel = hiltViewMod
         val g = s.geometry
         BlCard(Modifier.fillMaxWidth()) {
             Row {
-                StatFigure("Floor area", g.floorArea?.let { IndianFormat.quantity(it) } ?: "—", Modifier.weight(1f), unit = if (g.floorArea != null) "sq ft" else null)
+                StatFigure("Floor area", g.floorArea?.let { IndianFormat.quantity(it) } ?: "—", Modifier.weight(1f).padding(end = BlSpace.sm), unit = if (g.floorArea != null) "sq ft" else null)
                 StatFigure("Work accounts", "${s.accounts.size}", Modifier.weight(1f))
             }
         }

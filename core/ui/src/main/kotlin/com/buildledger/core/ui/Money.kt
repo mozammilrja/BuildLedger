@@ -91,8 +91,8 @@ fun FinancialSummaryCard(summary: ProjectSummary, accountCount: Int, modifier: M
 @Composable
 fun SummaryCell(label: String, value: String, modifier: Modifier = Modifier, color: Color = BlTheme.colors.onSurface) {
     Column(modifier.padding(end = BlSpace.sm)) {
-        BlText(label, BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary, maxLines = 1)
-        BlText(value, BlTheme.type.headlineSm.copy(fontFeatureSettings = "tnum"), color = color, maxLines = 1)
+        BlText(label, BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary, maxLines = 1, whole = true)
+        BlText(value, BlTheme.type.headlineSm.copy(fontFeatureSettings = "tnum"), color = color, maxLines = 1, whole = true)
     }
 }
 

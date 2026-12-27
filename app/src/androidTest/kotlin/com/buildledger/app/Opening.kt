@@ -20,6 +20,11 @@ internal fun ComposeTestRule.stillLoading(): Boolean {
 }
 private val BUSY = listOf("Loading", "Building report", "Generating report", "Rendering", "Making the")
 
+/** A test that waits in vain for something says what was on the screen instead. */
+internal fun ComposeTestRule.orSaysWhatIsThere(what: String, wait: () -> Unit) { try { wait() } catch (e: Throwable) {
+    fun words(n: SemanticsNode): List<String> = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + n.children.flatMap(::words)
+    throw AssertionError("$what isn't there, but: ${onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false).flatMap(::words)}", e) } }
+
 /** Waits until the records are there. A page that never gets that far is not an error here: what is checked next will show it. */
 internal fun ComposeTestRule.untilLoaded(most: Long = 5_000) { val end = System.currentTimeMillis() + most; while (runCatching { stillLoading() }.getOrDefault(true) && System.currentTimeMillis() < end) { Thread.sleep(40); runCatching { waitForIdle() } } }
 
