@@ -140,7 +140,7 @@
     <string name="ease_contrast">High contrast</string>
     <string name="ease_contrast_hint">Stronger text and lines, also for bright sunlight</string>
     <string name="ease_motion">Less movement</string>
-    <string name="ease_motion_hint">Screens change at once, without fading</string>
+    <string name="ease_motion_hint">Screens and windows change at once, nothing slides or fades</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
     <string name="rc_title">Restore check</string>

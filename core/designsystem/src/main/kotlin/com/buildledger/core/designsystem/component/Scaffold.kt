@@ -127,7 +127,7 @@ fun BlScreen(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = BlTheme.colors
-    Box(modifier.fillMaxSize().background(c.background)) {
+    Box(modifier.fillMaxSize().blPageEdge().background(c.background)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
             BlTopBar(title, subtitle = subtitle, onBack = onBack, actions = actions)
             Box(Modifier.weight(1f).fillMaxWidth().then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier), contentAlignment = Alignment.TopCenter) {
@@ -159,7 +159,7 @@ fun BlListScreen(
     content: LazyListScope.() -> Unit,
 ) {
     val c = BlTheme.colors
-    Box(modifier.fillMaxSize().background(c.background)) {
+    Box(modifier.fillMaxSize().blPageEdge().background(c.background)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
             BlTopBar(title, subtitle = subtitle, onBack = onBack, actions = actions)
             val side = BlWindow.margin

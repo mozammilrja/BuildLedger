@@ -161,7 +161,9 @@ object BlRadius {
 }
 
 /** Motion tokens: state change 100 ms ease-out; surface enter 220 ms; exit 150 ms. */
-object BlMotion { const val STATE_MS = 100; const val ENTER_MS = 220; const val EXIT_MS = 150 }
+object BlMotion { const val STATE_MS = 100; const val ENTER_MS = 220; const val EXIT_MS = 150
+    /** A page or a window that comes from the side or from below: quick at first, then softly into place. */
+    const val PAGE_MS = 340; val PAGE = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f) }
 
 val LocalBlColors = staticCompositionLocalOf { DarkBlColors }
 val LocalBlTypography = staticCompositionLocalOf { BlTypography() }

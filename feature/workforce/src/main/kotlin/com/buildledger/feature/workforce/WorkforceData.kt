@@ -1,32 +1,19 @@
 package com.buildledger.feature.workforce
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -45,18 +32,12 @@ import com.buildledger.core.database.entity.RateHistoryEntity
 import com.buildledger.core.database.entity.WorkAccountEntity
 import com.buildledger.core.database.entity.WorkerAssignmentEntity
 import com.buildledger.core.database.entity.WorkerEntity
-import com.buildledger.core.designsystem.BlRadius
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
-import com.buildledger.core.designsystem.component.BlWindow
-import com.buildledger.core.designsystem.component.BlScrim
-import com.buildledger.core.designsystem.component.blConsumeTaps
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlCard
-import com.buildledger.core.designsystem.component.BlIcon
 import com.buildledger.core.designsystem.component.BlOverline
 import com.buildledger.core.designsystem.component.BlText
-import com.buildledger.core.designsystem.component.blClickable
 import com.buildledger.core.finance.AccountSummary
 import com.buildledger.core.finance.AttendanceDiscrepancy
 import com.buildledger.core.finance.AttendanceFact
@@ -71,6 +52,8 @@ import com.buildledger.core.model.Money
 import com.buildledger.core.model.PaymentType
 import com.buildledger.core.model.PricingMethod
 import com.buildledger.core.model.sumOfMoney
+import com.buildledger.core.ui.BlDialogFrame
+import com.buildledger.core.ui.BlSheetFrame
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -318,37 +301,13 @@ internal fun FigureRow(cells: List<Triple<String, String, Color?>>, modifier: Mo
     }
 }
 
-/** Bottom sheet drawn by a dialog destination (054, 070-style sheets): scrim, rounded elevated panel, tap outside to close. */
+/** Bottom sheet drawn by a dialog destination (054). */
 @Composable
-internal fun SheetFrame(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val c = BlTheme.colors
-    Box(Modifier.fillMaxSize()) {
-        BlScrim(onDismiss)
-        Column(
-            Modifier.align(Alignment.BottomCenter).widthIn(max = BlWindow.READING).fillMaxWidth().clip(RoundedCornerShape(topStart = BlRadius.xl, topEnd = BlRadius.xl))
-                .background(c.surfaceElevated).blConsumeTaps().windowInsetsPadding(WindowInsets.navigationBars).verticalScroll(rememberScrollState()).padding(BlSpace.page),
-            verticalArrangement = Arrangement.spacedBy(BlSpace.md),
-        ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(c.border))
-            content()
-        }
-    }
-}
+internal fun SheetFrame(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = BlSheetFrame(onDismiss, maxHeight = Dp.Unspecified) { content() }
 
 /** Centred card dialog drawn by a dialog destination (055, 068). */
 @Composable
-internal fun DialogFrame(onDismiss: () -> Unit, icon: String? = null, iconTint: Color = BlTheme.colors.warning, content: @Composable ColumnScope.() -> Unit) {
-    val c = BlTheme.colors
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        BlScrim(onDismiss)
-        BlCard(Modifier.padding(horizontal = BlSpace.page).widthIn(max = BlWindow.DIALOG).fillMaxWidth().blConsumeTaps().verticalScroll(rememberScrollState()), background = c.surface, radius = BlRadius.lg, padding = PaddingValues(BlSpace.xl)) {
-            if (icon != null) Box(Modifier.size(48.dp).clip(CircleShape).background(iconTint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                BlIcon(icon, size = 24.dp, tint = iconTint)
-            }
-            content()
-        }
-    }
-}
+internal fun DialogFrame(onDismiss: () -> Unit, icon: String? = null, iconTint: Color = BlTheme.colors.warning, content: @Composable ColumnScope.() -> Unit) = BlDialogFrame(onDismiss, icon, iconTint, content)
 
 /** Info note stating that account balances, not worker figures, are authoritative. */
 const val AUTHORITATIVE_NOTE = "Account balances are authoritative: each work account is balanced on its own. Worker figures show wages from " +

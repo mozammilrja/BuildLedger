@@ -13,14 +13,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,12 +26,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -58,16 +56,11 @@ import com.buildledger.core.database.entity.kind
 import com.buildledger.core.designsystem.BlRadius
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
-import com.buildledger.core.designsystem.DarkBlColors
 import com.buildledger.core.designsystem.BuildLedgerTheme
+import com.buildledger.core.designsystem.component.BlTabPage
 import com.buildledger.core.designsystem.component.BlWindow
-import com.buildledger.core.designsystem.component.BlScrim
-import com.buildledger.core.designsystem.component.blConsumeTaps
-import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlActionTile
 import com.buildledger.core.designsystem.component.BlAlertBanner
-import com.buildledger.core.designsystem.component.BlButton
-import com.buildledger.core.designsystem.component.BlButtonStyle
 import com.buildledger.core.designsystem.component.BlCard
 import com.buildledger.core.designsystem.component.BlTwoPane
 import com.buildledger.core.designsystem.component.BlChipRow
@@ -89,6 +82,7 @@ import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.model.WorkerRole
+import com.buildledger.core.ui.BlSheetFrame
 import com.buildledger.core.ui.lockAwareDialog
 import com.buildledger.core.navigation.S006HomeDashboardDark
 import com.buildledger.core.navigation.S006HomeDashboardLight
@@ -132,13 +126,13 @@ import java.math.BigDecimal
 import javax.inject.Inject
 
 fun NavGraphBuilder.dashboardGraph(nav: NavController) {
-    composable<S006HomeDashboardDark> { HomeOrSimple(nav) }
+    composable<S006HomeDashboardDark> { BlTabPage { HomeOrSimple(nav) } }
     composable<com.buildledger.core.navigation.S269GuidedEntry> { GuidedEntryScreen(nav, it.arguments?.getString("kind") ?: "payment") }
-    composable<com.buildledger.core.navigation.S270SimpleMoney> { SimpleMoneyScreen(nav) }
-    composable<com.buildledger.core.navigation.S271SimpleMore> { SimpleMoreScreen(nav) }
+    composable<com.buildledger.core.navigation.S270SimpleMoney> { BlTabPage { SimpleMoneyScreen(nav) } }
+    composable<com.buildledger.core.navigation.S271SimpleMore> { BlTabPage { SimpleMoreScreen(nav) } }
     // The light design is the same screen rendered in the light theme.
-    composable<S006HomeDashboardLight> { BuildLedgerTheme(darkTheme = false) { HomeDashboard(nav) } }
-    composable<S007EmptyDashboard> { EmptyDashboard(nav) }
+    composable<S006HomeDashboardLight> { BuildLedgerTheme(darkTheme = false) { BlTabPage { HomeDashboard(nav) } } }
+    composable<S007EmptyDashboard> { BlTabPage { EmptyDashboard(nav) } }
     lockAwareDialog<S009GlobalQuickAddMenu> { QuickAddMenu(nav) }
     composable<S010GlobalActivityFeed> { ActivityFeed(nav) }
 }
@@ -354,36 +348,31 @@ fun EmptyDashboard(nav: NavController) {
 fun QuickAddMenu(nav: NavController, vm: DashboardViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
-    Box(Modifier.fillMaxSize()) {
-        BlScrim { nav.popBackStack() }
-        Column(Modifier.align(Alignment.BottomCenter).widthIn(max = BlWindow.READING).fillMaxWidth().clip(RoundedCornerShape(topStart = BlRadius.xl, topEnd = BlRadius.xl))
-            .background(c.surfaceElevated).blConsumeTaps().windowInsetsPadding(WindowInsets.navigationBars).verticalScroll(rememberScrollState()).padding(BlSpace.page),
-            verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    BlText("Quick add", BlTheme.type.headlineMd)
-                    BlText("${s.project?.name ?: "No project"} · Offline", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
-                }
-                BlIconButton("close", "Close") { nav.popBackStack() }
+    BlSheetFrame({ nav.popBackStack() }, handle = false, maxHeight = Dp.Unspecified) { close ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                BlText("Quick add", BlTheme.type.headlineMd)
+                BlText("${s.project?.name ?: "No project"} · Offline", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
             }
-            val items = listOf(
-                Triple("how_to_reg", "Add attendance", S056DailyAttendanceSheet()), Triple("payments", "Add payment", S072AllTransactionsList),
-                Triple("receipt_long", "Add expense", S092AddExpense), Triple("person_add", "Add worker", S042AddWorker()),
-                Triple("inventory_2", "Add material", S177AllMaterialsCatalog), Triple("straighten", "Add measure", S107SavedMeasurements),
-                Triple("add_business", "Add work", S027WorkCategoryGrid), Triple("photo_camera", "Add photo", S207SitePhotosGallery),
-                Triple("document_scanner", "Import data", S221SmartImportOfflineOcr),
-            )
-            val across = BlWindow.columns(3, 78.dp)
-            items.chunked(across).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
-                    row.forEach { (icon, label, route) ->
-                        BlActionTile(icon, label, Modifier.weight(1f), accent = icon == "how_to_reg") {
-                            if (s.project == null && route !is S042AddWorker) nav.navigate(S012CreateProject) { popUpTo<S009GlobalQuickAddMenu> { inclusive = true } }
-                            else nav.navigate(route) { popUpTo<S009GlobalQuickAddMenu> { inclusive = true } }
-                        }
+            BlIconButton("close", "Close", onClick = close)
+        }
+        val items = listOf(
+            Triple("how_to_reg", "Add attendance", S056DailyAttendanceSheet()), Triple("payments", "Add payment", S072AllTransactionsList),
+            Triple("receipt_long", "Add expense", S092AddExpense), Triple("person_add", "Add worker", S042AddWorker()),
+            Triple("inventory_2", "Add material", S177AllMaterialsCatalog), Triple("straighten", "Add measure", S107SavedMeasurements),
+            Triple("add_business", "Add work", S027WorkCategoryGrid), Triple("photo_camera", "Add photo", S207SitePhotosGallery),
+            Triple("document_scanner", "Import data", S221SmartImportOfflineOcr),
+        )
+        val across = BlWindow.columns(3, 78.dp)
+        items.chunked(across).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
+                row.forEach { (icon, label, route) ->
+                    BlActionTile(icon, label, Modifier.weight(1f), accent = icon == "how_to_reg") {
+                        if (s.project == null && route !is S042AddWorker) nav.navigate(S012CreateProject) { popUpTo<S009GlobalQuickAddMenu> { inclusive = true } }
+                        else nav.navigate(route) { popUpTo<S009GlobalQuickAddMenu> { inclusive = true } }
                     }
-                    repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
                 }
+                repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

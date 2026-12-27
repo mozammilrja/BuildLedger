@@ -1,7 +1,14 @@
 # Changelog
 
 ## 2.1.1 (8)
-The first public version of BuildLedger 2. Same key, installs over 2.0.0, 2.0.1 and 2.1.0 and keeps the data. Database version 12, unchanged.
+The first public version of BuildLedger 2. Same key, installs over 2.0.0, 2.0.1 and 2.1.0 and keeps the data. Database version 13: one new column, for the name of a worker's trade.
+- **A payment PDF for each worker by name, for one type of worker, for one kind of work such as tiles, or for all:** days worked with the wage rate of each day, every payment with its date and method, and what remained after it. For all dates, the last 7 days, a month or any dates; a period
+  begins with what remained before. Download puts it into the phone's Downloads in one step, Share hands it to WhatsApp or any other app; also as a picture or an Excel table. From "Wages to pay", from every worker, from the page of each kind of work and from the reports. The
+  receipt of a wage payment now says what remained after it.
+- **Workers aren't limited to labour and mistri any more.** More than 40 kinds to choose from, first those who do the work it is for: tile mistri, tile helper and marble mistri for tiles, plumber and plumber helper for plumbing, and so on. Whoever isn't
+  among them gets any name you type, and whether their wages count as labour or as a trade. Every list, filter, report and work page shows these names, with their own line of days, rate and cost. A misspelt name is corrected for everybody at once.
+- **Your own kinds of work, such as painting or putty,** start with a name and one tap, from "By category" and from the form for a new work. Their names can be changed, and they can be removed while nothing is in them.
+- **Who works here:** the page of each kind of work lists its people with days, rate and what is still to pay, and adds new ones on the spot. The wage rate also stands in "Wages to pay" and next to each kind of worker.
 - **Every kind of work has a page of its own:** tiles, plaster, electrical and all others, under Work → "By category" and in Simple Mode. It shows what labour, mistri, material and other costs came to, how far the work is, and what is still
   to pay. From 10 % on it estimates what labour and mistri will still cost, and so the final cost and the price per sq ft. A new work starts with one tap; attendance, material, payments and other costs are entered from the same page.
 - **All the tiles in the house, floor and walls:** what is laid in each room, what is planned, and which rooms aren't in the list yet. One tap sets the work to what is laid.
@@ -24,6 +31,9 @@ The first public version of BuildLedger 2. Same key, installs over 2.0.0, 2.0.1 
 - **A photo taken in the evening** by a camera that doesn't note its time zone was filed 5½ hours late, sometimes under the next day. Now its own time counts. Only new photos are affected.
 - **English on every phone.** On a phone set to another language, names of months and weekdays appeared in that language, digits could change, and in Urdu or Arabic the whole app ran from right to left.
 - **Messages no longer hide behind the window they belong to.** "Recovery exceeds the open advance" or "Choose both photos" appeared at the lower edge of the screen, underneath the open window, so Save seemed to do nothing.
+- **The back gesture moves the page with the finger,** from the left and from the right edge: the page before lies underneath, a little darker, with its menu, and comes into place; letting go early brings the page back. Until now both pages were
+  faded into each other. Opening a page is the same movement the other way round, and the tabs change softly. Quick add, the project list and the filter windows come up from below, can be pulled down, and give way to the back gesture. With "Less
+  movement" switched on, or animations off in Android, nothing moves.
 - **It fits every device.** All pages are now checked on 17 kinds of displays, from the smallest phones to foldables, tablets and large windows, upright and sideways, and with the largest text Android offers. On small phones and with large text, words,
   amounts and dates are no longer divided or cut off: the text gets a little smaller, takes a second line, or fewer things stand in a row. On its side a phone keeps room for the list, on a tablet lines stay short enough to read, and the keyboard no
   longer covers fields in lists. Unfolding a phone or connecting a keyboard doesn't start the page anew.

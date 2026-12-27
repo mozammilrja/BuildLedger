@@ -6,7 +6,7 @@ There is no advertising, no analytics and no developer server, in either version
 - **Google version:** has the internet permission for one purpose: your own encrypted backups and sync, if you connect an account. Until you do, it sends nothing either.
 
 - Records, photos and documents are stored encrypted on your phone (`SECURITY.md`).
-- Files leave the app only when you export, share or back them up. Exported reports are plain files.
+- Files leave the app only when you export, download, share or back them up. Exported reports and payment PDFs are plain files with names, dates and amounts: "Download" puts them into the phone's Downloads folder, where you and apps that may read your files find them. BuildLedger doesn't delete them there.
 - Bill scanning runs on the phone. The Google library it uses contains a usage logger; its sender is removed from the app.
 - Camera and notification permissions are asked for when needed and can be refused.
 - **Microphone:** used only if you switch on voice entry and tap a microphone in a text field. BuildLedger asks Android for the recognition that runs on the phone itself; if there is none, voice entry isn't

@@ -4,6 +4,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.buildledger.core.designsystem.component.BlTabPage
 import com.buildledger.core.navigation.S246MoreSettingsHub
 import com.buildledger.core.navigation.S247GlobalOfflineSearch
 import com.buildledger.core.navigation.S248SearchResults
@@ -29,7 +30,7 @@ import com.buildledger.core.navigation.S267SyncDecision
 
 /** More, search, reminders, security, backup and settings (246–260). */
 fun NavGraphBuilder.settingsGraph(nav: NavController) {
-    composable<S246MoreSettingsHub> { MoreHubScreen(nav) }
+    composable<S246MoreSettingsHub> { BlTabPage { MoreHubScreen(nav) } }
     composable<S247GlobalOfflineSearch> { SearchScreen(nav) }
     composable<S248SearchResults> { SearchResultsScreen(nav) }
     composable<S249RemindersAlerts> { RemindersScreen(nav) }

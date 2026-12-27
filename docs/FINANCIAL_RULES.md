@@ -69,6 +69,9 @@ Implemented in `core/finance` (`FinancialEngine`, `ReconciliationDetector`, `Pay
   line "Count it for …" is there before saving and can be switched off.
 - A payment that two phones gave to different people counts for more than was paid. It is listed with the others, to be put right on its own page.
 - Two equal payments within a week are a possible duplicate unless it is known that different people got them, whether that was said when paying or later.
+- **Kinds of worker** (`WorkerKind`): whatever a kind is called, it changes no amount (tested with random ledgers). A name the user typed also says whether the wages stand with labour or with mistris and other trades; that only decides the line they are shown on.
+- **Payment PDF (300, `WageReport`):** the figures of 293 and 295 on paper, for all dates or a period. For one kind of work it holds only what belongs to it, says so, and leaves out payments that name no work. A period begins with what remained before it, and two periods that follow each other fit together (`WorkforceMath.period`). Remaining and paid ahead stand in two columns; for somebody
+  with several works they are added up separately, and in a period every work has a line of its own. Payments that name nobody are listed apart and in nobody's sum. The signature line only confirms the payments listed; it changes nothing.
 
 ## Work by category (2.1.1, screens 297 and 298; no change to the database)
 Everything is worked out from the ledger; nothing is stored for it, and nothing here is part of a total.

@@ -5,6 +5,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.buildledger.core.calculations.CalculatorRegistry
+import com.buildledger.core.designsystem.component.BlTabPage
 import com.buildledger.core.navigation.S106CalculatorsMeasurementHub
 import com.buildledger.core.navigation.S107SavedMeasurements
 import com.buildledger.core.navigation.S108MeasurementDetail
@@ -26,7 +27,7 @@ import com.buildledger.core.navigation.S155MeasurementExportSummary
  * those share the calculator screen, which lives in this module (feature modules don't depend on each other).
  */
 fun NavGraphBuilder.calculatorsGraph(nav: NavController) {
-    composable<S106CalculatorsMeasurementHub> { CalculatorsHubScreen(nav) }
+    composable<S106CalculatorsMeasurementHub> { BlTabPage { CalculatorsHubScreen(nav) } }
     composable<S107SavedMeasurements> { SavedMeasurementsScreen(nav) }
     composable<S108MeasurementDetail> { MeasurementDetailScreen(nav, it.toRoute<S108MeasurementDetail>().measurementId) }
     composable<S109CalculationHistory> { CalculationHistoryScreen(nav) }

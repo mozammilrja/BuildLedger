@@ -1,31 +1,22 @@
 package com.buildledger.feature.projects
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -39,26 +30,19 @@ import com.buildledger.core.common.TimeSource
 import com.buildledger.core.data.repo.FinanceRepository
 import com.buildledger.core.data.repo.ProjectRepository
 import com.buildledger.core.database.entity.ProjectEntity
-import com.buildledger.core.designsystem.BlRadius
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
-import com.buildledger.core.designsystem.component.BlWindow
-import com.buildledger.core.designsystem.component.BlScrim
-import com.buildledger.core.designsystem.component.blConsumeTaps
 import com.buildledger.core.designsystem.component.BlButton
-import com.buildledger.core.designsystem.component.BlButtonStyle
 import com.buildledger.core.designsystem.component.BlCard
 import com.buildledger.core.designsystem.component.BlConfirmDialog
 import com.buildledger.core.designsystem.component.BlDateField
 import com.buildledger.core.designsystem.component.BlDropdown
 import com.buildledger.core.designsystem.component.BlIcon
 import com.buildledger.core.designsystem.component.BlIconButton
-import com.buildledger.core.designsystem.component.BlOverline
 import com.buildledger.core.designsystem.component.BlScreen
 import com.buildledger.core.designsystem.component.BlText
 import com.buildledger.core.designsystem.component.BlTextField
 import com.buildledger.core.designsystem.component.FieldStyle
-import com.buildledger.core.designsystem.component.blClickable
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.ProjectStatus
@@ -68,6 +52,7 @@ import com.buildledger.core.navigation.S012CreateProject
 import com.buildledger.core.navigation.S013EditProject
 import com.buildledger.core.navigation.S014ProjectOverview
 import com.buildledger.core.navigation.S025ArchivedProjects
+import com.buildledger.core.ui.BlSheetFrame
 import com.buildledger.core.ui.KeptForm
 import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
@@ -77,13 +62,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.math.BigDecimal
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -222,41 +205,36 @@ fun ProjectSwitcher(nav: NavController, vm: SwitcherViewModel = hiltViewModel())
     val rows by vm.rows.collectAsStateWithLifecycle()
     val active by vm.active.collectAsStateWithLifecycle()
     val c = BlTheme.colors
-    Box(Modifier.fillMaxSize()) {
-        BlScrim { nav.popBackStack() }
-        Column(Modifier.align(Alignment.BottomCenter).widthIn(max = BlWindow.READING).fillMaxWidth().clip(RoundedCornerShape(topStart = BlRadius.xl, topEnd = BlRadius.xl))
-            .background(c.surfaceElevated).blConsumeTaps().windowInsetsPadding(WindowInsets.navigationBars).padding(BlSpace.page),
-            verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BlText("Switch project", BlTheme.type.headlineMd, Modifier.weight(1f))
-                BlIconButton("close", "Close") { nav.popBackStack() }
-            }
-            rows.forEach { r ->
-                val isActive = r.project.id == active?.id
-                BlCard(Modifier.fillMaxWidth(), selected = isActive, borderColor = if (isActive) c.primary else c.border, padding = androidx.compose.foundation.layout.PaddingValues(BlSpace.md),
-                    onClick = { if (isActive) nav.popBackStack() else vm.select(r.project.id) { nav.navigate(S006HomeDashboardDark) { popUpTo(0) } } }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        BlIcon(if (r.project.projectType == "Renovation") "home_repair_service" else "house", size = 22.dp)
-                        Spacer(Modifier.width(BlSpace.md))
-                        Column(Modifier.weight(1f)) {
-                            BlText(r.project.name, BlTheme.type.titleMd)
-                            BlText("${r.spent.inr()} spent · ${r.project.status.label}", BlTheme.type.monoSm, color = c.onSurfaceSecondary)
-                        }
-                        BlIcon(if (isActive) "check_circle" else "chevron_right", size = 20.dp, tint = if (isActive) c.primary else c.onSurfaceSecondary, filled = isActive)
-                    }
-                }
-            }
-            BlCard(Modifier.fillMaxWidth(), padding = androidx.compose.foundation.layout.PaddingValues(BlSpace.md), onClick = { nav.navigate(S011AllProjects) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    BlIcon("grid_view", size = 22.dp); Spacer(Modifier.width(BlSpace.md))
-                    Column(Modifier.weight(1f)) {
-                        BlText("All projects combined", BlTheme.type.titleMd)
-                        BlText("${rows.count { it.project.status != ProjectStatus.COMPLETED }} active · ${rows.count { it.project.status == ProjectStatus.COMPLETED }} completed", BlTheme.type.monoSm, color = c.onSurfaceSecondary)
-                    }
-                    BlIcon("chevron_right", size = 20.dp, tint = c.onSurfaceSecondary)
-                }
-            }
-            BlButton("New Project", Modifier.fillMaxWidth(), icon = "add") { nav.navigate(S012CreateProject) }
+    BlSheetFrame({ nav.popBackStack() }, handle = false, maxHeight = Dp.Unspecified, spacing = BlSpace.sm) { close ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BlText("Switch project", BlTheme.type.headlineMd, Modifier.weight(1f))
+            BlIconButton("close", "Close", onClick = close)
         }
+        rows.forEach { r ->
+            val isActive = r.project.id == active?.id
+            BlCard(Modifier.fillMaxWidth(), selected = isActive, borderColor = if (isActive) c.primary else c.border, padding = androidx.compose.foundation.layout.PaddingValues(BlSpace.md),
+                onClick = { if (isActive) nav.popBackStack() else vm.select(r.project.id) { nav.navigate(S006HomeDashboardDark) { popUpTo(0) } } }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BlIcon(if (r.project.projectType == "Renovation") "home_repair_service" else "house", size = 22.dp)
+                    Spacer(Modifier.width(BlSpace.md))
+                    Column(Modifier.weight(1f)) {
+                        BlText(r.project.name, BlTheme.type.titleMd)
+                        BlText("${r.spent.inr()} spent · ${r.project.status.label}", BlTheme.type.monoSm, color = c.onSurfaceSecondary)
+                    }
+                    BlIcon(if (isActive) "check_circle" else "chevron_right", size = 20.dp, tint = if (isActive) c.primary else c.onSurfaceSecondary, filled = isActive)
+                }
+            }
+        }
+        BlCard(Modifier.fillMaxWidth(), padding = androidx.compose.foundation.layout.PaddingValues(BlSpace.md), onClick = { nav.navigate(S011AllProjects) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BlIcon("grid_view", size = 22.dp); Spacer(Modifier.width(BlSpace.md))
+                Column(Modifier.weight(1f)) {
+                    BlText("All projects combined", BlTheme.type.titleMd)
+                    BlText("${rows.count { it.project.status != ProjectStatus.COMPLETED }} active · ${rows.count { it.project.status == ProjectStatus.COMPLETED }} completed", BlTheme.type.monoSm, color = c.onSurfaceSecondary)
+                }
+                BlIcon("chevron_right", size = 20.dp, tint = c.onSurfaceSecondary)
+            }
+        }
+        BlButton("New Project", Modifier.fillMaxWidth(), icon = "add") { nav.navigate(S012CreateProject) }
     }
 }

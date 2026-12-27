@@ -4,6 +4,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.buildledger.core.designsystem.component.BlTabPage
 import com.buildledger.core.ui.lockAwareDialog
 import com.buildledger.core.navigation.S041AllWorkersContractors
 import com.buildledger.core.navigation.S042AddWorker
@@ -43,7 +44,7 @@ import com.buildledger.core.navigation.S296PaidToWhom
 
 /** Workforce screens 041–070. */
 fun NavGraphBuilder.workforceGraph(nav: NavController) {
-    composable<S041AllWorkersContractors> { AllWorkersScreen(nav, it) }
+    composable<S041AllWorkersContractors> { entry -> BlTabPage { AllWorkersScreen(nav, entry) } }
     composable<S042AddWorker> { WorkerFormScreen(nav, editing = false) }
     composable<S043EditWorker> { WorkerFormScreen(nav, editing = true) }
     composable<S044WorkerProfile> { WorkerProfileScreen(nav, it.toRoute<S044WorkerProfile>().workerId) }
@@ -58,7 +59,7 @@ fun NavGraphBuilder.workforceGraph(nav: NavController) {
     composable<S053WorkerWageRateHistory> { WorkerRateHistoryScreen(nav, it.toRoute<S053WorkerWageRateHistory>().workerId) }
     lockAwareDialog<S054TeamRoleFilterSheet> { TeamRoleFilterSheet(nav) }
     lockAwareDialog<S055WorkerDeactivateDialog> { WorkerDeactivateDialog(nav, it.toRoute<S055WorkerDeactivateDialog>().workerId) }
-    composable<S056DailyAttendanceSheet> { DailyAttendanceScreen(nav, it) }
+    composable<S056DailyAttendanceSheet> { entry -> BlTabPage { DailyAttendanceScreen(nav, entry) } }
     composable<S057MarkSingleAttendance> { MarkAttendanceScreen(nav, it) }
     composable<S058BulkAttendanceEntry> { BulkAttendanceScreen(nav, it) }
     composable<S059AttendanceCalendarView> { AttendanceCalendarScreen(nav, it.toRoute<S059AttendanceCalendarView>().workerId) }

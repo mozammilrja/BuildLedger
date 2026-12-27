@@ -4,6 +4,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.buildledger.core.designsystem.component.BlTabPage
 import com.buildledger.core.navigation.S206PhotosDocumentsVault
 import com.buildledger.core.navigation.S207SitePhotosGallery
 import com.buildledger.core.navigation.S208PhotoDetailViewer
@@ -22,7 +23,7 @@ import com.buildledger.core.navigation.S220DocumentsEmptyState
 
 /** Photos and documents vault (206–220). Everything stays in the app's private storage. */
 fun NavGraphBuilder.vaultGraph(nav: NavController) {
-    composable<S206PhotosDocumentsVault> { VaultHubScreen(nav) }
+    composable<S206PhotosDocumentsVault> { BlTabPage { VaultHubScreen(nav) } }
     composable<S207SitePhotosGallery> { SitePhotosGallery(nav) }
     composable<S208PhotoDetailViewer> { PhotoDetailViewer(nav) }
     composable<S209TagSaveSitePhoto> { TagSaveSitePhoto(nav) }

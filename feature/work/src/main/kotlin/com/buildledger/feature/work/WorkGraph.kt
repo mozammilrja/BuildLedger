@@ -7,6 +7,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.buildledger.core.designsystem.component.BlTabPage
 import com.buildledger.core.navigation.S026AllConstructionWork
 import com.buildledger.core.navigation.S027WorkCategoryGrid
 import com.buildledger.core.navigation.S028CustomWorkCategory
@@ -27,7 +28,7 @@ import com.buildledger.core.navigation.S298WorkCategory
 
 /** Registers this feature's screens (026–040). */
 fun NavGraphBuilder.workGraph(nav: NavController) {
-    composable<S026AllConstructionWork> { AllConstructionWorkScreen(nav) }
+    composable<S026AllConstructionWork> { BlTabPage { AllConstructionWorkScreen(nav) } }
     composable<S027WorkCategoryGrid> { WorkCategoryGridScreen(nav) }
     composable<S028CustomWorkCategory> { CustomWorkCategoryScreen(nav) }
     composable<S029CreateWorkAccount> { CreateWorkAccountScreen(nav, it) }

@@ -3,6 +3,7 @@ package com.buildledger.feature.projects
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.buildledger.core.designsystem.component.BlTabPage
 import com.buildledger.core.ui.lockAwareDialog
 import com.buildledger.core.navigation.S008ProjectSwitcher
 import com.buildledger.core.navigation.S011AllProjects
@@ -23,7 +24,7 @@ import com.buildledger.core.navigation.S025ArchivedProjects
 
 fun NavGraphBuilder.projectsGraph(nav: NavController) {
     lockAwareDialog<S008ProjectSwitcher> { ProjectSwitcher(nav) }
-    composable<S011AllProjects> { AllProjectsScreen(nav) }
+    composable<S011AllProjects> { BlTabPage { AllProjectsScreen(nav) } }
     composable<S012CreateProject> { ProjectFormScreen(nav, editing = false) }
     composable<S013EditProject> { ProjectFormScreen(nav, editing = true) }
     composable<S014ProjectOverview> { ProjectOverviewScreen(nav) }

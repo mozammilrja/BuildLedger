@@ -38,6 +38,11 @@
 - Material counts for a kind of work once its use is recorded. What was bought without naming a work, as in all older versions, is in the store until you take it out for one.
 - Which rooms may need wall tiles is guessed from their names (kitchen, bath, toilet …). It is only a reminder.
 
+## Payment PDF
+- It lists what was recorded, no more. Wages that were paid without saying to whom are in nobody's PDF; the one for all workers lists them apart.
+- "Remaining" is for each work on its own. Somebody who was paid ahead on one work and still gets money for another sees both amounts, not the difference.
+- Each download is a new file in the phone's Downloads. BuildLedger doesn't change or delete it when the records change.
+
 ## Other
 - Reminders can arrive some minutes late. **A one-time reminder that falls due while the phone is switched off is not shown afterwards.** Force-stopping the app stops reminders until it is opened again.
 - Bill scanning can misread, above all handwriting. Check every field.

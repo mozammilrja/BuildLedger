@@ -22,7 +22,7 @@ materials, bills, photos, measurements and reports.
 
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Home with project totals, dark theme" width="30%" />
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Work accounts" width="30%" />
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="Ledger" width="30%" />
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="Payment PDF: days, payments and what remains, for one worker or for all" width="30%" />
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="Monthly attendance" width="30%" />
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" alt="Calculators" width="30%" />
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" alt="Tiles: labour, mistri, material, how far it is and the final cost" width="30%" />
@@ -41,8 +41,8 @@ materials, bills, photos, measurements and reports.
 - Works completely offline. No account, no ads, no tracking, no subscription, **no internet permission** (offline build).
 - Optional, in a separate build: encrypted backup and sync between your phones through your own Google Drive.
 - Records, photos and documents are encrypted on your phone. Backups are encrypted with your own recovery password and key.
-- Every labourer and mistri with days worked, payments and what remains to be paid.
-- Every kind of work on one page, for example tiles: labour, mistri, material, how far it is, and the final cost. All the tiles in the house, floor and walls.
+- Every worker with days, wage rate, payments and what remains to be paid, on the screen and as a PDF to download or share, for one of them or for all. Any kind of worker, from tile mistri to plumber or a name you type.
+- Every kind of work on one page, for example tiles, or your own such as putty: labour, mistri, material, how far it is, and the final cost. All the tiles in the house, floor and walls.
 - From the first plan to the handover: stages, budget, loans, quotations, rooms, inspections, warranties.
 - Every size of display: small phones, foldables, tablets, portrait and landscape. Simple Mode, large text, high contrast, optional voice entry that never leaves the phone.
 - 50 construction calculators, bill scanning on the phone, CSV import, PDF and Excel reports.

@@ -4,6 +4,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.buildledger.core.designsystem.component.BlTabPage
 import com.buildledger.core.ui.lockAwareDialog
 import com.buildledger.core.navigation.S071LedgerOverview
 import com.buildledger.core.navigation.S072AllTransactionsList
@@ -29,7 +30,7 @@ import com.buildledger.core.navigation.S090PaymentSuccessState
 
 /** Ledger screens 071–090. */
 fun NavGraphBuilder.ledgerGraph(nav: NavController) {
-    composable<S071LedgerOverview> { LedgerOverviewScreen(nav) }
+    composable<S071LedgerOverview> { BlTabPage { LedgerOverviewScreen(nav) } }
     composable<S072AllTransactionsList> { AllTransactionsScreen(nav, it) }
     composable<S073AddPayment> { PaymentFormScreen(nav, editing = false) }
     composable<S074EditPayment> { PaymentFormScreen(nav, editing = true) }
