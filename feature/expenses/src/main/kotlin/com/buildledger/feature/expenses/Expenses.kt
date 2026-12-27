@@ -106,7 +106,7 @@ fun ExpensesListScreen(nav: NavController, entry: NavBackStackEntry, vm: Expense
     val shown = s.expenses.filter(filter::matches)
     val total = s.finance.expenseAccount
     BlListScreen(
-        title = "Site expenses", subtitle = s.project?.name, onBack = { nav.popBackStack() },
+        title = "Site expenses", loading = !s.loaded, subtitle = s.project?.name, onBack = { nav.popBackStack() },
         actions = {
             BlIconButton("tune", "Filter expenses") { nav.navigate(S103ExpenseFilterSheet) }
             BlIconButton("add", "Add expense", primary = true) { nav.navigate(S092AddExpense) }
@@ -377,7 +377,7 @@ fun ExpenseDetailScreen(nav: NavController, expenseId: Long, vm: ExpensesViewMod
     val c = BlTheme.colors
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
-    BlScreen("Expense detail", onBack = { nav.popBackStack() }, snackbar = snack,
+    BlScreen("Expense detail", loading = !s.loaded, onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { if (e != null) BlIconButton("edit", "Edit expense") { nav.navigate(S093EditExpense(e.id)) } }) {
         if (e == null) {
             if (s.loaded) BlEmptyState("search_off", "Expense not found", "It may have been deleted or belong to another project.")
@@ -416,7 +416,7 @@ fun ExpenseBreakdownScreen(nav: NavController, vm: ExpensesViewModel = hiltViewM
     val c = BlTheme.colors
     val shares = remember(s.expenses) { categoryBreakdown(s.expenses) }
     val palette = listOf(c.primary, c.onSurface, c.warning, c.onSurfaceSecondary, c.onSurfaceMuted)
-    BlScreen("Expense breakdown", onBack = { nav.popBackStack() }) {
+    BlScreen("Expense breakdown", loading = !s.loaded, onBack = { nav.popBackStack() }) {
         if (s.loaded && shares.isEmpty()) {
             BlEmptyState("pie_chart", "Nothing to break down", "Add site expenses to see where the money goes.", primaryAction = "Add Expense", onPrimary = { nav.navigate(S092AddExpense) })
             return@BlScreen

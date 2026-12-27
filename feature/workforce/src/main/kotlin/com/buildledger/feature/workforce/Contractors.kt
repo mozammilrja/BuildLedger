@@ -120,7 +120,7 @@ fun AllContractorsScreen(nav: NavController, vm: WorkforceViewModel = hiltViewMo
     val c = BlTheme.colors
     val accountsTotal = s.contractors.sumOf { s.contractorAccounts(it.id).size }
     BlListScreen(
-        title = "Contractors",
+        title = "Contractors", loading = !s.loaded,
         subtitle = "${s.contractors.count { it.isActive }} active • $accountsTotal work account${if (accountsTotal == 1) "" else "s"}",
         onBack = { nav.popBackStack() },
         actions = { BlIconButton("add", "Add contractor", primary = true) { nav.navigate(S048AddContractor) } },
@@ -239,7 +239,7 @@ fun ContractorProfileScreen(nav: NavController, contractorId: Long, vm: Workforc
     val t = s.contractorTotals(contractorId)
     val team = s.workers.filter { it.contractorId == contractorId }
     BlScreen(
-        title = k?.name ?: "Contractor",
+        title = k?.name ?: "Contractor", loading = !s.loaded,
         subtitle = listOfNotNull(k?.trade?.ifBlank { null }, k?.contactPerson?.ifBlank { null }).joinToString(" • "),
         onBack = { nav.popBackStack() },
         actions = { if (k != null) BlIconButton("edit", "Edit contractor") { nav.navigate(S049EditContractor(contractorId)) } },
@@ -287,7 +287,7 @@ fun ContractorAssignmentsScreen(nav: NavController, contractorId: Long, vm: Work
     val s by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
     val accounts = s.contractorAccounts(contractorId)
-    BlListScreen("Work assignments", subtitle = s.contractors.firstOrNull { it.id == contractorId }?.name, onBack = { nav.popBackStack() }) {
+    BlListScreen("Work assignments", loading = !s.loaded, subtitle = s.contractors.firstOrNull { it.id == contractorId }?.name, onBack = { nav.popBackStack() }) {
         if (s.loaded && accounts.isEmpty()) item {
             BlEmptyState("assignment", "No work assigned", "Choose this contractor on a work account (create or edit work) to see it here.")
         }
@@ -323,7 +323,7 @@ fun ContractorSettlementScreen(nav: NavController, contractorId: Long, vm: Workf
     var pick by remember { mutableStateOf(false) }
     fun settle(accountId: Long) = nav.navigateOr(S083SettleAccountBalance(accountId), S073AddPayment(accountId = accountId))
     BlScreen(
-        "Settlement summary", subtitle = s.contractors.firstOrNull { it.id == contractorId }?.name, onBack = { nav.popBackStack() },
+        "Settlement summary", loading = !s.loaded, subtitle = s.contractors.firstOrNull { it.id == contractorId }?.name, onBack = { nav.popBackStack() },
         bottomBar = {
             BlButton(if (due.isEmpty()) "Nothing due" else "Log Settlement Payment", Modifier.fillMaxWidth(), enabled = due.isNotEmpty()) {
                 if (due.size == 1) settle(due.first().first.id) else pick = true

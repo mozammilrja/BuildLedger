@@ -71,7 +71,7 @@ fun UnverifiedAuditScreen(nav: NavController, vm: LedgerViewModel = hiltViewMode
     var deciding by rememberSaveable { mutableStateOf<Pair<Long, ReconciliationStatus>?>(null) }; val decision = deciding?.let { (id, to) -> issues.firstOrNull { it.id == id }?.let { Decision(it, to) } }
     val pending = s.finance.workAccounts.filter { it.second.status == BalanceStatus.OVERPAID_PENDING }
     BlListScreen(
-        title = "Unverified audit", onBack = { nav.popBackStack() }, snackbar = snack,
+        title = "Unverified audit", loading = !s.loaded, onBack = { nav.popBackStack() }, snackbar = snack,
         header = {
             Column(Modifier.padding(horizontal = BlSpace.page)) {
                 if (s.finance.summary.unverifiedOverpayment.isPositive) {

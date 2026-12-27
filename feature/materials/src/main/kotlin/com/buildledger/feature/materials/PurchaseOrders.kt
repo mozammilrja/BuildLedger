@@ -59,7 +59,7 @@ fun PurchaseOrdersScreen(nav: NavController, vm: MaterialsViewModel = hiltViewMo
     val s by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
     val orders = s.orders.sortedWith(compareBy<com.buildledger.core.database.entity.PurchaseEntity> { it.status != PurchaseStatus.ORDERED }.thenByDescending { it.epochDay })
-    BlListScreen("Purchase orders", subtitle = s.project?.name, onBack = { nav.popBackStack() },
+    BlListScreen("Purchase orders", loading = !s.loaded, subtitle = s.project?.name, onBack = { nav.popBackStack() },
         actions = { BlIconButton("add", "New purchase order", primary = true) { nav.navigate(S188CreatePurchaseOrder) } }) {
         if (s.loaded && orders.isEmpty()) item { BlEmptyState("local_shipping", "No purchase orders", "Create an order, then verify the challan when the material arrives.",
             primaryAction = "New purchase order", onPrimary = { nav.navigate(S188CreatePurchaseOrder) }) }
@@ -128,7 +128,7 @@ fun VerifyChallanScreen(nav: NavController, purchaseId: Long, vm: MaterialsViewM
     val received = items.map { rememberSaveable { mutableStateOf("") } }; val damaged = items.map { rememberSaveable { mutableStateOf("") } }
     var vehicle by rememberSaveable { mutableStateOf("") }
     var challan by rememberSaveable { mutableStateOf("") }
-    BlScreen("Verify challan", subtitle = listOfNotNull(p?.billNumber, s.material(one?.materialId)?.name).joinToString(" • "), onBack = { nav.popBackStack() }, snackbar = snack, bottomBar = {
+    BlScreen("Verify challan", loading = !s.loaded, subtitle = listOfNotNull(p?.billNumber, s.material(one?.materialId)?.name).joinToString(" • "), onBack = { nav.popBackStack() }, snackbar = snack, bottomBar = {
         if (p != null && p.status == PurchaseStatus.ORDERED) BlButton("Verify & Add to Stock", Modifier.weight(1f)) {
             val got = received.zip(damaged) { a, b -> (a.value.replace(",", "").toBigDecimalOrNull() ?: BigDecimal.ZERO) to if (b.value.isBlank()) BigDecimal.ZERO else b.value.replace(",", "").toBigDecimalOrNull() }
             if (got.any { (r, d) -> d == null || d.signum() < 0 || d > r }) vm.messages.tryEmit("Damaged quantity must be between 0 and the received quantity")
@@ -139,7 +139,7 @@ fun VerifyChallanScreen(nav: NavController, purchaseId: Long, vm: MaterialsViewM
         BlCard(Modifier.fillMaxWidth()) {
             BlKeyValue("Supplier", s.supplier(p.supplierId)?.name ?: "—", mono = false)
             items.forEach { item -> val m = s.material(item.materialId); if (one == null) BlText(m?.name.orEmpty(), BlTheme.type.titleSm)
-                BlKeyValue("Ordered Qty", "${q(item.quantity)} ${m?.unit ?: ""}")
+                BlKeyValue("Ordered quantity", "${q(item.quantity)} ${m?.unit ?: ""}")
                 BlKeyValue("Agreed rate", "${Money(item.ratePaise).inr()} / ${IndianFormat.perUnit(m?.unit.orEmpty())}") }
             if (p.status != PurchaseStatus.ORDERED) BlKeyValue("Status", p.status.label, mono = false)
         }

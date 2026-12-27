@@ -55,6 +55,7 @@ import com.buildledger.core.designsystem.component.BlOverline
 import com.buildledger.core.designsystem.component.BlScreen
 import com.buildledger.core.designsystem.component.BlSearchField
 import com.buildledger.core.designsystem.component.BlSectionHeader
+import com.buildledger.core.designsystem.component.BlSkeletonLine
 import com.buildledger.core.designsystem.component.BlSwitchRow
 import com.buildledger.core.designsystem.component.BlText
 import com.buildledger.core.designsystem.component.BlTextField
@@ -104,7 +105,7 @@ fun AllTransactionsScreen(nav: NavController, entry: NavBackStackEntry, vm: Ledg
         s.payments.filter { filter.matches(it) && matchesQuery(it, s.accountLabel(it), s.payee(it), query) }
     }
     BlListScreen(
-        title = "All transactions",
+        title = "All transactions", loading = !s.loaded,
         onBack = { nav.popBackStack() },
         actions = {
             BlIconButton("tune", if (filter.isActive) "Filters (${filter.count} active)" else "Filter transactions") { nav.navigate(S085LedgerFilterSheet) }
@@ -250,7 +251,7 @@ fun PaymentDetailScreen(nav: NavController, paymentId: Long, vm: LedgerViewModel
     var reversing by rememberSaveable { mutableStateOf(false) }
     val editable = p != null && p.deletedAt == null && p.type != PaymentType.REVERSAL && p.id !in s.reversed
     BlScreen(
-        title = "Payment detail", onBack = { nav.popBackStack() }, snackbar = snack,
+        title = "Payment detail", loading = !s.loaded, onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { if (editable) BlIconButton("edit", "Edit payment") { nav.navigate(S074EditPayment(paymentId)) } },
     ) {
         if (p == null) {
@@ -345,7 +346,7 @@ fun PaymentDeleteDialog(nav: NavController, paymentId: Long, vm: LedgerViewModel
     val after = remember(s.finance, paymentId) { if (p != null) vm.projectedWithout(paymentId) else null }
     BlDialogFrame(onDismiss = { nav.popBackStack() }, icon = "delete_forever", iconTint = c.primary) {
         if (p == null || after == null) {
-            BlText(if (s.loaded) "Payment not found" else "Loading…", BlTheme.type.headlineSm)
+            if (s.loaded) BlText("Payment not found", BlTheme.type.headlineSm) else BlSkeletonLine()
             BlButton("Close", Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY) { nav.popBackStack() }
             return@BlDialogFrame
         }

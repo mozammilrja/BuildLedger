@@ -144,7 +144,7 @@ class SettingsViewModel @Inject constructor(
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val today: LocalDate get() = time.today()
     val preferences = prefs.preferences.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppPreferences())
-    val reminderList = reminders.observeReminders().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val reminderList = reminders.observeReminders().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null as List<ReminderEntity>?)
     val attachmentBytes = vault.observeBytes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
 
     suspend fun find(q: String): List<SearchResult> = search.search(q)
@@ -217,7 +217,7 @@ internal fun mb(bytes: Long): String = IndianFormat.quantity(java.math.BigDecima
 @Composable
 fun MoreHubScreen(nav: NavController, vm: SettingsViewModel = hiltViewModel()) {
     val reminders by vm.reminderList.collectAsStateWithLifecycle()
-    val active = reminders.count { !it.isDone }
+    val active = reminders.orEmpty().count { !it.isDone }
     BlScreen("More", subtitle = "BuildLedger • Offline", actions = { BlIconButton("search", "Search") { nav.navigate(S247GlobalOfflineSearch) } }) {
         listOf(
             listOf(Triple("inventory_2", "Materials & Stock", S176MaterialsInventoryHub), Triple("event_note", "Progress & Diary", S196ProgressSiteDiaryHub)),
@@ -316,10 +316,10 @@ fun SearchNoResultsScreen(nav: NavController, query: String = "") = BlScreen("Se
 
 @Composable
 fun RemindersScreen(nav: NavController, vm: SettingsViewModel = hiltViewModel()) {
-    val list by vm.reminderList.collectAsStateWithLifecycle()
+    val read by vm.reminderList.collectAsStateWithLifecycle(); val list = read.orEmpty()
     val c = BlTheme.colors
     val active = list.filter { !it.isDone }
-    BlListScreen("Reminders & alerts", subtitle = "${active.size} active", onBack = { nav.popBackStack() },
+    BlListScreen("Reminders & alerts", loading = read == null, subtitle = "${active.size} active", onBack = { nav.popBackStack() },
         actions = { BlIconButton("add", "New reminder", primary = true) { nav.navigate(S250AddSiteReminder()) } }) {
         if (list.isEmpty()) item { BlEmptyState("notifications", "No reminders", "Set offline reminders for curing, payments and deliveries.", primaryAction = "New reminder", onPrimary = { nav.navigate(S250AddSiteReminder()) }) }
         items(list, key = { it.id }) { r ->

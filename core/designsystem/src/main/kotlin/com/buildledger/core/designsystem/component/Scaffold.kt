@@ -61,6 +61,8 @@ fun BlTopBar(
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    /** Numbers below the title aren't known yet: a grey bar stands for them, never "0 records". */
+    loading: Boolean = false,
 ) {
     val c = BlTheme.colors
     Column(modifier.fillMaxWidth().background(c.background)) {
@@ -74,7 +76,8 @@ fun BlTopBar(
             }
             Column(Modifier.weight(1f)) {
                 BlText(title, BlTheme.type.headlineSm.copy(fontSize = BlTheme.type.headlineSm.fontSize * 1.06f), Modifier.semantics { heading() }, maxLines = 2)
-                if (!subtitle.isNullOrEmpty()) BlText(subtitle, BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 2)
+                if (loading && subtitle != null && subtitle.any(Char::isDigit)) BlSkeletonLine(Modifier.padding(vertical = 3.dp), 110.dp, 10.dp, silent = true)
+                else if (!subtitle.isNullOrEmpty()) BlText(subtitle, BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 2)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm), verticalAlignment = Alignment.CenterVertically, content = actions)
         }
@@ -124,13 +127,19 @@ fun BlScreen(
     /** Content that arranges itself in panes or rows of cards may use more of a tablet. */
     wide: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = BlSpace.page, vertical = BlSpace.lg),
+    /** The records are still being read: the shape of the page ([outline]) instead of zeros and empty lists. */
+    loading: Boolean = false,
+    outline: BlOutline = BlOutline.PAGE,
+    mayBeGone: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val c = BlTheme.colors
+    // How far the page was scrolled is kept while it loads, also after Android closed the app.
+    val c = BlTheme.colors; val scroll = rememberScrollState()
     Box(modifier.fillMaxSize().blPageEdge().background(c.background)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
-            BlTopBar(title, subtitle = subtitle, onBack = onBack, actions = actions)
-            Box(Modifier.weight(1f).fillMaxWidth().then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier), contentAlignment = Alignment.TopCenter) {
+            BlTopBar(title, subtitle = subtitle, onBack = onBack, actions = actions, loading = loading)
+            if (loading) BlSkeletonBody(outline, Modifier.weight(1f).fillMaxWidth(), Modifier.widthIn(max = if (wide) BlWindow.WIDE else BlWindow.READING).padding(contentPadding), mayBeGone)
+            else Box(Modifier.weight(1f).fillMaxWidth().then(if (scrollable) Modifier.verticalScroll(scroll) else Modifier), contentAlignment = Alignment.TopCenter) {
                 Column(
                     Modifier.widthIn(max = if (wide) BlWindow.WIDE else BlWindow.READING).fillMaxWidth().then(if (scrollable) Modifier else Modifier.fillMaxHeight()).padding(contentPadding),
                     verticalArrangement = Arrangement.spacedBy(BlSpace.lg),
@@ -156,17 +165,22 @@ fun BlListScreen(
     bottomBar: (@Composable RowScope.() -> Unit)? = null,
     header: (@Composable ColumnScope.() -> Unit)? = null,
     state: LazyListState = rememberLazyListState(),
+    /** The records are still being read: the shape of the page ([outline]) instead of an empty list. */
+    loading: Boolean = false,
+    outline: BlOutline = BlOutline.LIST,
+    mayBeGone: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
     val c = BlTheme.colors
     Box(modifier.fillMaxSize().blPageEdge().background(c.background)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
-            BlTopBar(title, subtitle = subtitle, onBack = onBack, actions = actions)
+            BlTopBar(title, subtitle = subtitle, onBack = onBack, actions = actions, loading = loading)
             val side = BlWindow.margin
             // On a phone on its side the part above the list scrolls away with it; otherwise nothing would be left for the list. What is typed in it stays when the phone is turned.
             val low = BlWindow.low; val above by rememberUpdatedState(header); val top = remember { movableContentWithReceiverOf<ColumnScope> { above?.invoke(this) } }
-            if (header != null && !low) Column(Modifier.fillMaxWidth().padding(top = BlSpace.md, start = side, end = side), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) { top() }
-            LazyColumn(
+            if (loading) BlSkeletonBody(outline, Modifier.weight(1f).fillMaxWidth(), Modifier.padding(start = BlSpace.page + side, end = BlSpace.page + side, top = BlSpace.md), mayBeGone)
+            if (header != null && !low && !loading) Column(Modifier.fillMaxWidth().padding(top = BlSpace.md, start = side, end = side), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) { top() }
+            if (!loading) LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(), state = state,
                 contentPadding = PaddingValues(start = BlSpace.page + side, end = BlSpace.page + side, top = BlSpace.md, bottom = BlSpace.xl),
                 verticalArrangement = Arrangement.spacedBy(BlSpace.sm),

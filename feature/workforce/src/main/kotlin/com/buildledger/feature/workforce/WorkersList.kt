@@ -82,7 +82,7 @@ fun AllWorkersScreen(nav: NavController, entry: NavBackStackEntry, vm: Workforce
     val shown = visible(active)
     val inactive = visible(s.workers.filterNot { it.isActive })
     BlListScreen(
-        title = "Workers & Crew",
+        title = "Workers & Crew", loading = !s.loaded,
         subtitle = listOfNotNull(s.project?.name, "${active.size} active").joinToString(" • "),
         onBack = { nav.popBackStack() },
         actions = {

@@ -32,4 +32,7 @@
     <string name="pdf_none_body">Mark attendance or record a payment. Then you can download or send each worker\'s days, payments and what remains.</string>
     <string name="pdf_none_button">Mark Attendance</string>
     <string name="pdf_hub">Payment PDF for Each Worker</string>
+    <string name="report_no_project">Create a project first</string>
+    <string name="report_no_project_body">Reports are made from the records of a project.</string>
+    <string name="report_no_project_button">Create project</string>
 </resources>

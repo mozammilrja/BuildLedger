@@ -336,7 +336,7 @@ private fun AccountFields(nav: NavController, vm: WorkAccountFormViewModel, s: A
 @Composable
 fun CreateWorkAccountScreen(nav: NavController, entry: NavBackStackEntry, vm: WorkAccountFormViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle(); NewCategory(entry, vm)
-    BlScreen("Create work account", onBack = { nav.popBackStack() },
+    BlScreen("Create work account", loading = !s.loaded, onBack = { nav.popBackStack() },
         bottomBar = if (s.noProject) null else ({
             BlButton(if (s.saving) "Creating…" else "Create Work Account", Modifier.fillMaxWidth(), enabled = s.loaded && !s.saving) {
                 vm.save { id -> nav.navigate(S031WorkOverview(id)) { popUpTo<S029CreateWorkAccount> { inclusive = true } } }
@@ -386,7 +386,7 @@ fun EditWorkAccountScreen(nav: NavController, entry: NavBackStackEntry, vm: Work
     val summary by vm.summary.collectAsStateWithLifecycle()
     var archiveDialog by remember { mutableStateOf(false) }
     val c = BlTheme.colors
-    BlScreen("Edit work account", onBack = { nav.popBackStack() },
+    BlScreen("Edit work account", loading = !s.loaded, onBack = { nav.popBackStack() },
         actions = { if (s.original != null) BlIconButton("archive", "Archive work account") { archiveDialog = true } },
         bottomBar = {
             BlButton("Cancel", Modifier.weight(1f), style = BlButtonStyle.SECONDARY) { nav.popBackStack() }

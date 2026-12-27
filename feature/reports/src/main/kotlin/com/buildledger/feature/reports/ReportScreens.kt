@@ -24,6 +24,7 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -50,10 +51,12 @@ import com.buildledger.core.designsystem.component.BlInfoNote
 import com.buildledger.core.designsystem.component.BlKeyValue
 import com.buildledger.core.designsystem.component.BlLoading
 import com.buildledger.core.designsystem.component.BlNavRow
+import com.buildledger.core.designsystem.component.BlOutline
 import com.buildledger.core.designsystem.component.BlOverline
 import com.buildledger.core.designsystem.component.BlProgressBar
 import com.buildledger.core.designsystem.component.BlScreen
 import com.buildledger.core.designsystem.component.BlShareBars
+import com.buildledger.core.designsystem.component.BlSkeleton
 import com.buildledger.core.designsystem.component.BlStatStrip
 import com.buildledger.core.designsystem.component.BlSwitchRow
 import com.buildledger.core.designsystem.component.BlText
@@ -61,6 +64,7 @@ import com.buildledger.core.designsystem.component.ChartBar
 import com.buildledger.core.designsystem.component.blClickable
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
+import com.buildledger.core.navigation.S012CreateProject
 import com.buildledger.core.navigation.S232CostBreakdownByCategory
 import com.buildledger.core.navigation.S233MonthlySpendTrend
 import com.buildledger.core.navigation.S234BudgetVsActual
@@ -90,6 +94,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -114,6 +119,8 @@ class ReportsViewModel @Inject constructor(
     val today: LocalDate get() = time.today()
 
     @OptIn(ExperimentalCoroutinesApi::class)
+    /** Without a project there is nothing to report, and nothing to wait for. */
+    val noProject = projects.observeActiveProject().map { it == null }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     val projectFinance = projects.observeActiveProject().flatMapLatest { p -> if (p == null) flowOf(null) else finance.observeFinance(p.id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -178,7 +185,7 @@ fun ReportScreen(nav: NavController, kind: ReportKind, title: String, subtitle: 
     val rangeText by (entry?.savedStateHandle?.getStateFlow(REPORT_RANGE, "") ?: MutableStateFlow("")).collectAsStateWithLifecycle()
     val range = decodeRange(rangeText)
     val report by vm.report.collectAsStateWithLifecycle()
-    val pf by vm.projectFinance.collectAsStateWithLifecycle()
+    val pf by vm.projectFinance.collectAsStateWithLifecycle(); val none by vm.noProject.collectAsStateWithLifecycle()
     LaunchedEffect(kind, rangeText, accountId, pf) { if (pf != null) vm.load(kind, range, accountId) }
     BlScreen(title, subtitle = subtitle(report), onBack = { nav.popBackStack() }, actions = {
         BlIconButton("date_range", "Date range") { nav.navigate(S244ReportDateRange) }
@@ -187,10 +194,10 @@ fun ReportScreen(nav: NavController, kind: ReportKind, title: String, subtitle: 
         }
     }) {
         val f = pf
-        if (f == null) { BlLoading("Preparing report…"); return@BlScreen }
+        if (f == null) { if (none) NoProject(nav) else BlSkeleton(BlOutline.PAPER); return@BlScreen }
         if (range != DateRange.ALL) BlInfoNote("Period: ${range.label}", icon = "date_range")
         hero(f, range)
-        report?.let { ReportSections(it.sections) } ?: BlLoading("Building report on this device…")
+        report?.let { ReportSections(it.sections) } ?: BlSkeleton(BlOutline.PAPER, atOnce = true, says = "Building report on this device…")
     }
 }
 
@@ -198,14 +205,17 @@ fun ReportScreen(nav: NavController, kind: ReportKind, title: String, subtitle: 
 // 231 — Hub, 245 — empty
 
 @Composable
+internal fun NoProject(nav: NavController) = BlEmptyState("home", stringResource(R.string.report_no_project), stringResource(R.string.report_no_project_body), primaryAction = stringResource(R.string.report_no_project_button), onPrimary = { nav.navigate(S012CreateProject) })
+
+@Composable
 fun ReportsHubScreen(nav: NavController, vm: ReportsViewModel = hiltViewModel()) {
-    val pf by vm.projectFinance.collectAsStateWithLifecycle()
+    val pf by vm.projectFinance.collectAsStateWithLifecycle(); val none by vm.noProject.collectAsStateWithLifecycle()
     val f = pf
     val c = BlTheme.colors
     if (f != null && f.workAccounts.isEmpty() && f.supplierAccounts.isEmpty() && f.expenseAccount == null) { ReportsEmptyScreen(nav); return }
     BlScreen("Reports & analytics", subtitle = f?.ledger?.project?.name, onBack = { nav.popBackStack() },
         actions = { BlIconButton("picture_as_pdf", "Project summary PDF") { nav.navigate(S242PdfReportPreview(ReportKind.PROJECT_SUMMARY.key)) } }) {
-        if (f == null) { BlLoading("Loading…"); return@BlScreen }
+        if (f == null) { if (none) NoProject(nav) else BlSkeleton(BlOutline.PAGE); return@BlScreen }
         val s = f.summary
         BlCard(Modifier.fillMaxWidth()) {
             BlOverline("Net construction cost")

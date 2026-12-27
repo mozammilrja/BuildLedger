@@ -76,8 +76,8 @@ class HouseViewModel @Inject constructor(@ApplicationContext private val context
 @Composable
 internal fun HouseScreen(title: String, nav: NavController, vm: HouseViewModel, wide: Boolean = false, content: @Composable (HouseSnapshot) -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle(); val snack = remember { SnackbarHostState() }; LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
-    BlScreen(title, subtitle = s.house?.finance?.ledger?.project?.name, onBack = { nav.popBackStack() }, snackbar = snack, wide = wide) {
-        when { !s.loaded -> BlLoading(""); s.house == null || s.house?.projectId == 0L -> BlEmptyState("home", stringResource(R.string.plan_no_project), stringResource(R.string.plan_no_project_body)); else -> content(s.house!!) }
+    BlScreen(title, subtitle = s.house?.finance?.ledger?.project?.name, onBack = { nav.popBackStack() }, snackbar = snack, wide = wide, loading = !s.loaded) {
+        when { s.house == null || s.house?.projectId == 0L -> BlEmptyState("home", stringResource(R.string.plan_no_project), stringResource(R.string.plan_no_project_body)); else -> content(s.house!!) }
     }
 }
 

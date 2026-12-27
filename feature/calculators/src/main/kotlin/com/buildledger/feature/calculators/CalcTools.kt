@@ -360,7 +360,7 @@ private fun HubGroup(title: String, tiles: List<HubTile>, nav: NavController) {
 fun SavedMeasurementsScreen(nav: NavController, vm: CalcToolsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
-    BlListScreen("Saved measurements", subtitle = "${s.measurements.size} record${if (s.measurements.size == 1) "" else "s"} • ${s.projectName}", onBack = { nav.popBackStack() },
+    BlListScreen("Saved measurements", loading = !s.loaded, subtitle = "${s.measurements.size} record${if (s.measurements.size == 1) "" else "s"} • ${s.projectName}", onBack = { nav.popBackStack() },
         actions = { BlIconButton("add", "New measurement", primary = true) { CalcNav.open(nav, "dimension_sheet") } }) {
         if (s.loaded && s.measurements.isEmpty()) item { MeasurementsEmpty(nav) }
         items(s.measurements, key = { it.m.id }) { v ->
@@ -403,7 +403,7 @@ fun MeasurementDetailScreen(nav: NavController, measurementId: Long, vm: CalcToo
     val v = s.measurements.firstOrNull { it.m.id == measurementId }
     val finance by vm.finance.observeFinance(s.projectId).collectAsStateWithLifecycle(null)
     val c = BlTheme.colors
-    BlScreen("Measurement detail", subtitle = v?.account?.let { "Account ${it.code} • ${it.name}" } ?: v?.m?.title, onBack = { nav.popBackStack() }, snackbar = snack,
+    BlScreen("Measurement detail", loading = !s.loaded, subtitle = v?.account?.let { "Account ${it.code} • ${it.name}" } ?: v?.m?.title, onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { if (v != null) BlIconButton("description", "Measurement sheet") { nav.navigate(S155MeasurementExportSummary(measurementId)) } }) {
         if (v == null) { if (s.loaded) BlEmptyState("straighten", "Measurement not found", "It may have been deleted."); return@BlScreen }
         BlCard(Modifier.fillMaxWidth()) {
@@ -469,7 +469,7 @@ fun CalculationHistoryScreen(nav: NavController, vm: CalcToolsViewModel = hiltVi
     var query by rememberSaveable { mutableStateOf("") }
     val c = BlTheme.colors
     val list = s.calculations.filter { query.isBlank() || it.title.contains(query, true) || it.resultSummary.contains(query, true) }
-    BlListScreen("Calculation history", subtitle = "Recent offline runs", onBack = { nav.popBackStack() }, snackbar = snack,
+    BlListScreen("Calculation history", loading = !s.loaded, subtitle = "Recent offline runs", onBack = { nav.popBackStack() }, snackbar = snack,
         header = { BlSearchField(query, { query = it }, Modifier.padding(horizontal = BlSpace.page), placeholder = "Search saved calculations") }) {
         if (s.loaded && list.isEmpty()) item {
             BlEmptyState("history", if (query.isBlank()) "No saved calculations" else "No matches", "Saved calculations appear here so you can reopen, duplicate or delete them.",
@@ -540,7 +540,7 @@ fun RatePresetsScreen(nav: NavController, vm: CalcToolsViewModel = hiltViewModel
     val s by vm.state.collectAsStateWithLifecycle()
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }; val editing = editingId?.let { id -> s.presets.firstOrNull { it.id == id } ?: RatePreset(id, "", "", "sq ft", 0) }.takeIf { s.loaded }
     var toDelete by remember { mutableStateOf<RatePreset?>(null) }
-    BlListScreen("Rate presets", subtitle = "Local contractor & material rates", onBack = { nav.popBackStack() },
+    BlListScreen("Rate presets", loading = !s.loaded, subtitle = "Local contractor & material rates", onBack = { nav.popBackStack() },
         actions = { BlIconButton("add", "Add rate preset", primary = true) { editingId = UUID.randomUUID().toString() } }) {
         if (s.loaded && s.presets.isEmpty()) item {
             BlEmptyState("currency_rupee", "No rate presets", "Save the rates you use often (labour per sq ft, cement per bag). Calculators offer them as one-tap fills.",
@@ -654,7 +654,7 @@ fun SaveToWorkAccountScreen(nav: NavController, calculationId: Long, vm: CalcToo
             when (r) { is Outcome.Success -> nav.navigate(S108MeasurementDetail(r.value)) { popUpTo<S149SaveToWorkAccount> { inclusive = true } }; is Outcome.Invalid -> error = r.errors.values.first(); is Outcome.Failure -> error = r.message }
         }
     }
-    BlScreen("Save to work account", subtitle = listOfNotNull(result?.let { "${it.primaryValue} ${it.primaryUnit}" }, result?.cost?.inr()).joinToString(" • "), onBack = { nav.popBackStack() }, bottomBar = {
+    BlScreen("Save to work account", loading = !s.loaded, subtitle = listOfNotNull(result?.let { "${it.primaryValue} ${it.primaryUnit}" }, result?.cost?.inr()).joinToString(" • "), onBack = { nav.popBackStack() }, bottomBar = {
         BlButton(if (saving) "Saving…" else account?.let { "Confirm & Update Account ${it.code}" } ?: "Choose a work account", Modifier.fillMaxWidth(), enabled = account != null && result != null && !saving) {
             val a = account!!
             // Saving the same calculation to the same account again would count its quantity twice: ask first.
@@ -727,7 +727,7 @@ fun MeasurementExportScreen(nav: NavController, measurementId: Long, vm: CalcToo
     // an id (0), the most recent measurement is shown and the dropdown switches between them.
     val v = if (measurementId > 0) s.measurements.firstOrNull { it.m.id == measurementId } else s.measurements.firstOrNull()
     val c = BlTheme.colors
-    BlScreen("Measurement summary", subtitle = v?.account?.let { "Account ${it.code} • Printable sheet" } ?: "Printable sheet", onBack = { nav.popBackStack() }, snackbar = snack, bottomBar = {
+    BlScreen("Measurement summary", loading = !s.loaded, subtitle = v?.account?.let { "Account ${it.code} • Printable sheet" } ?: "Printable sheet", onBack = { nav.popBackStack() }, snackbar = snack, bottomBar = {
         if (v != null) {
             BlButton("Share CSV", Modifier.weight(1f), style = BlButtonStyle.SECONDARY) { vm.exportMeasurement(v, ExportFormat.CSV) { shareFile(context, it, ExportFormat.CSV.mime) } }
             BlButton("Share PDF", Modifier.weight(1f)) { vm.exportMeasurement(v, ExportFormat.PDF) { shareFile(context, it, ExportFormat.PDF.mime) } }
@@ -854,7 +854,7 @@ fun RoomBreakdownScreen(nav: NavController, vm: CalcToolsViewModel = hiltViewMod
     val rows = s.measurements.filter { it.m.verified && it.account?.id == account?.id }.groupBy { it.m.roomId }
         .map { (roomId, l) -> Triple(roomId, s.rooms.firstOrNull { it.id == roomId }?.name ?: if (l.size == 1) l.single().m.title else "Not linked to a room", l) }
     val total = rows.fold(java.math.BigDecimal.ZERO) { a, r -> a + r.third.fold(java.math.BigDecimal.ZERO) { b, v -> b + v.net } }
-    BlListScreen("Room breakdown", subtitle = "Total: ${IndianFormat.quantity(total)} sq ft", onBack = { nav.popBackStack() }) {
+    BlListScreen("Room breakdown", loading = !s.loaded, subtitle = "Total: ${IndianFormat.quantity(total)} sq ft", onBack = { nav.popBackStack() }) {
         if (areaAccounts.size > 1) item {
             BlDropdown(areaAccounts, account, { "Account ${it.code} — ${it.name}" }, { accountId = it.id }, fieldLabel = "Work account")
         }
@@ -879,7 +879,7 @@ fun RoomPickerScreen(nav: NavController, vm: CalcToolsViewModel = hiltViewModel(
     val caller = nav.previousBackStackEntry?.savedStateHandle
     val forCalculator = caller?.get<Boolean>(CalcKeys.ROOM_REQUEST) == true
     val rooms = s.rooms.filter { it.lengthFt != null && it.widthFt != null }
-    BlListScreen("Pick from rooms", subtitle = s.projectName, onBack = { nav.popBackStack() }) {
+    BlListScreen("Pick from rooms", loading = !s.loaded, subtitle = s.projectName, onBack = { nav.popBackStack() }) {
         if (s.loaded && rooms.isEmpty()) item {
             BlEmptyState("meeting_room", "No rooms with dimensions", "Add rooms with length and width under Projects → building → floor to pick them here.")
         }

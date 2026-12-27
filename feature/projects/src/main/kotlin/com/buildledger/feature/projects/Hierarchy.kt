@@ -82,7 +82,7 @@ class BuildingsViewModel @Inject constructor(handle: SavedStateHandle, projects:
 @Composable
 fun BuildingListScreen(nav: NavController, vm: BuildingsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
-    BlListScreen("Buildings", subtitle = s?.project?.name, onBack = { nav.popBackStack() },
+    BlListScreen("Buildings", loading = s == null, mayBeGone = true, subtitle = s?.project?.name, onBack = { nav.popBackStack() },
         actions = { PillAction("Add") { nav.navigate(S018AddBuilding(vm.projectId)) } }) {
         val rows = s?.rows
         if (rows != null && rows.isEmpty()) item {
@@ -121,7 +121,7 @@ class FloorsViewModel @Inject constructor(handle: SavedStateHandle, projects: Pr
 @Composable
 fun FloorListScreen(nav: NavController, vm: FloorsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
-    BlListScreen("Floors", subtitle = s?.building?.name, onBack = { nav.popBackStack() },
+    BlListScreen("Floors", loading = s == null, mayBeGone = true, subtitle = s?.building?.name, onBack = { nav.popBackStack() },
         actions = {
             s?.building?.let { b -> BlIconButton("edit", "Edit building") { nav.navigate(S018AddBuilding(b.projectId, b.id)) } }
             PillAction("Add") { nav.navigate(S020AddFloor(vm.buildingId)) }
@@ -171,7 +171,7 @@ fun FloorDetailsScreen(nav: NavController, vm: FloorDetailsViewModel = hiltViewM
     val c = BlTheme.colors
     val s = st
     val header = s?.let { listOfNotNull(dims(it.building?.widthFt, it.building?.lengthFt), it.floor.areaSqFt?.sqft()).joinToString(" · ") }
-    BlScreen(s?.floor?.name ?: "Floor", subtitle = header, onBack = { nav.popBackStack() },
+    BlScreen(s?.floor?.name ?: "Floor", loading = s == null, mayBeGone = true, subtitle = header, onBack = { nav.popBackStack() },
         actions = { s?.let { BlIconButton("edit", "Edit floor") { nav.navigate(S020AddFloor(it.floor.buildingId, it.floor.id)) } } }) {
         if (s == null) return@BlScreen
         BlCard(Modifier.fillMaxWidth()) {
@@ -229,7 +229,7 @@ fun RoomListScreen(nav: NavController, vm: RoomsViewModel = hiltViewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
     val s = st
     val add = { s?.let { nav.navigate(S023AddRoom(floorId = it.floorId, projectId = it.projectId)) }; Unit }
-    BlListScreen("Rooms & areas", subtitle = s?.let { "${it.rows.size} Area${if (it.rows.size == 1) "" else "s"} · ${it.title}" }, onBack = { nav.popBackStack() },
+    BlListScreen("Rooms & areas", loading = s == null, mayBeGone = true, subtitle = s?.let { "${it.rows.size} Area${if (it.rows.size == 1) "" else "s"} · ${it.title}" }, onBack = { nav.popBackStack() },
         actions = { PillAction("Add", onClick = add) }) {
         if (s != null && s.rows.isEmpty()) item {
             BlEmptyState("meeting_room", "No rooms yet", "Add rooms and areas with their dimensions; floor area, wall area and perimeter are worked out for you.",
@@ -281,7 +281,7 @@ fun RoomDetailsScreen(nav: NavController, vm: RoomDetailsViewModel = hiltViewMod
     val st by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
     val s = st
-    BlScreen(s?.room?.name ?: "Room", subtitle = s?.let { listOfNotNull(it.floor?.name, dims(it.room.lengthFt, it.room.widthFt)).joinToString(" · ") },
+    BlScreen(s?.room?.name ?: "Room", loading = s == null, mayBeGone = true, subtitle = s?.let { listOfNotNull(it.floor?.name, dims(it.room.lengthFt, it.room.widthFt)).joinToString(" · ") },
         onBack = { nav.popBackStack() },
         actions = { s?.let { BlIconButton("edit", "Edit room") { nav.navigate(S023AddRoom(floorId = it.room.floorId, roomId = it.room.id)) } } }) {
         if (s == null) return@BlScreen

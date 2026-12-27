@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English only for now. -->
+<resources>
+    <!-- What a screen reader says while the shape of a page stands for its records -->
+    <string name="loading">Loading</string>
+    <string name="gone">Not here any more</string>
+    <string name="gone_body">This entry can\'t be found. It may have been removed.</string>
+</resources>

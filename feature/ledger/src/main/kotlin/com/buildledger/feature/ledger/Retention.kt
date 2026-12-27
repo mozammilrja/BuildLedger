@@ -122,7 +122,7 @@ fun RetentionScreen(nav: NavController, vm: RetentionViewModel = hiltViewModel()
     var releaseFor by rememberSaveable { mutableStateOf<Long?>(null) }
     var holdSheet by rememberSaveable { mutableStateOf(false) }
     val c = BlTheme.colors
-    BlListScreen("Retention & holdbacks", onBack = { nav.popBackStack() }, snackbar = snack,
+    BlListScreen("Retention & holdbacks", loading = !s.loaded, onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { BlIconButton("add", "Hold back retention") { holdSheet = true } }) {
         if (s.loaded && s.rows.isEmpty()) item {
             BlEmptyState("lock_clock", "No retention held", "Hold back part of a contractor's payment until the defects period ends. It stays payable to them and is released here.",

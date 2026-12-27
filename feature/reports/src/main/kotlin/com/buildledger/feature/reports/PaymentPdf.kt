@@ -51,7 +51,9 @@ import com.buildledger.core.designsystem.component.BlEmptyState
 import com.buildledger.core.designsystem.component.BlFieldLabel
 import com.buildledger.core.designsystem.component.BlLoading
 import com.buildledger.core.designsystem.component.BlNavRow
+import com.buildledger.core.designsystem.component.BlOutline
 import com.buildledger.core.designsystem.component.BlScreen
+import com.buildledger.core.designsystem.component.BlSkeleton
 import com.buildledger.core.designsystem.component.BlSwitchRow
 import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.navigation.S056DailyAttendanceSheet
@@ -159,11 +161,11 @@ fun PaymentPdfScreen(nav: NavController, vm: PaymentPdfViewModel = hiltViewModel
     val context = LocalContext.current; val texts = LocalResources.current; val snack = remember { SnackbarHostState() }; var formats by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(news) { news?.let { n -> snack.showSnackbar(if (n.saved != null) texts.getString(R.string.pdf_saved, n.saved) else texts.getString(R.string.pdf_failed, n.failed.orEmpty())); vm.told() } }
     val s = people; val ready = made != null
-    BlScreen(stringResource(R.string.pdf_title), subtitle = s?.project?.name, onBack = { nav.popBackStack() }, snackbar = snack, bottomBar = if (s?.figures != true) null else ({
+    BlScreen(stringResource(R.string.pdf_title), subtitle = s?.project?.name, onBack = { nav.popBackStack() }, snackbar = snack, loading = s == null, bottomBar = if (s?.figures != true) null else ({
         BlButton(stringResource(R.string.pdf_download), Modifier.weight(1f), style = BlButtonStyle.SECONDARY, icon = "download", horizontalPadding = BlSpace.sm, enabled = ready) { vm.download(ExportFormat.PDF) }
         BlButton(stringResource(R.string.pdf_share), Modifier.weight(1f), icon = "share", horizontalPadding = BlSpace.sm, enabled = ready) { vm.file(ExportFormat.PDF) { shareFile(context, it, ExportFormat.PDF.mime) } }
     })) {
-        if (s == null) { BlLoading(stringResource(R.string.pdf_making)); return@BlScreen }
+        if (s == null) return@BlScreen
         if (!s.figures) { BlEmptyState("payments", stringResource(R.string.pdf_none), stringResource(R.string.pdf_none_body), primaryAction = stringResource(R.string.pdf_none_button), onPrimary = { nav.navigate(S056DailyAttendanceSheet()) }); return@BlScreen }
         val every = stringResource(R.string.pdf_every_work); val here = s.on(c.category); val kinds = here.groupBy { it.kind }.toSortedMap(WorkerKind.ORDER)
         if (s.categories.size > 1) BlDropdown(listOf(0L) + s.categories.map { it.id }, c.category.takeIf { id -> s.categories.any { it.id == id } } ?: 0L, { id -> s.categories.firstOrNull { it.id == id }?.name ?: every }, vm::category, fieldLabel = stringResource(R.string.pdf_work))
@@ -175,7 +177,7 @@ fun PaymentPdfScreen(nav: NavController, vm: PaymentPdfViewModel = hiltViewModel
         if (c.period == PdfPeriod.OWN) Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
             BlDateField(c.from, vm::from, Modifier.weight(1f), label = stringResource(R.string.pdf_from), maxDate = vm.today); BlDateField(c.to, vm::to, Modifier.weight(1f), label = stringResource(R.string.pdf_to), maxDate = vm.today) }
         if (here.none { it.id == c.who }) BlSwitchRow(stringResource(R.string.pdf_days), c.everyDay, { on -> vm.edit { it.copy(everyDay = on) } }, subtitle = stringResource(R.string.pdf_days_hint))
-        val m = made; if (m == null) { BlLoading(stringResource(R.string.pdf_making)); return@BlScreen }
+        val m = made; if (m == null) { BlSkeleton(BlOutline.PAPER, atOnce = true, says = stringResource(R.string.pdf_making)); return@BlScreen }
         ReportSections(m.report.sections.take(1))
         m.picture?.let { Image(it.asImageBitmap(), stringResource(R.string.pdf_preview), Modifier.fillMaxWidth().clip(RoundedCornerShape(BlRadius.default)), contentScale = ContentScale.FillWidth) }
         BlButton(stringResource(R.string.pdf_open), Modifier.fillMaxWidth(), style = BlButtonStyle.OUTLINED, icon = "open_in_new") { vm.file(ExportFormat.PDF) { if (!viewFile(context, it, ExportFormat.PDF.mime)) shareFile(context, it, ExportFormat.PDF.mime) } }

@@ -132,7 +132,7 @@ fun CloudBackupScreen(nav: NavController, vm: CloudViewModel = hiltViewModel()) 
     val snack = remember { SnackbarHostState() }; LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
     val ask = rememberAsk(); val activity = LocalActivity.current; val c = BlTheme.colors
     var leaving by remember { mutableStateOf(false) }; val changed by vm.changed.collectAsStateWithLifecycle(); var entering by remember { mutableStateOf(false) }; var secret by remember { mutableStateOf("") }
-    BlScreen(stringResource(R.string.cloud_title), subtitle = account?.let { stringResource(R.string.cloud_subtitle, it.service) }, onBack = { nav.popBackStack() }, snackbar = snack) {
+    BlScreen(stringResource(R.string.cloud_title), subtitle = account?.let { stringResource(R.string.cloud_subtitle, it.service) }, onBack = { nav.popBackStack() }, snackbar = snack, loading = settings == null) {
         if (account == null) { BlEmptyState("cloud_off", stringResource(R.string.cloud_offline_title), stringResource(R.string.cloud_offline_body)); return@BlScreen }
         val s = settings ?: return@BlScreen
         if (s.cloudAccount.isEmpty()) {

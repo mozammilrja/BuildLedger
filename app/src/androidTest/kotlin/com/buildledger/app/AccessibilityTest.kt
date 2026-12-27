@@ -59,7 +59,7 @@ class AccessibilityTest {
                 val name = r.simpleName!!.take(4)
                 if (name in SKIPPED) continue
                 scenario.onActivity { it.startActivity(intent(r)) }
-                Thread.sleep(150); runCatching { ui.waitForIdle() }
+                Thread.sleep(150); runCatching { ui.waitForIdle() }; ui.untilLoaded()
                 fun problem(kind: String, what: String) { problems.getOrPut(kind) { sortedSetOf() } += "$name $what" }
                 val roots = ui.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false); if (roots.isEmpty()) { problem("empty", ""); continue }
                 looked++

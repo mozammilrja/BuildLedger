@@ -63,7 +63,7 @@ fun PurchaseScreen(nav: NavController, purchaseId: Long, vm: MaterialsViewModel 
     val p = s.purchase(purchaseId); val lines = s.itemsOf(purchaseId); val off = p?.status == PurchaseStatus.CANCELLED; val order = p?.isPurchaseOrder == true; val seller = s.supplier(p?.supplierId)?.name.orEmpty(); val works = lines.map { s.account(s.usedFor(it)) }
     var correcting by rememberSaveable { mutableStateOf(false) }; var asking by remember { mutableStateOf(false) }
     val total = lines.fold(Money(p?.transportPaise ?: 0)) { a, i -> a + Money(i.ratePaise).times(i.quantity) }
-    BlScreen(stringResource(if (order) R.string.buy_order else R.string.buy_title), subtitle = seller, onBack = { nav.popBackStack() }, snackbar = snack, bottomBar = if (p == null || off) null else ({
+    BlScreen(stringResource(if (order) R.string.buy_order else R.string.buy_title), loading = !s.loaded, subtitle = seller, onBack = { nav.popBackStack() }, snackbar = snack, bottomBar = if (p == null || off) null else ({
         BlButton(stringResource(R.string.buy_back), Modifier.weight(1f), style = BlButtonStyle.SECONDARY, icon = "undo", horizontalPadding = BlSpace.sm) { asking = true }
         BlButton(stringResource(R.string.buy_correct), Modifier.weight(1f), icon = "edit", horizontalPadding = BlSpace.sm) { correcting = true }
     })) {

@@ -57,6 +57,7 @@ import com.buildledger.core.designsystem.component.BlOverline
 import com.buildledger.core.designsystem.component.BlScreen
 import com.buildledger.core.designsystem.component.BlSectionHeader
 import com.buildledger.core.designsystem.component.BlSegmented
+import com.buildledger.core.designsystem.component.BlSkeletonLine
 import com.buildledger.core.designsystem.component.BlSwitchRow
 import com.buildledger.core.designsystem.component.BlText
 import com.buildledger.core.designsystem.component.BlTextField
@@ -115,7 +116,7 @@ fun ContractsListScreen(nav: NavController, vm: ExpensesViewModel = hiltViewMode
     val s by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
     val list = s.contracts.sortedWith(compareBy<ContractEntity> { it.status == ContractStatus.TERMINATED || it.status == ContractStatus.COMPLETED }.thenBy { s.account(it.workAccountId)?.code ?: "~" })
-    BlListScreen("Contracts", onBack = { nav.popBackStack() }, actions = { BlIconButton("add", "New contract", primary = true) { nav.navigate(S097AddFixedContract()) } }) {
+    BlListScreen("Contracts", loading = !s.loaded, onBack = { nav.popBackStack() }, actions = { BlIconButton("add", "New contract", primary = true) { nav.navigate(S097AddFixedContract()) } }) {
         if (s.loaded && list.isEmpty()) item {
             BlEmptyState("handshake", "No contracts yet", "Record fixed-price or milestone contracts with your contractors and link them to a work account.",
                 primaryAction = "New contract", onPrimary = { nav.navigate(S097AddFixedContract()) })
@@ -353,7 +354,7 @@ fun ContractDetailScreen(nav: NavController, contractId: Long, vm: ExpensesViewM
     val sum = s.summary(ct?.workAccountId)
     val subtitle = listOfNotNull(a?.let { acc -> s.categories.firstOrNull { it.id == acc.categoryId }?.name ?: acc.name }, s.contractor(ct?.contractorId)?.name).joinToString(" • ")
     BlScreen(
-        title = a?.let { "Account ${it.code} contract" } ?: (ct?.title ?: "Contract"), subtitle = subtitle.ifBlank { null }, onBack = { nav.popBackStack() }, snackbar = snack,
+        title = a?.let { "Account ${it.code} contract" } ?: (ct?.title ?: "Contract"), loading = !s.loaded, subtitle = subtitle.ifBlank { null }, onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { if (ct != null) BlIconButton("edit", "Edit contract") { nav.navigate(S099EditContract(ct.id)) } },
     ) {
         if (ct == null) {
@@ -432,7 +433,7 @@ fun MilestonesScreen(nav: NavController, contractId: Long, vm: ExpensesViewModel
     var adding by rememberSaveable { mutableStateOf(false) }
     val total = ms.sumOfMoney { Money(it.amountPaise) }
     BlListScreen(
-        "Milestones", subtitle = ct?.let { "${s.account(it.workAccountId)?.let { a -> "Account ${a.code}" } ?: it.title} — ${Money(it.amountPaise).inr()}" },
+        "Milestones", loading = !s.loaded, subtitle = ct?.let { "${s.account(it.workAccountId)?.let { a -> "Account ${a.code}" } ?: it.title} — ${Money(it.amountPaise).inr()}" },
         onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { if (ct != null && !locked) BlIconButton("add", "Add milestone", primary = true) { adding = true } },
     ) {
@@ -517,7 +518,7 @@ fun ContractTerminationDialog(nav: NavController, contractId: Long, vm: Expenses
     var reason by rememberSaveable { mutableStateOf("") }
     BlDialogFrame(onDismiss = { nav.popBackStack() }, icon = "gavel", iconTint = c.warning) {
         if (ct == null) {
-            BlText(if (s.loaded) "Contract not found" else "Loading…", BlTheme.type.headlineSm)
+            if (s.loaded) BlText("Contract not found", BlTheme.type.headlineSm) else BlSkeletonLine()
             BlButton("Close", Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY) { nav.popBackStack() }
             return@BlDialogFrame
         }

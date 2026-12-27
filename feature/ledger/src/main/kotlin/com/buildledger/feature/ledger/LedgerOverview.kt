@@ -58,7 +58,7 @@ fun LedgerOverviewScreen(nav: NavController, vm: LedgerViewModel = hiltViewModel
     val c = BlTheme.colors
     val sum = s.finance.summary
     BlScreen(
-        title = "Ledger",
+        title = "Ledger", loading = !s.loaded,
         subtitle = listOfNotNull(s.project?.name, "Offline").joinToString(" • "),
         actions = {
             BlIconButton("tune", "Filter transactions") { nav.navigate(S085LedgerFilterSheet) }
@@ -77,7 +77,7 @@ fun LedgerOverviewScreen(nav: NavController, vm: LedgerViewModel = hiltViewModel
             Row(Modifier.fillMaxWidth()) {
                 SummaryCell("Paid", sum.totalPaid.inr(), Modifier.weight(1f), color = c.success)
                 SummaryCell("Dues", sum.grossDues.inr(), Modifier.weight(1f))
-                SummaryCell("Net diff", sum.netDifference.inr(), Modifier.weight(1f))
+                SummaryCell("Net difference", sum.netDifference.inr(), Modifier.weight(1f))
             }
             if (sum.verifiedCredit.isPositive) BlText("Verified credit ${sum.verifiedCredit.inr()} is kept on its own account, not deducted from dues.",
                 BlTheme.type.bodySm, color = c.onSurfaceSecondary)

@@ -54,7 +54,7 @@ private fun CompactFrame(
     val snack = remember { SnackbarHostState() }
     val ui = rememberCalcUi(vm, snack)
     BridgeEntryValues(vm)
-    BlScreen(title(s), subtitle = subtitle(s), onBack = { nav.popBackStack() }, snackbar = snack,
+    BlScreen(title(s), loading = !s.loaded, subtitle = subtitle(s), onBack = { nav.popBackStack() }, snackbar = snack,
         actions = {
             BlIconButton("share", "Share calculation") { ui.sheet = CalcSheet.SHARE }
             BlIconButton("functions", "Formula reference") { nav.navigate(S148EngineeringFormulaReference) }

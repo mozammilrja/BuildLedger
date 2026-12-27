@@ -57,6 +57,7 @@ import com.buildledger.core.designsystem.BlRadius
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.BuildLedgerTheme
+import com.buildledger.core.designsystem.component.BlSkeletonHome
 import com.buildledger.core.designsystem.component.BlTabPage
 import com.buildledger.core.designsystem.component.BlWindow
 import com.buildledger.core.designsystem.component.BlActionTile
@@ -196,7 +197,7 @@ fun HomeDashboard(nav: NavController, vm: DashboardViewModel = hiltViewModel()) 
     val c = BlTheme.colors
     // Android then knows when the figures are there ("Fully drawn" in its log, see docs/PERFORMANCE.md).
     androidx.activity.compose.ReportDrawnWhen { !s.loading }
-    if (s.loading) { Box(Modifier.fillMaxSize().background(c.background)) { BlLoading("Loading your ledger…", Modifier.align(Alignment.Center)) }; return }
+    if (s.loading) { BlSkeletonHome(); return }
     val project = s.project
     val f = s.finance
     if (project == null || f == null) { EmptyDashboard(nav); return }
@@ -241,8 +242,8 @@ fun HomeDashboard(nav: NavController, vm: DashboardViewModel = hiltViewModel()) 
             Column(verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
                 BlText("Quick actions", BlTheme.type.titleSm, color = c.onSurfaceSecondary)
                 val actions = listOf(
-                    Triple("how_to_reg", "Attend", S056DailyAttendanceSheet()), Triple("payments", "Pay", S072AllTransactionsList),
-                    Triple("receipt_long", "Expense", S092AddExpense), Triple("calculate", "Calc", S106CalculatorsMeasurementHub),
+                    Triple("how_to_reg", "Attendance", S056DailyAttendanceSheet()), Triple("payments", "Pay", S072AllTransactionsList),
+                    Triple("receipt_long", "Expense", S092AddExpense), Triple("calculate", "Calculator", S106CalculatorsMeasurementHub),
                     Triple("inventory_2", "Material", S177AllMaterialsCatalog), Triple("edit_note", "Work log", S197StageProgressTracker),
                     Triple("photo_camera", "Camera", S207SitePhotosGallery), Triple("add_business", "New work", S027WorkCategoryGrid),
                 )
@@ -381,13 +382,13 @@ fun QuickAddMenu(nav: NavController, vm: DashboardViewModel = hiltViewModel()) {
 /** 010 — Global activity feed from the local audit history. */
 @Composable
 fun ActivityFeed(nav: NavController, vm: DashboardViewModel = hiltViewModel()) {
-    val all by vm.activity.collectAsStateWithLifecycle(emptyList())
+    val read by vm.activity.collectAsStateWithLifecycle<List<AuditLogEntity>?>(null); val all = read.orEmpty()
     var filter by rememberSaveable { mutableIntStateOf(0) }
     val filters = listOf("All", "Payments", "Attendance", "Materials")
     val types = listOf(emptySet(), setOf("payment", "expense", "reconciliation"), setOf("attendance", "worker"), setOf("material", "purchase", "supplier"))
     val items = all.filter { filter == 0 || it.entityType in types[filter] }
     val c = BlTheme.colors
-    BlListScreen("Activity feed", subtitle = "All local site entries", onBack = { nav.popBackStack() },
+    BlListScreen("Activity feed", loading = read == null, subtitle = "All local site entries", onBack = { nav.popBackStack() },
         header = { BlChipRow(filters, filter, { filter = it }) }) {
         if (items.isEmpty()) item { BlEmptyState("history", "No activity yet", "Entries you record appear here, newest first.") }
         items.groupBy { IndianFormat.dateTime(it.timestamp).substringBefore(" ·") }.forEach { (day, entries) ->

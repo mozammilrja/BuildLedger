@@ -147,7 +147,7 @@ fun PaymentReceiptScreen(nav: NavController, vm: ReceiptViewModel = hiltViewMode
     val c = BlTheme.colors
     val wages by vm.wages.collectAsStateWithLifecycle(); val v = p?.let { voucherOf(it, s, wages) }
     BlScreen(
-        title = "Voucher preview", subtitle = p?.let { "${Money(it.amountPaise).inr()} • ${IndianFormat.date(it.epochDay)}" },
+        title = "Voucher preview", loading = !s.loaded, subtitle = p?.let { "${Money(it.amountPaise).inr()} • ${IndianFormat.date(it.epochDay)}" },
         onBack = { nav.popBackStack() }, snackbar = snack, scrollable = false,
         bottomBar = if (v == null) null else ({
             BlButton("Share PDF", Modifier.weight(1f), style = BlButtonStyle.SECONDARY, icon = "picture_as_pdf") {

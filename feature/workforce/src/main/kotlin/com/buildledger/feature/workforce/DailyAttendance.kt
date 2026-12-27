@@ -178,7 +178,7 @@ fun DailyAttendanceScreen(nav: NavController, entry: NavBackStackEntry, vm: Dail
     }
     val c = BlTheme.colors
     BlListScreen(
-        title = "Daily attendance",
+        title = "Daily attendance", loading = !snap.loaded,
         subtitle = listOfNotNull(IndianFormat.date(s.date), snap.project?.name).joinToString(" • "),
         onBack = { nav.popBackStack() },
         snackbar = snack,

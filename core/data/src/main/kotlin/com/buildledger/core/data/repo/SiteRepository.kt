@@ -101,6 +101,8 @@ class SiteRepository @Inject constructor(
     fun observeProgress(projectId: Long) = dao.observeProgress(projectId)
     fun observeAccountProgress(accountId: Long) = dao.observeAccountProgress(accountId)
     suspend fun ensureStages(projectId: Long) {
+        // The page of a project that was removed in the meantime must not bring stages for it, which the database would refuse.
+        if (db.projectDao().observe(projectId).first() == null) return
         if (dao.progressCount(projectId) == 0) DEFAULT_STAGES.forEachIndexed { i, s ->
             dao.upsertProgress(WorkProgressEntity(projectId = projectId, stage = s, percent = 0, sortOrder = i, updatedAt = time.nowMillis()))
         }

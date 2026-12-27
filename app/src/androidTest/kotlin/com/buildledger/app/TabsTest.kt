@@ -43,10 +43,10 @@ class TabsTest {
     private fun launch() = ActivityScenario.launch<MainActivity>(Intent(ApplicationProvider.getApplicationContext<Context>(), MainActivity::class.java))
 
     @Test fun home_leadsHome_fromWhateverWasOpenedThere() { launch().use {
-        await("Quick actions"); press("Attend"); await("Daily attendance"); tab("Home"); await("Quick actions")
+        await("Quick actions"); press("Attendance"); await("Daily attendance"); tab("Home"); await("Quick actions")
         press("View all"); await("Construction work"); tab("Home"); await("Quick actions")
         // By way of another tab, and twice in a row.
-        press("Attend"); await("Daily attendance"); tab("Ledger"); await("TOTAL CONSTRUCTION COST"); tab("Home"); await("Quick actions"); tab("Home"); await("Quick actions")
+        press("Attendance"); await("Daily attendance"); tab("Ledger"); await("TOTAL CONSTRUCTION COST"); tab("Home"); await("Quick actions"); tab("Home"); await("Quick actions")
     } }
 
     @Test fun aTab_comesBackAsItWasLeft() { launch().use {

@@ -118,7 +118,7 @@ fun WorkAttendanceTabScreen(nav: NavController, vm: AccountViewModel = hiltViewM
     }.sortedByDescending { it.epochDay }
     val wages = s?.summary?.wages
     val subtitle = wages?.byKind?.entries?.sortedWith(compareBy(WorkerKind.ORDER) { it.key })?.joinToString(" · ") { "${it.key.label} ${IndianFormat.quantity(it.value.days)}d" }
-    AccountScaffold(s?.let { "Account ${it.account.code} — Attendance" } ?: "Attendance", subtitle?.ifBlank { null } ?: s?.account?.name, 1, vm.accountId, nav,
+    AccountScaffold(s?.let { "Account ${it.account.code} — Attendance" } ?: "Attendance", subtitle?.ifBlank { null } ?: s?.account?.name, 1, vm.accountId, nav, loading = s == null,
         actions = { BlIconButton("add", "Mark attendance") { nav.navigate(S057MarkSingleAttendance(accountId = vm.accountId)) } }) {
         if (s == null) return@AccountScaffold
         if (wages != null && wages.byKind.isNotEmpty()) item {
@@ -170,7 +170,7 @@ fun WorkMeasurementsTabScreen(nav: NavController, vm: AccountViewModel = hiltVie
     fun dimText(sec: com.buildledger.core.database.entity.MeasurementSectionEntity) =
         listOfNotNull(sec.length, sec.breadth, sec.height).joinToString(" × ") { "${IndianFormat.quantity(it)} ft" } +
             if (sec.count.compareTo(BigDecimal.ONE) != 0) " × ${IndianFormat.quantity(sec.count)}" else ""
-    AccountScaffold("Measurements", s?.title, 2, vm.accountId, nav) {
+    AccountScaffold("Measurements", s?.title, 2, vm.accountId, nav, loading = s == null) {
         if (s == null) return@AccountScaffold
         val verified = list.filter { it.verified }
         item {
@@ -250,7 +250,7 @@ fun WorkMaterialsTabScreen(nav: NavController, vm: AccountViewModel = hiltViewMo
     var sheet by rememberSaveable { mutableStateOf(false) }
     val c = BlTheme.colors
     val s = st
-    AccountScaffold("Materials", s?.title, 3, vm.accountId, nav, actions = { BlIconButton("add", "Record material use") { sheet = true } }) {
+    AccountScaffold("Materials", s?.title, 3, vm.accountId, nav, loading = s == null || use == null, actions = { BlIconButton("add", "Record material use") { sheet = true } }) {
         val u = use ?: return@AccountScaffold
         if (s == null) return@AccountScaffold
         item {
@@ -319,7 +319,7 @@ fun WorkPaymentsTabScreen(nav: NavController, vm: AccountViewModel = hiltViewMod
     val payments by vm.payments.collectAsStateWithLifecycle()
     val c = BlTheme.colors
     val s = st
-    AccountScaffold("Payments", s?.title, 4, vm.accountId, nav,
+    AccountScaffold("Payments", s?.title, 4, vm.accountId, nav, loading = s == null,
         actions = { BlIconButton("add", "Add payment", primary = true) { nav.navigate(S073AddPayment(accountId = vm.accountId)) } }) {
         if (s == null) return@AccountScaffold
         val sum = s.summary
@@ -384,7 +384,7 @@ fun WorkProgressTabScreen(nav: NavController, vm: AccountViewModel = hiltViewMod
     var adding by rememberSaveable { mutableStateOf(false) }
     val c = BlTheme.colors
     val s = st
-    AccountScaffold("Progress", s?.title, 5, vm.accountId, nav, actions = { BlIconButton("add", "Add stage") { adding = true } }) {
+    AccountScaffold("Progress", s?.title, 5, vm.accountId, nav, loading = s == null, actions = { BlIconButton("add", "Add stage") { adding = true } }) {
         if (s == null) return@AccountScaffold
         val pct = s.account.progressPercent
         item {
@@ -449,7 +449,7 @@ fun WorkPhotosTabScreen(nav: NavController, vm: AccountViewModel = hiltViewModel
         return
     }
     val photos = all?.filter { it.kind == AttachmentKind.PHOTO }
-    AccountScaffold("Site Photos", s?.title, 6, vm.accountId, nav, snackbar = snack, actions = { BlIconButton("add_a_photo", "Add photo") { chooser = true } }) {
+    AccountScaffold("Site Photos", s?.title, 6, vm.accountId, nav, loading = photos == null, snackbar = snack, actions = { BlIconButton("add_a_photo", "Add photo") { chooser = true } }) {
         if (photos == null) return@AccountScaffold
         if (photos.isEmpty()) item {
             BlEmptyState("photo_library", "No photos yet", "Capture progress and defects for this work. Photos are stored only on this phone.",
@@ -506,7 +506,7 @@ fun WorkDocumentsTabScreen(nav: NavController, vm: AccountViewModel = hiltViewMo
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> pending = uri }
     val docs = all?.filter { it.kind != AttachmentKind.PHOTO }
     val upload = { picker.launch(arrayOf("application/pdf", "image/*")) }
-    AccountScaffold("Documents", s?.title, 7, vm.accountId, nav, snackbar = snack, actions = { BlIconButton("upload_file", "Attach document") { upload() } }) {
+    AccountScaffold("Documents", s?.title, 7, vm.accountId, nav, loading = docs == null, snackbar = snack, actions = { BlIconButton("upload_file", "Attach document") { upload() } }) {
         if (docs == null) return@AccountScaffold
         if (docs.isEmpty()) item {
             BlEmptyState("description", "No documents yet", "Attach the rate agreement, bills and drawings for this work. Files are copied into the app and stay on this phone.",
@@ -556,7 +556,7 @@ fun WorkHistoryTabScreen(nav: NavController, vm: AccountViewModel = hiltViewMode
     val st by vm.state.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
     val c = BlTheme.colors
-    AccountScaffold("History", st?.title, 8, vm.accountId, nav) {
+    AccountScaffold("History", st?.title, 8, vm.accountId, nav, loading = history == null) {
         val list = history ?: return@AccountScaffold
         if (list.isEmpty()) item { BlEmptyState("history", "No history yet", "Changes to this account and its payments appear here.") }
         items(list, key = { it.id }) { e ->

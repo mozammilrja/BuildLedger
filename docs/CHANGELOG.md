@@ -1,7 +1,15 @@
 # Changelog
 
-## 2.1.1 (8)
-The first public version of BuildLedger 2. Same key, installs over 2.0.0, 2.0.1 and 2.1.0 and keeps the data. Database version 13: one new column, for the name of a worker's trade.
+## 2.1.2 (9)
+The first public version of BuildLedger 2. Same key, installs over 2.0.0, 2.0.1, 2.1.0 and 2.1.1 and keeps the data. Database version 13, unchanged.
+- **A splash screen of its own.** The icon is there at once, the name comes up below it, and the red brick glows until the records are open; then it fades into the finished Home page. Until now the icon was followed by an empty page with a spinner.
+- **Pages show their shape while they load:** grey bars where names and amounts will stand, with a soft light passing over them, on more than 100 pages. No zeros that jump to the real amount, no "nothing here yet" for a blink. Where nothing comes, the page says so; without a project, reports
+  waited for ever.
+- **Names in full:** "Calculator" and "Attendance" on Home instead of "Calc" and "Attend", "Net difference", "Balance", "Account".
+- **The page of a project that was deleted** in the meantime could close the app. It says now that the entry isn't there any more.
+
+## 2.1.1 (8), signed 27/12/2026, not published
+Same key, installs over 2.0.0, 2.0.1 and 2.1.0 and keeps the data. Database version 13: one new column, for the name of a worker's trade.
 - **A payment PDF for each worker by name, for one type of worker, for one kind of work such as tiles, or for all:** days worked with the wage rate of each day, every payment with its date and method, and what remained after it. For all dates, the last 7 days, a month or any dates; a period
   begins with what remained before. Download puts it into the phone's Downloads in one step, Share hands it to WhatsApp or any other app; also as a picture or an Excel table. From "Wages to pay", from every worker, from the page of each kind of work and from the reports. The
   receipt of a wage payment now says what remained after it.

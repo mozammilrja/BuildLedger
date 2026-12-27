@@ -100,7 +100,7 @@ fun PaymentMethodsScreen(nav: NavController, vm: LedgerViewModel = hiltViewModel
     val shares = remember(s.payments, s.finance.ledger.expenses) { methodBreakdown(s.payments, s.finance.ledger.expenses) }
     val total = s.finance.summary.totalPaid
     val palette = listOf(c.primary, c.onSurface, c.warning, c.onSurfaceSecondary, c.onSurfaceMuted)
-    BlScreen("Payment methods", onBack = { nav.popBackStack() }) {
+    BlScreen("Payment methods", loading = !s.loaded, onBack = { nav.popBackStack() }) {
         HeroCard("Total disbursed", total.inr())
         if (s.loaded && shares.isEmpty()) {
             BlEmptyState("pie_chart", "No payments yet", "Once payments are recorded you'll see how much went by UPI, bank, cash or cheque.")
@@ -139,7 +139,7 @@ fun CashFlowScreen(nav: NavController, vm: LedgerViewModel = hiltViewModel()) {
     val c = BlTheme.colors
     val months = remember(s.payments, s.finance.ledger.accounts) { cashFlow(s.payments) { p -> s.account(p.workAccountId)?.name ?: s.supplier(p.supplierId)?.name ?: "Other" } }
     var expanded by rememberSaveable { mutableStateOf("") }
-    BlListScreen("Cash flow timeline", onBack = { nav.popBackStack() }) {
+    BlListScreen("Cash flow timeline", loading = !s.loaded, onBack = { nav.popBackStack() }) {
         if (s.loaded && months.isEmpty()) item { BlEmptyState("bar_chart", "No payments yet", "Money paid out appears here month by month.") }
         if (months.size > 1) item {
             BlCard(Modifier.fillMaxWidth()) {
@@ -200,7 +200,7 @@ fun BudgetVsActualScreen(nav: NavController, vm: BudgetViewModel = hiltViewModel
     // The category whose budget is being set; 0 = still to be chosen.
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val editing = editingId?.let { id -> s.categories.firstOrNull { it.id == id }.let { cat -> if (s.categories.isEmpty()) null else cat to (st.lines.firstOrNull { it.categoryId == id }?.budget ?: Money.ZERO) } }
-    BlScreen("Budget vs actual", onBack = { nav.popBackStack() }, snackbar = snack,
+    BlScreen("Budget vs actual", loading = !s.loaded, onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { BlIconButton("add", "Set a category budget", primary = true) { editingId = 0 } }) {
         if (sum.budget.isPositive) {
             HeroCard("Budget utilized", percent1(sum.totalCost, sum.budget)) {

@@ -92,7 +92,7 @@ fun AttendanceCalendarScreen(nav: NavController, workerId: Long, vm: WorkforceVi
     val byDay = remember(facts) { facts.groupBy { it.epochDay } }
     val worker = s.worker(who)
     BlScreen(
-        title = monthTitle(month.atDay(1)), subtitle = worker?.name ?: "Monthly attendance log", onBack = { nav.popBackStack() },
+        title = monthTitle(month.atDay(1)), loading = !s.loaded, subtitle = worker?.name ?: "Monthly attendance log", onBack = { nav.popBackStack() },
         actions = {
             BlIconButton("chevron_left", "Previous month") { month = month.minusMonths(1) }
             BlIconButton("chevron_right", "Next month", enabled = month < YearMonth.from(vm.today)) { month = month.plusMonths(1) }
@@ -138,7 +138,7 @@ fun AttendanceByWorkScreen(nav: NavController, accountId: Long, vm: WorkforceVie
     val s by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
     val groups = s.facts.groupBy { it.accountId }.filterKeys { accountId <= 0 || it == accountId }.mapNotNull { (id, l) -> s.account(id)?.let { it to l } }
-    BlListScreen("Attendance by work", subtitle = "${IndianFormat.quantity(WorkforceMath.loggedDays(groups.flatMap { it.second }))} total man-days", onBack = { nav.popBackStack() }) {
+    BlListScreen("Attendance by work", loading = !s.loaded, subtitle = "${IndianFormat.quantity(WorkforceMath.loggedDays(groups.flatMap { it.second }))} total man-days", onBack = { nav.popBackStack() }) {
         if (s.loaded && groups.isEmpty()) item { BlEmptyState("work", "No attendance yet", "Attendance marked against work accounts is summarised here.") }
         items(groups, key = { it.first.id }) { (a, l) ->
             val sum = s.summary(a.id)
@@ -162,7 +162,7 @@ fun AttendanceByWorkerScreen(nav: NavController, workerId: Long, vm: WorkforceVi
     val s by vm.state.collectAsStateWithLifecycle()
     val groups = s.facts.groupBy { it.workerId }.filterKeys { workerId <= 0 || it == workerId }.toList()
         .sortedByDescending { WorkforceMath.wages(it.second) }
-    BlListScreen("Attendance by worker", subtitle = "${WorkforceMath.wages(groups.flatMap { it.second }).inr()} total earned", onBack = { nav.popBackStack() },
+    BlListScreen("Attendance by worker", loading = !s.loaded, subtitle = "${WorkforceMath.wages(groups.flatMap { it.second }).inr()} total earned", onBack = { nav.popBackStack() },
         actions = { if (workerId > 0) BlIconButton("groups", "All workers") { nav.navigate(S061AttendanceSummaryByWorker()) } }) {
         if (s.loaded && groups.isEmpty()) item { BlEmptyState("person", "No attendance yet", "Each worker's days and wages appear here once attendance is marked.") }
         items(groups, key = { it.first }) { (wid, l) ->
@@ -182,7 +182,7 @@ fun AttendanceByWorkerScreen(nav: NavController, workerId: Long, vm: WorkforceVi
 fun MistriVsLabourScreen(nav: NavController, vm: WorkforceViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val split = WorkforceMath.skillSplit(s.facts)
-    BlScreen("Mistri vs Labour", subtitle = "Skilled vs general labour ratio", onBack = { nav.popBackStack() }) {
+    BlScreen("Mistri vs Labour", loading = !s.loaded, subtitle = "Skilled vs general labour ratio", onBack = { nav.popBackStack() }) {
         if (s.loaded && s.facts.isEmpty()) { BlEmptyState("pie_chart", "No attendance yet", "The skilled/general split appears once attendance is marked."); return@BlScreen }
         HeroCard("Skilled Mistri share", "${split.skilledPercent}%",
             caption = "${IndianFormat.quantity(split.skilledDays)} Mistri & skilled days vs ${IndianFormat.quantity(split.generalDays)} labour & helper days") {
@@ -214,7 +214,7 @@ fun OvertimeHalfDayScreen(nav: NavController, vm: WorkforceViewModel = hiltViewM
             ShiftLog(f, true).takeIf { f.line.overtimeHours.signum() > 0 },
         )
     }.sortedWith(compareByDescending<ShiftLog> { it.fact.epochDay }.thenBy { it.overtime })
-    BlListScreen("Overtime & half-days", subtitle = "Shift adjustments log", onBack = { nav.popBackStack() }) {
+    BlListScreen("Overtime & half-days", loading = !s.loaded, subtitle = "Shift adjustments log", onBack = { nav.popBackStack() }) {
         if (s.loaded && log.isEmpty()) item { BlEmptyState("more_time", "No adjustments", "Half days, part days and overtime will be listed here.") }
         items(log, key = { "${it.fact.id}-${it.overtime}" }) { (f, ot) ->
             val e = s.entry(f.id)
@@ -243,7 +243,7 @@ fun WeeklyRollUpScreen(nav: NavController, epochDay: Long, vm: WorkforceViewMode
     var end by rememberSaveable { mutableLongStateOf(if (epochDay < 0) vm.today.toEpochDay() else epochDay) }
     val week = WorkforceMath.week(s.facts, end)
     BlListScreen(
-        "Weekly roll-up", subtitle = "${LocalDate.ofEpochDay(week.from).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM"))} — ${IndianFormat.date(week.to)}",
+        "Weekly roll-up", loading = !s.loaded, subtitle = "${LocalDate.ofEpochDay(week.from).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM"))} — ${IndianFormat.date(week.to)}",
         onBack = { nav.popBackStack() },
         actions = {
             BlIconButton("chevron_left", "Previous week") { end -= 7 }
@@ -282,7 +282,7 @@ fun DiscrepancyScreen(nav: NavController, accountId: Long, vm: WorkforceViewMode
     val lead = list.filterIsInstance<AttendanceDiscrepancy.AccountPaidOverWages>().firstOrNull()
     val leadWorker = list.firstNotNullOfOrNull { it.workerId() }
     BlScreen(
-        "Discrepancy audit", subtitle = s.account(accountId.takeIf { it > 0 })?.label(), onBack = { nav.popBackStack() },
+        "Discrepancy audit", loading = !s.loaded, subtitle = s.account(accountId.takeIf { it > 0 })?.label(), onBack = { nav.popBackStack() },
         bottomBar = if (list.isEmpty()) null else ({
             BlButton("Review Payments", Modifier.weight(1f), style = BlButtonStyle.SECONDARY) {
                 when {
@@ -361,7 +361,7 @@ fun SiteHeadcountScreen(nav: NavController, epochDay: Long, vm: WorkforceViewMod
     val present = rows.sumOf { it.present }
     val total = rows.sumOf { it.total }
     BlListScreen(
-        "Site headcount", subtitle = "${IndianFormat.date(day)} • ${weekday(day)}", onBack = { nav.popBackStack() },
+        "Site headcount", loading = !s.loaded, subtitle = "${IndianFormat.date(day)} • ${weekday(day)}", onBack = { nav.popBackStack() },
         actions = {
             BlIconButton("chevron_left", "Previous day") { day -= 1 }
             BlIconButton("chevron_right", "Next day", enabled = day < vm.today.toEpochDay()) { day += 1 }

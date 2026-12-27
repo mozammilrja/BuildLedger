@@ -37,7 +37,9 @@ import com.buildledger.core.designsystem.component.BlButton
 import com.buildledger.core.designsystem.component.BlButtonStyle
 import com.buildledger.core.designsystem.component.BlIconButton
 import com.buildledger.core.designsystem.component.BlLoading
+import com.buildledger.core.designsystem.component.BlOutline
 import com.buildledger.core.designsystem.component.BlScreen
+import com.buildledger.core.designsystem.component.BlSkeleton
 import com.buildledger.core.navigation.S242PdfReportPreview
 import com.buildledger.core.navigation.S243ExportCsvJson
 import com.buildledger.core.reporting.ExportFormat
@@ -77,6 +79,8 @@ class ReportViewModel @Inject constructor(
     private val _preview = MutableStateFlow<Bitmap?>(null)
     val preview = _preview.asStateFlow()
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    /** Nothing to report on, so nothing to wait for. */
+    val noProject = MutableStateFlow(false)
 
     init {
         viewModelScope.launch {
@@ -91,14 +95,14 @@ class ReportViewModel @Inject constructor(
 
     /** 241: several report kinds in one document. */
     suspend fun loadCustom(kinds: List<ReportKind>, photos: Int = 0) {
-        val p = projects.observeActiveProject().first() ?: run { messages.tryEmit("Create a project first"); return }
+        val p = projects.observeActiveProject().first() ?: run { noProject.value = true; return }
         val r = withContext(io) { reports.custom(kinds.ifEmpty { listOf(ReportKind.PROJECT_SUMMARY) }, p.id, range, photos) }
         _report.value = r
         _preview.value = withContext(io) { renderPreview(r) }
     }
 
     suspend fun load(kind: ReportKind, accountId: Long = 0) {
-        val p = projects.observeActiveProject().first() ?: run { messages.tryEmit("Create a project first"); return }
+        val p = projects.observeActiveProject().first() ?: run { noProject.value = true; return }
         val r = withContext(io) { reports.build(kind, p.id, range, accountId) }
         _report.value = r
         _preview.value = withContext(io) { renderPreview(r) }
@@ -147,8 +151,9 @@ fun PdfReportPreview(nav: NavController, vm: ReportViewModel = hiltViewModel()) 
                 BlButton("Save PDF to Device", Modifier.weight(1.4f)) { pending = ExportFormat.PDF; save.launch(vm.fileName(ExportFormat.PDF)) }
             }
         }) {
-        val b = bmp
-        if (b == null) BlLoading("Generating report on this device…")
+        val b = bmp; val none by vm.noProject.collectAsStateWithLifecycle()
+        if (none) { NoProject(nav); return@BlScreen }
+        if (b == null) BlSkeleton(BlOutline.PAPER, atOnce = true, says = "Generating report on this device…")
         else Image(b.asImageBitmap(), contentDescription = "Report preview", contentScale = ContentScale.FillWidth,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(BlRadius.default)))
         BlButton("Open in PDF viewer", Modifier.fillMaxWidth(), style = BlButtonStyle.OUTLINED, icon = "open_in_new") {

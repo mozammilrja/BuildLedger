@@ -59,6 +59,7 @@ import com.buildledger.core.designsystem.component.BlInfoNote
 import com.buildledger.core.designsystem.component.BlKeyValue
 import com.buildledger.core.designsystem.component.BlListScreen
 import com.buildledger.core.designsystem.component.BlNavRow
+import com.buildledger.core.designsystem.component.BlOutline
 import com.buildledger.core.designsystem.component.BlOverline
 import com.buildledger.core.designsystem.component.BlProgressBar
 import com.buildledger.core.designsystem.component.BlText
@@ -324,7 +325,7 @@ private fun ChangeSheet(c: WorkCategoryEntity, vm: WorkCategoriesViewModel, onRe
 @Composable
 fun WorkByCategoryScreen(nav: NavController, vm: WorkCategoriesViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle(); val c = BlTheme.colors; var starting by rememberSaveable { mutableStateOf<Long?>(null) }; var own by rememberSaveable { mutableStateOf(false) }; var changing by rememberSaveable { mutableStateOf<Long?>(null) }
-    BlListScreen(stringResource(R.string.cat_title), subtitle = s.project?.name, onBack = { nav.popBackStack() }, actions = { if (s.project != null) BlIconButton("add", stringResource(R.string.cat_own)) { own = true } }) {
+    BlListScreen(stringResource(R.string.cat_title), loading = !s.loaded, subtitle = s.project?.name, onBack = { nav.popBackStack() }, actions = { if (s.project != null) BlIconButton("add", stringResource(R.string.cat_own)) { own = true } }) {
         if (!s.loaded) return@BlListScreen
         if (s.project == null) { item { BlEmptyState("architecture", stringResource(R.string.cat_no_project), stringResource(R.string.cat_no_project_body), primaryAction = stringResource(R.string.cat_create_project), onPrimary = { nav.navigate(S012CreateProject) }) }; return@BlListScreen }
         if (s.started.isEmpty()) item { BlEmptyState("grid_view", stringResource(R.string.cat_none), stringResource(R.string.cat_none_body)) }
@@ -372,7 +373,7 @@ fun WorkCategoryScreen(nav: NavController, categoryId: Long, vm: WorkCategoriesV
         when (d) { Doing.ATTENDANCE -> nav.navigate(S058BulkAttendanceEntry(accountId = a.id)); Doing.MATERIAL -> material = a.id; Doing.PROGRESS -> progress = a.id; Doing.PAY -> nav.navigate(if (a.byDay) S295WagesToPay else S073AddPayment(accountId = a.id)); Doing.MEASURE -> nav.navigate(S033WorkMeasurementsTab(a.id)); Doing.PERSON -> nav.navigate(S042AddWorker(accountId = a.id))
             Doing.OTHER -> { nav.currentBackStackEntry?.savedStateHandle?.set(FOR_WORK, a.id); nav.navigate(S092AddExpense) } } }
     fun press(d: Doing) { open.singleOrNull()?.let { go(d, it.account) } ?: run { asking = d } }
-    BlListScreen(k?.category?.name.orEmpty(), subtitle = s.project?.name, onBack = { nav.popBackStack() }, actions = { if (k?.category?.isCustom == true) BlIconButton("edit", stringResource(R.string.cat_change)) { changing = true }; if (open.isNotEmpty()) BlIconButton("add", stringResource(R.string.cat_add)) { starting = true } },
+    BlListScreen(k?.category?.name.orEmpty(), loading = !s.loaded, outline = BlOutline.PAGE, subtitle = s.project?.name, onBack = { nav.popBackStack() }, actions = { if (k?.category?.isCustom == true) BlIconButton("edit", stringResource(R.string.cat_change)) { changing = true }; if (open.isNotEmpty()) BlIconButton("add", stringResource(R.string.cat_add)) { starting = true } },
         bottomBar = if (open.isEmpty()) null else ({
             BlButton(stringResource(R.string.cat_attendance), Modifier.weight(1f), style = BlButtonStyle.SECONDARY, icon = "event_available", horizontalPadding = BlSpace.sm) { press(Doing.ATTENDANCE) }
             BlButton(stringResource(R.string.cat_buy), Modifier.weight(1f), icon = "inventory_2", horizontalPadding = BlSpace.sm) { press(Doing.MATERIAL) }

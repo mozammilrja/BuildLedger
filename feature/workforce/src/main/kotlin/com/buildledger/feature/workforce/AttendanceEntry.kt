@@ -392,7 +392,7 @@ fun BulkAttendanceScreen(nav: NavController, entry: NavBackStackEntry, vm: BulkA
     val chosen = rows.filter { vm.isSelected(it, sel) }
     val total = chosen.fold(Money.ZERO) { a, r -> a + vm.wage(s, r, st, day) }
     BlListScreen(
-        title = "Bulk attendance", subtitle = "${IndianFormat.date(day)} • ${chosen.size} selected", onBack = { nav.popBackStack() }, snackbar = snack,
+        title = "Bulk attendance", loading = !s.loaded, subtitle = "${IndianFormat.date(day)} • ${chosen.size} selected", onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { BlIconButton("person_add", "Add worker") { nav.navigate(S042AddWorker(accountId = vm.accountId)) }; BlIconButton("calendar_today", "Change date") { nav.navigate(S068AttendanceDatePickerSheet(day)) } },
         header = {
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = BlSpace.page), horizontalArrangement = Arrangement.spacedBy(BlSpace.xs), verticalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
@@ -488,7 +488,7 @@ fun EditAttendanceScreen(nav: NavController, vm: EditAttendanceViewModel = hiltV
     val acc = e?.let { s.account(it.workAccountId) }
     val rate = e?.let { s.rateOn(it.workerId, it.epochDay) }
     BlScreen(
-        title = "Edit attendance", subtitle = listOfNotNull(w?.name, e?.let { IndianFormat.date(it.epochDay) }).joinToString(" • "),
+        title = "Edit attendance", loading = !s.loaded, subtitle = listOfNotNull(w?.name, e?.let { IndianFormat.date(it.epochDay) }).joinToString(" • "),
         onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { if (e != null) BlIconButton("delete", "Delete entry") { confirm = true } },
         bottomBar = {

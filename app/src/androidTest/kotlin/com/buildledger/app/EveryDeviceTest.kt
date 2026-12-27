@@ -11,8 +11,11 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.Hyphens
@@ -79,8 +82,8 @@ class EveryDeviceTest {
                 val lines = texts.flatMap { n -> val l = ArrayList<TextLayoutResult>(); n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(l); l.firstOrNull()?.let { r -> (0 until r.lineCount).filter { r.getLineRight(it) > r.getLineLeft(it) }.map { i -> val s = r.layoutInput.text.text.substring(r.getLineStart(i), r.getLineEnd(i, visibleEnd = false)).trim('\n')
                     Triple(n, s, Rect(n.positionInRoot.x + r.getLineLeft(i), n.positionInRoot.y + r.getLineTop(i), n.positionInRoot.x + r.getLineRight(i), n.positionInRoot.y + r.getLineBottom(i))) }.filter { (_, _, b) -> b.intersect(n.boundsInRoot).let { v -> v.width > b.width * 0.9f && v.height > b.height * 0.7f } } }.orEmpty() }
                 for ((n, a, p) in lines) for ((m, b, q) in lines) { val gap = q.left - p.right; if (n.id != m.id && gap > -3 * density && gap < 3 * density && !a.last().isWhitespace() && !b.first().isWhitespace() && min(p.bottom, q.bottom) - maxOf(p.top, q.top) > 5 * density) out += "no gap: '${a.takeLast(24)}' and '${b.take(24)}'" }
-                // A list has to show something: at least two rows' height.
-                val room = buildList { each(root) { n, _ -> if (n.config.contains(SemanticsProperties.VerticalScrollAxisRange)) add(n.boundsInRoot.height) } }.maxOrNull(); if (room != null && room / density < 96) out += "only ${(room / density).toInt()} dp to read"
+                // A list has to show something: at least two rows' height. Where nothing has to be scrolled because everything is there, it doesn't matter.
+                val room = buildList { each(root) { n, _ -> n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.let { if (it.maxValue() > 0f) add(n.boundsInRoot.height) } } }.maxOrNull(); if (room != null && room / density < 96) out += "only ${(room / density).toInt()} dp to read"
             }
             // A month has seven days next to each other. On a phone narrower than Android's calendar they can't be 48 dp each.
             val calendar = merged.any { r -> var is7 = false; each(r) { n, _ -> if (words(n) == "Change to next month") is7 = true }; is7 } && merged.any { it.size.width / density < 368 }; val least = if (calendar) 40f else 47.5f
@@ -105,8 +108,7 @@ class EveryDeviceTest {
         }
         return out }
 
-    private fun settle() { Thread.sleep(120); runCatching { ui.waitForIdle() }; val end = System.currentTimeMillis() + 3_000
-        while (System.currentTimeMillis() < end && runCatching { ui.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false).any { r -> var busy = false; each(r) { n, _ -> n.config.getOrNull(SemanticsProperties.Text)?.forEach { if ("Building report" in it.text || "Loading" in it.text || "Rendering" in it.text) busy = true } }; busy } }.getOrDefault(false)) Thread.sleep(60) }
+    private fun settle() { Thread.sleep(120); runCatching { ui.waitForIdle() }; ui.untilLoaded(); Thread.sleep(30); runCatching { ui.waitForIdle() } }
     private fun buttons() = ui.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false).flatMap { r -> buildList { each(r) { n, _ -> if (n.config.getOrNull(SemanticsActions.OnClick)?.action != null && !n.config.contains(SemanticsProperties.Disabled) && !n.config.contains(SemanticsActions.SetText)) add(n) } } }
     /** The house with the longest names, and with `-e text 150` the app's own text size, on top of Android's. */
     private fun house() = runBlocking { sample.settings(); prefs.setEase(textScale = args.getString("text")?.toInt() ?: 100); sample.build(); sample.addCosts(); sample.longNames() }
@@ -114,16 +116,16 @@ class EveryDeviceTest {
 
     @Test fun everyScreen_fitsThisDevice() {
         val device = args.getString("device"); assumeTrue("only when asked for", device != null); val range = args.getString("range") ?: "S002-S999"; val windows = args.getString("windows") ?: "no"; val open = windows != "no"; val list = java.io.File(inst.targetContext.filesDir, "windows.txt"); val known = if (windows == "known") list.readLines().groupBy({ it.substringBefore('\t') }, { it.substringAfter('\t') }) else emptyMap(); val seenNow = ArrayList<String>(); val found = sortedMapOf<String, MutableSet<String>>(); var looked = 0; var opened = 0; val missing = ArrayList<String>(); hilt.inject()
-        val guard = object : Instrumentation.ActivityMonitor() { override fun onStartActivity(i: Intent) = if (i.component?.className == MainActivity::class.java.name) null else Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null) }; inst.addMonitor(guard)
+        val guard = object : Instrumentation.ActivityMonitor() { override fun onStartActivity(i: Intent) = if (i.isOurs()) null else Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null) }; inst.addMonitor(guard)
         try {
             house(); var written = sample.changes(); val routes = SampleHouse.ROUTES.filter { r -> range.split(',').any { r.simpleName!!.take(4) in it.substringBefore('-')..it.substringAfter('-') } }
             ActivityScenario.launch<MainActivity>(Intent(ctx, MainActivity::class.java)).use { scenario ->
                 for (r in routes) { val id = r.simpleName!!.take(4); fun show() { if (sample.changes() != written) { runBlocking { sample.remove() }; house() }; scenario.openAnew(ui, r, sample.args(r), quick = !open); settle(); written = sample.changes() }
                     if (windows == "known" && id !in known) continue
-                    show(); looked++; look(false).forEach { found.getOrPut(it) { sortedSetOf() } += id }
+                    show(); looked++; if (ui.stillLoading()) found.getOrPut("still loading after 5 s") { sortedSetOf() } += id; look(false).forEach { found.getOrPut(it) { sortedSetOf() } += id }
                     fun opened(name: String, before: Int) { if (windows() > before) { opened++; seenNow += "$id\t$name"; look(true).forEach { found.getOrPut(it) { sortedSetOf() } += "$id>${name.take(22)}" } } }
                     if (windows == "known") for (name in known.getValue(id).distinct()) { show(); val before = windows(); fun button() = buttons().firstOrNull { words(it) == name }
-                        if (button() == null) runCatching { ui.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText(name) or androidx.compose.ui.test.hasContentDescription(name)); ui.waitForIdle() }
+                        if (button() == null) runCatching { ui.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(hasText(name) or hasContentDescription(name)); ui.waitForIdle() }
                         val b = button() ?: run { missing += "$id>$name"; continue }; inst.runOnMainSync { b.config[SemanticsActions.OnClick].action!!() }; Thread.sleep(90); settle(); opened(name, before) }
                     else if (open) { show(); val names = buttons().map(::words); val seen = HashMap<String, Int>()
                         for ((i, name) in names.withIndex()) { if (name in LEAVE || i > 40) continue; val before = windows(); val b = buttons().getOrNull(i)?.takeIf { words(it) == name } ?: continue

@@ -52,7 +52,7 @@ class GalleryTest {
     @Inject lateinit var sample: SampleHouse
     private val inst = InstrumentationRegistry.getInstrumentation()
 
-    private fun texts(n: SemanticsNode, to: MutableList<String>) { n.config.getOrNull(SemanticsProperties.Text)?.forEach { to += it.text }; n.config.getOrNull(SemanticsProperties.EditableText)?.let { to += it.text }; n.children.forEach { texts(it, to) } }
+    private fun texts(n: SemanticsNode, to: MutableList<String>) { n.config.getOrNull(SemanticsProperties.ContentDescription)?.filter { it in WAITING }?.let { to += it }; n.config.getOrNull(SemanticsProperties.Text)?.forEach { to += it.text }; n.config.getOrNull(SemanticsProperties.EditableText)?.let { to += it.text }; n.children.forEach { texts(it, to) } }
 
     /** Not a test: leaves the complete sample house in the test app, for a person to look at and try. `-e example yes` */
     @Test fun leaveTheSampleHouse() { assumeTrue("only when asked for", InstrumentationRegistry.getArguments().getString("example") == "yes"); hilt.inject(); runBlocking { sample.settings(); sample.build(); sample.addCosts() } }

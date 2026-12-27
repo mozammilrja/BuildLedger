@@ -44,6 +44,7 @@ import com.buildledger.core.designsystem.component.BlInfoNote
 import com.buildledger.core.designsystem.component.BlKeyValue
 import com.buildledger.core.designsystem.component.BlListCard
 import com.buildledger.core.designsystem.component.BlLoading
+import com.buildledger.core.designsystem.component.BlOutline
 import com.buildledger.core.designsystem.component.BlOverline
 import com.buildledger.core.designsystem.component.BlScreen
 import com.buildledger.core.designsystem.component.BlSwitchRow
@@ -127,7 +128,7 @@ fun SyncScreen(nav: NavController, vm: SyncViewModel = hiltViewModel()) {
     val running by vm.running.collectAsStateWithLifecycle(); val last by vm.last.collectAsStateWithLifecycle(); val busy by vm.busy.collectAsStateWithLifecycle(); val join by vm.join.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }; LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
     var secret by remember { mutableStateOf("") }; val c = BlTheme.colors
-    BlScreen(stringResource(R.string.sync_title), subtitle = stringResource(R.string.sync_subtitle), onBack = { nav.popBackStack() }, snackbar = snack) {
+    BlScreen(stringResource(R.string.sync_title), subtitle = stringResource(R.string.sync_subtitle), onBack = { nav.popBackStack() }, snackbar = snack, loading = settings == null) {
         if (vm.account == null) { BlEmptyState("cloud_off", stringResource(R.string.cloud_offline_title), stringResource(R.string.cloud_offline_body)); return@BlScreen }
         val s = settings ?: return@BlScreen
         if (s.cloudAccount.isEmpty()) { BlAlertBanner(stringResource(R.string.sync_need_account), stringResource(R.string.sync_need_account_body), icon = "cloud") { nav.navigate(S263CloudBackup) }; BlInfoNote(stringResource(R.string.sync_how)); return@BlScreen }
@@ -167,7 +168,7 @@ private fun titleOf(c: SyncConflictEntity) = SyncText.title(c.tableName, SyncTex
 @Composable
 fun SyncQuestionsScreen(nav: NavController, vm: SyncViewModel = hiltViewModel()) {
     val questions by vm.questions.collectAsStateWithLifecycle()
-    BlScreen(stringResource(R.string.sync_questions), onBack = { nav.popBackStack() }) {
+    BlScreen(stringResource(R.string.sync_questions), onBack = { nav.popBackStack() }, loading = questions == null, outline = BlOutline.LIST) {
         val q = questions ?: return@BlScreen
         if (q.isEmpty()) { BlEmptyState("check_circle", stringResource(R.string.questions_empty_title), stringResource(R.string.questions_empty_body)); return@BlScreen }
         BlInfoNote(stringResource(R.string.sync_questions_hint))
@@ -183,7 +184,7 @@ fun SyncDecisionScreen(nav: NavController, conflictId: Long, vm: SyncViewModel =
     val c = questions?.firstOrNull { it.id == conflictId }; val colors = BlTheme.colors
     val lines by produceState<List<SyncViewModel.Line>?>(null, c) { value = c?.let { vm.compare(it) } }
     var confirm by remember { mutableStateOf<Decision?>(null) }
-    BlScreen(stringResource(R.string.decide_title), subtitle = c?.let(::titleOf), onBack = { nav.popBackStack() }, snackbar = snack) {
+    BlScreen(stringResource(R.string.decide_title), subtitle = c?.let(::titleOf), onBack = { nav.popBackStack() }, snackbar = snack, loading = questions == null) {
         if (questions == null) return@BlScreen
         if (c == null) { BlEmptyState("check_circle", stringResource(R.string.questions_empty_title), stringResource(R.string.questions_empty_body)); return@BlScreen }
         BlAlertBanner(stringResource(kindText(c.kind)), stringResource(when (c.kind) { "DELETED_THERE" -> R.string.decide_deleted_there_body; "DELETED_HERE" -> R.string.decide_deleted_here_body; "PARENT_DELETED" -> R.string.decide_parent_deleted_body; "DUPLICATE" -> R.string.decide_duplicate_body; else -> R.string.decide_edit_body }), icon = "compare")

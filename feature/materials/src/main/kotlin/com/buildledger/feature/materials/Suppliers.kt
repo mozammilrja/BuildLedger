@@ -61,7 +61,7 @@ fun SuppliersScreen(nav: NavController, vm: MaterialsViewModel = hiltViewModel()
     val s by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
     val active = s.suppliers.filter { it.isActive }
-    BlListScreen("Suppliers", subtitle = "${active.size} active vendor${if (active.size == 1) "" else "s"}", onBack = { nav.popBackStack() },
+    BlListScreen("Suppliers", loading = !s.loaded, subtitle = "${active.size} active vendor${if (active.size == 1) "" else "s"}", onBack = { nav.popBackStack() },
         actions = { BlIconButton("add", "Add supplier", primary = true) { nav.navigate(S185AddSupplier) } }) {
         if (s.loaded && s.suppliers.isEmpty()) item { BlEmptyState("storefront", "No suppliers yet", "Add the shops and vendors you buy from.", primaryAction = "Add supplier", onPrimary = { nav.navigate(S185AddSupplier) }) }
         items(s.suppliers, key = { it.id }) { sup ->
@@ -86,7 +86,7 @@ fun SupplierDetailScreen(nav: NavController, supplierId: Long, vm: MaterialsView
     val c = BlTheme.colors
     val sup = s.supplier(supplierId)
     val sum = s.supplierSummary(supplierId)
-    BlScreen(sup?.name ?: "Supplier", subtitle = sup?.materials?.ifBlank { sup.phone }, onBack = { nav.popBackStack() },
+    BlScreen(sup?.name ?: "Supplier", loading = !s.loaded, subtitle = sup?.materials?.ifBlank { sup.phone }, onBack = { nav.popBackStack() },
         actions = { if (sup != null) BlIconButton("edit", "Edit supplier") { nav.navigate(S186EditSupplier(supplierId)) } }) {
         if (sup == null) { if (s.loaded) BlEmptyState("search_off", "Supplier not found", ""); return@BlScreen }
         BlCard(Modifier.fillMaxWidth(), verticalSpacing = 4.dp) {
@@ -199,7 +199,7 @@ fun RateComparisonScreen(nav: NavController, vm: MaterialsViewModel = hiltViewMo
         s.items.filter { it.materialId == mat.id }.mapNotNull { i -> s.purchase(i.purchaseId)?.let { p -> Triple(p.supplierId, Money(i.ratePaise), p.epochDay) } }
             .groupBy { it.first }.map { (sid, l) -> l.maxBy { it.third }.let { Triple(sid, it.second, it.third) } to l.size }.sortedBy { it.first.second }
     } ?: emptyList()
-    BlListScreen("Rate comparison", subtitle = m?.name ?: "No purchases yet", onBack = { nav.popBackStack() }) {
+    BlListScreen("Rate comparison", loading = !s.loaded, subtitle = m?.name ?: "No purchases yet", onBack = { nav.popBackStack() }) {
         if (bought.isNotEmpty()) item { BlDropdown(bought, m, { it.name }, { materialId = it.id }, fieldLabel = "Material") }
         if (s.loaded && quotes.isEmpty()) item { BlEmptyState("compare_arrows", "No rates to compare", "Rates appear once a material is bought or ordered from suppliers.") }
         items(quotes, key = { it.first.first }) { (q0, count) ->

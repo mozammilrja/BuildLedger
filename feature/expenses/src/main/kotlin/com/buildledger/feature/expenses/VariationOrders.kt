@@ -65,7 +65,7 @@ fun VariationOrdersScreen(nav: NavController, accountId: Long, vm: ExpensesViewM
     val account = s.account(accountId)
     val extras = s.extras(accountId)
     val c = BlTheme.colors
-    BlListScreen("Variation orders", subtitle = account?.label(), onBack = { nav.popBackStack() }, snackbar = snack,
+    BlListScreen("Variation orders", loading = !s.loaded, subtitle = account?.label(), onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { BlIconButton("add", "Add variation order", primary = true) { nav.navigate(S102AddVariationOrder(accountId)) } }) {
         if (s.loaded && extras.isEmpty()) item {
             BlEmptyState("note_add", "No variation orders", "Record extra work agreed beyond the original scope. Approved orders add to this account's cost.",

@@ -40,6 +40,7 @@ import com.buildledger.core.designsystem.component.BlChip
 import com.buildledger.core.designsystem.component.BlDateField
 import com.buildledger.core.designsystem.component.BlFieldLabel
 import com.buildledger.core.designsystem.component.BlIconButton
+import com.buildledger.core.designsystem.component.BlSkeletonLine
 import com.buildledger.core.designsystem.component.BlSwitchRow
 import com.buildledger.core.designsystem.component.BlText
 import com.buildledger.core.designsystem.component.BlDropdown
@@ -275,7 +276,7 @@ fun WorkerDeactivateDialog(nav: NavController, workerId: Long, vm: WorkforceView
     var reason by rememberSaveable { mutableStateOf("") }
     val c = BlTheme.colors
     DialogFrame(onDismiss = { nav.popBackStack() }, icon = if (w?.isActive == false) "person_add" else "person_off") {
-        if (w == null) { BlText(if (s.loaded) "Worker not found" else "Loading…", BlTheme.type.headlineSm); return@DialogFrame }
+        if (w == null) { if (s.loaded) BlText("Worker not found", BlTheme.type.headlineSm) else BlSkeletonLine(); return@DialogFrame }
         val logged = WorkforceMath.loggedDays(s.factsOf(w.id))
         val paid = WorkforceMath.paid(s.payLinesOf(w.id))
         if (w.isActive) {

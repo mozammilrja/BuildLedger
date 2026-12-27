@@ -251,7 +251,7 @@ fun WorkOverviewScreen(nav: NavController, vm: AccountViewModel = hiltViewModel(
     val c = BlTheme.colors
     val s = st
     AccountScaffold(s?.title ?: "Work account", s?.let { listOf(it.account.scopeLabel, it.account.pricing.label).filter(String::isNotBlank).joinToString(" · ") },
-        0, vm.accountId, nav, actions = { BlIconButton("edit", "Edit work account") { nav.navigate(S040EditWorkAccount(vm.accountId)) } }) {
+        0, vm.accountId, nav, loading = s == null, actions = { BlIconButton("edit", "Edit work account") { nav.navigate(S040EditWorkAccount(vm.accountId)) } }) {
         if (s == null) return@AccountScaffold
         val sum = s.summary
         item { AccountBalanceCard(sum, "Total cost (with extras)", badge = "Work: ${s.account.progressPercent}%") }

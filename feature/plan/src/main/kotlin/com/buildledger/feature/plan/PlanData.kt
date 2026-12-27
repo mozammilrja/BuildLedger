@@ -62,8 +62,8 @@ class PlanViewModel @Inject constructor(@ApplicationContext private val context:
 @Composable
 internal fun PlanScreen(title: String, nav: NavController, vm: PlanViewModel, subtitle: String? = null, wide: Boolean = false, content: @Composable (PlanSnapshot) -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle(); val snack = remember { SnackbarHostState() }; LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
-    BlScreen(title, subtitle = subtitle ?: s.plan?.finance?.ledger?.project?.name, onBack = { nav.popBackStack() }, snackbar = snack, wide = wide) {
-        when { !s.loaded -> BlLoading(""); s.plan == null || s.plan?.projectId == 0L -> BlEmptyState("home", stringResource(R.string.plan_no_project), stringResource(R.string.plan_no_project_body)); else -> content(s.plan!!) }
+    BlScreen(title, subtitle = subtitle ?: s.plan?.finance?.ledger?.project?.name, onBack = { nav.popBackStack() }, snackbar = snack, wide = wide, loading = !s.loaded) {
+        when { s.plan == null || s.plan?.projectId == 0L -> BlEmptyState("home", stringResource(R.string.plan_no_project), stringResource(R.string.plan_no_project_body)); else -> content(s.plan!!) }
     }
 }
 

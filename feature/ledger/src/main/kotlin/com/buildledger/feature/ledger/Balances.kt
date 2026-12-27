@@ -41,6 +41,7 @@ import com.buildledger.core.designsystem.component.BlIconButton
 import com.buildledger.core.designsystem.component.BlInfoNote
 import com.buildledger.core.designsystem.component.BlKeyValue
 import com.buildledger.core.designsystem.component.BlListScreen
+import com.buildledger.core.designsystem.component.BlOutline
 import com.buildledger.core.designsystem.component.BlScreen
 import com.buildledger.core.designsystem.component.BlSectionHeader
 import com.buildledger.core.designsystem.component.BlText
@@ -107,7 +108,7 @@ fun OutstandingBalancesScreen(nav: NavController, vm: BalancesViewModel = hiltVi
     val c = BlTheme.colors
     val sum = s.finance.summary
     BlListScreen(
-        title = "Outstanding dues", onBack = { nav.popBackStack() },
+        title = "Outstanding dues", loading = !s.loaded, outline = BlOutline.PAGE, onBack = { nav.popBackStack() },
         header = {
             Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
                 val names = rows.map { if (it.kind == DueKind.WORK) s.account(it.id)?.code ?: it.title else it.title.removePrefix("Supplier — ") }
@@ -173,7 +174,7 @@ fun AccountLedgerScreen(nav: NavController, vm: AccountLedgerViewModel = hiltVie
     val c = BlTheme.colors
     val subtitle = listOfNotNull(a?.let { acc -> s.categories.firstOrNull { it.id == acc.categoryId }?.name }, s.contractor(a?.contractorId)?.name).joinToString(" • ")
     BlListScreen(
-        title = a?.let { "Account ${it.code} ledger" } ?: "Account ledger", subtitle = subtitle.ifBlank { a?.name }, onBack = { nav.popBackStack() },
+        title = a?.let { "Account ${it.code} ledger" } ?: "Account ledger", loading = !s.loaded, outline = BlOutline.PAGE, subtitle = subtitle.ifBlank { a?.name }, onBack = { nav.popBackStack() },
         actions = { if (a != null && a.archivedAt == null) BlIconButton("add", "Record payment", primary = true) { nav.navigate(S073AddPayment(accountId = a.id)) } },
     ) {
         if (a == null || sum == null) {
@@ -238,7 +239,7 @@ private fun StatementRowCard(r: StatementRow, nav: NavController) {
             }
             Column(horizontalAlignment = Alignment.End) {
                 BlText(amount, BlTheme.type.monoSm, color = when { !l.counted -> c.onSurfaceMuted; l.kind == LineKind.PAYMENT -> c.success; else -> c.onSurface })
-                BlText(if (l.counted) "Bal ${if (r.balance.isNegative) "−" else ""}${r.balance.abs().inr()}" else "Not counted", BlTheme.type.bodySm,
+                BlText(if (l.counted) "Balance ${if (r.balance.isNegative) "−" else ""}${r.balance.abs().inr()}" else "Not counted", BlTheme.type.bodySm,
                     color = if (r.balance.isNegative && l.counted) c.warning else c.onSurfaceSecondary)
             }
         }
@@ -306,7 +307,7 @@ fun SettleBalanceScreen(nav: NavController, vm: SettleViewModel = hiltViewModel(
     val due = sum?.status == BalanceStatus.DUE
     val name = a?.let { acc -> acc.label() + (s.contractor(acc.contractorId)?.let { " (${it.name})" } ?: "") }
     BlScreen(
-        title = "Settle balance", onBack = { nav.popBackStack() },
+        title = "Settle balance", loading = !s.loaded, onBack = { nav.popBackStack() },
         bottomBar = if (!due) null else ({
             BlButton(if (saving) "Saving…" else "Confirm & Settle ${sum!!.outstanding.inr()}", Modifier.fillMaxWidth(), enabled = !saving) {
                 vm.settle(onSaved)

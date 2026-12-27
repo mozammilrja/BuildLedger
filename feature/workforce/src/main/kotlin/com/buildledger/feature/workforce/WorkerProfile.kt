@@ -99,7 +99,7 @@ fun WorkerProfileScreen(nav: NavController, workerId: Long, vm: WorkforceViewMod
     val monthDays = WorkforceMath.loggedDays(s.factsOf(workerId).filter { it.epochDay >= month })
     val payLines = s.payLinesOf(workerId)
     BlScreen(
-        title = w?.name ?: "Worker",
+        title = w?.name ?: "Worker", loading = !s.loaded,
         subtitle = listOfNotNull(w?.kind?.label, primary?.let { "Account ${it.code}" }).joinToString(" • "),
         onBack = { nav.popBackStack() },
         actions = { if (w != null) BlIconButton("edit", "Edit worker") { nav.navigate(S043EditWorker(workerId)) } },
@@ -184,7 +184,7 @@ fun WorkerAttendanceHistoryScreen(nav: NavController, workerId: Long, vm: Workfo
     val w = s.worker(workerId)
     val facts = s.factsOf(workerId).sortedWith(compareByDescending<com.buildledger.core.finance.AttendanceFact> { it.epochDay }.thenBy { it.accountId })
     BlListScreen(
-        title = "Attendance history",
+        title = "Attendance history", loading = !s.loaded,
         subtitle = listOfNotNull(w?.name, rateText(s.rateOn(workerId))).joinToString(" • "),
         onBack = { nav.popBackStack() },
         actions = { BlIconButton("calendar_month", "Calendar") { nav.navigate(S059AttendanceCalendarView(workerId)) } },
@@ -225,7 +225,7 @@ fun WorkerPaymentHistoryScreen(nav: NavController, workerId: Long, vm: Workforce
     val p = s.position(workerId)
     val reversed = s.finance.ledger.payments.filter { it.type == PaymentType.REVERSAL && it.deletedAt == null }.mapNotNull { it.reversesPaymentId }.toSet()
     BlListScreen(
-        title = "Payment history",
+        title = "Payment history", loading = !s.loaded,
         subtitle = listOfNotNull(w?.name, s.primaryAccount(workerId)?.let { "Account ${it.code}" }).joinToString(" • "),
         onBack = { nav.popBackStack() },
         actions = { BlIconButton("add", "Record payment", primary = true) { nav.navigate(S294PayWorker(workerId)) } },
@@ -257,7 +257,7 @@ fun WorkerPaymentHistoryScreen(nav: NavController, workerId: Long, vm: Workforce
                 else -> null
             }
             LineCard(pay.notes.ifBlank { pay.reference.ifBlank { pay.type.label } },
-                subtitle = listOfNotNull(IndianFormat.date(pay.epochDay), pay.mode.label, s.account(pay.workAccountId)?.let { "Acct ${it.code}" }, state).joinToString(" • "),
+                subtitle = listOfNotNull(IndianFormat.date(pay.epochDay), pay.mode.label, s.account(pay.workAccountId)?.let { "Account ${it.code}" }, state).joinToString(" • "),
                 onClick = { nav.navigateOr(S075PaymentDetail(pay.id), S074EditPayment(pay.id)) }) {
                 MonoValue((if (pay.type == PaymentType.REFUND || pay.type == PaymentType.REVERSAL) "−" else "") + allocated.inr() +
                     (if (allocated.paise != pay.amountPaise) " of ${Money(pay.amountPaise).inr()}" else ""),
@@ -298,7 +298,7 @@ fun WorkerRateHistoryScreen(nav: NavController, workerId: Long, vm: WorkforceVie
     val current = s.rateOn(workerId)
     var sheet by rememberSaveable { mutableStateOf(false) }
     BlListScreen(
-        title = "Wage rate history", subtitle = s.worker(workerId)?.name, onBack = { nav.popBackStack() }, snackbar = snack,
+        title = "Wage rate history", loading = !s.loaded, subtitle = s.worker(workerId)?.name, onBack = { nav.popBackStack() }, snackbar = snack,
         bottomBar = { BlButton("Update Daily Rate", Modifier.fillMaxWidth()) { sheet = true } },
     ) {
         if (s.loaded && rates.isEmpty()) item { BlEmptyState("currency_rupee", "No rate yet", "Add the worker's daily wage. Attendance captures the rate in force on each day.") }

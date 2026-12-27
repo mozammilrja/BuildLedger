@@ -70,7 +70,7 @@ class EveryButtonTest {
     private fun view(): View = View(ui.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false).flatMapIndexed { l, r -> buildList { fun visit(n: SemanticsNode) { add(l to n); n.children.forEach(::visit) }; visit(r) } })
     /** Waits until the screen has looked the same for a moment. */
     private fun settled(most: Long = 2_500): View { var last = runCatching { view() }.getOrNull(); var same = System.currentTimeMillis(); val end = same + most
-        while (System.currentTimeMillis() < end) { Thread.sleep(40); val v = runCatching { view() }.getOrNull() ?: continue; if (last == null || v.look != last.look) { last = v; same = System.currentTimeMillis() } else if (System.currentTimeMillis() - same > 200) return v }
+        while (System.currentTimeMillis() < end) { Thread.sleep(40); val v = runCatching { view() }.getOrNull() ?: continue; if (last == null || v.look != last.look || runCatching { ui.stillLoading() }.getOrDefault(true)) { last = v; same = System.currentTimeMillis() } else if (System.currentTimeMillis() - same > 200) return v }
         return last ?: view() }
 
     @Test fun everythingThatCanBePressed_doesSomething() {
@@ -78,7 +78,7 @@ class EveryButtonTest {
         val from = range!!.substringBefore('-'); val to = range.substringAfter('-'); val routes = SampleHouse.ROUTES.filter { it.simpleName!!.take(4) in from..to }
         hilt.inject(); val out = File(inst.targetContext.filesDir, "buttons.txt").apply { delete() }; var pressed = 0; var alike = 0; val nothing = ArrayList<String>(); val empty = ArrayList<String>(); val gone = ArrayList<String>(); val outside = sortedSetOf<String>(); var leaving: String? = null
         val ctx = ApplicationProvider.getApplicationContext<Context>(); fun intent(r: KClass<*>) = Intent(ctx, MainActivity::class.java).putExtra("bl_route", r.simpleName).putExtra("bl_args", sample.args(r))
-        val guard = object : Instrumentation.ActivityMonitor() { override fun onStartActivity(i: Intent): Instrumentation.ActivityResult? = if (i.component?.className == MainActivity::class.java.name) null else { leaving = i.action ?: i.component?.className ?: "?"; Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null) } }
+        val guard = object : Instrumentation.ActivityMonitor() { override fun onStartActivity(i: Intent): Instrumentation.ActivityResult? = if (i.isOurs()) null else { leaving = i.action ?: i.component?.className ?: "?"; Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null) } }
         inst.addMonitor(guard)
         // The app starts Android's work scheduler itself; the test application that takes its place doesn't, and "Daily alerts" needs it.
         if (!WorkManager.isInitialized()) WorkManager.initialize(ctx, Configuration.Builder().build())

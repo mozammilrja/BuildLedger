@@ -45,7 +45,7 @@ class EaseViewModel @Inject constructor(private val prefs: UserPreferencesReposi
 @Composable
 fun EaseOfUseScreen(nav: NavController, vm: EaseViewModel = hiltViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle(); val context = LocalContext.current
-    BlScreen(stringResource(R.string.ease_title), subtitle = stringResource(R.string.ease_subtitle), onBack = { nav.popBackStack() }) {
+    BlScreen(stringResource(R.string.ease_title), subtitle = stringResource(R.string.ease_subtitle), onBack = { nav.popBackStack() }, loading = settings == null) {
         val s = settings ?: return@BlScreen
         BlOverline(stringResource(R.string.ease_mode))
         Choice(stringResource(R.string.ease_simple), stringResource(R.string.ease_simple_hint), s.simpleMode) { vm.set(simple = true) }

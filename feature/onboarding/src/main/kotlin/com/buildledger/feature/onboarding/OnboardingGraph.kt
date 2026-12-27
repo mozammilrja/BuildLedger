@@ -55,6 +55,7 @@ import com.buildledger.core.database.entity.ProjectEntity
 import com.buildledger.core.designsystem.BlRadius
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.LocalReduceMotion
 import com.buildledger.core.designsystem.component.BlButton
 import com.buildledger.core.designsystem.component.BlButtonStyle
 import com.buildledger.core.designsystem.component.BlCard
@@ -139,37 +140,12 @@ class OnboardingViewModel @Inject constructor(
 
 private fun NavController.finishOnboarding(route: Any) = navigate(route) { popUpTo(0) { inclusive = true } }
 
-/** 001 — Splash. Shown on first launch before onboarding (the system splash covers later cold starts). */
+/** 001 — Splash. The first page of the very first start, before the introduction; every other start shows the same [StartPage] while the records are opened. */
 @Composable
-fun SplashScreen(nav: NavController, vm: OnboardingViewModel = hiltViewModel()) {
-    val c = BlTheme.colors
-    LaunchedEffect(Unit) {
-        delay(1200)
+fun SplashScreen(nav: NavController, vm: OnboardingViewModel = hiltViewModel()) = StartPage(ready = true, still = LocalReduceMotion.current, leastMs = 1_100) {
+    vm.viewModelScope.launch {
         if (vm.onboardingDone()) nav.finishOnboarding(S006HomeDashboardDark)
         else nav.navigate(S002OnboardingIntroduction) { popUpTo<S001SplashScreen> { inclusive = true } }
-    }
-    Column(Modifier.fillMaxSize().background(c.background).windowInsetsPadding(WindowInsets.safeDrawing).padding(BlSpace.xl),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.weight(1f))
-        Box(Modifier.size(96.dp).clip(RoundedCornerShape(28.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(28.dp)), contentAlignment = Alignment.Center) {
-            androidx.compose.foundation.Image(painterResource(R.drawable.bl_mark), contentDescription = "BuildLedger icon", modifier = Modifier.size(72.dp))
-        }
-        Spacer(Modifier.height(BlSpace.lg))
-        Row(verticalAlignment = Alignment.Top) {
-            BlText("BuildLedger", BlTheme.type.displayLg)
-            Spacer(Modifier.width(8.dp))
-            Box(Modifier.padding(top = 6.dp).size(10.dp).clip(CircleShape).background(c.primary))
-        }
-        BlText("Every work. Every rupee.", BlTheme.type.bodyMd.copy(fontSize = 15.sp), color = c.onSurfaceSecondary)
-        Spacer(Modifier.weight(1f))
-        Row(Modifier.clip(RoundedCornerShape(50)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            BlIcon("lock", size = 14.dp, tint = c.onSurfaceSecondary); Spacer(Modifier.width(6.dp))
-            BlText("100% Offline · On-Device Storage", BlTheme.type.labelMd, color = c.onSurfaceSecondary)
-        }
-        Spacer(Modifier.height(BlSpace.md))
-        val context = androidx.compose.ui.platform.LocalContext.current; val version = androidx.compose.runtime.remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty().substringBefore('-') }
-        BlText("v$version · Android ${android.os.Build.VERSION.RELEASE}", BlTheme.type.monoSm, color = c.onSurfaceSecondary)
     }
 }
 

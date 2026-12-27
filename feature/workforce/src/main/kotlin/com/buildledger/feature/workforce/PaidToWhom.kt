@@ -132,7 +132,7 @@ fun PaidToWhomScreen(nav: NavController, vm: PaidToWhomViewModel = hiltViewModel
     val s by vm.state.collectAsStateWithLifecycle(); val said by vm.said.collectAsStateWithLifecycle(); val problem by vm.problem.collectAsStateWithLifecycle(); val c = BlTheme.colors
     val rows = s.rows.orEmpty(); val open = rows.filter { it.open.isPositive }; val named = open.filter { it.meant != null }
     var choosing by rememberOpen(open) { it.payment.id }; var all by rememberSaveable { mutableStateOf(false) }; val last = said
-    BlListScreen(stringResource(R.string.who_title), subtitle = s.project, onBack = { nav.popBackStack() }, bottomBar = if (last == null) null else ({
+    BlListScreen(stringResource(R.string.who_title), loading = s.rows == null, subtitle = s.project, onBack = { nav.popBackStack() }, bottomBar = if (last == null) null else ({
         BlText(if (last.name == null) stringResource(R.string.who_said_all, last.amount.inr()) else stringResource(R.string.who_said, last.amount.inr(), last.name), BlTheme.type.bodyMd, Modifier.weight(1f).align(Alignment.CenterVertically).semantics { liveRegion = LiveRegionMode.Polite })
         BlButton(stringResource(R.string.who_back), style = BlButtonStyle.SECONDARY, icon = "undo") { vm.takeBack() }
     })) {

@@ -107,7 +107,7 @@ fun AllProjectsScreen(nav: NavController, vm: ProjectListViewModel = hiltViewMod
     val list = active
     val archivedCount = archived?.size ?: 0
     BlListScreen(
-        "Projects",
+        "Projects", loading = list == null,
         subtitle = "${list?.size ?: 0} active · $archivedCount archived",
         actions = { PillAction("New") { nav.navigate(S012CreateProject) } },
     ) {
@@ -164,7 +164,7 @@ fun ArchivedProjectsScreen(nav: NavController, vm: ProjectListViewModel = hiltVi
     val archived by vm.archived.collectAsStateWithLifecycle()
     var deleting by remember { mutableStateOf<ProjectEntity?>(null) }
     val c = BlTheme.colors
-    BlListScreen("Archived projects", subtitle = "Read-only local records", onBack = { nav.popBackStack() }) {
+    BlListScreen("Archived projects", loading = archived == null, subtitle = "Read-only local records", onBack = { nav.popBackStack() }) {
         val list = archived
         if (list != null && list.isEmpty()) item {
             BlEmptyState("inventory_2", "No archived projects", "Archive a finished project from Edit project to keep its records here without cluttering your active list.")

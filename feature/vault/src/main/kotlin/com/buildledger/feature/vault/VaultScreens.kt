@@ -253,7 +253,7 @@ internal fun openAttachment(nav: NavController, a: AttachmentEntity) = when (a.k
 fun VaultHubScreen(nav: NavController, vm: VaultViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     if (s.loaded && s.attachments.isEmpty()) { VaultEmptyScreen(nav); return }
-    BlScreen("Photos & vault", subtitle = "Offline on-device storage", onBack = { nav.popBackStack() },
+    BlScreen("Photos & vault", loading = !s.loaded, subtitle = "Offline on-device storage", onBack = { nav.popBackStack() },
         actions = { BlIconButton("photo_camera", "Add site photo", primary = true) { nav.navigate(S209TagSaveSitePhoto) } }) {
         val recent = s.photos.take(2)
         if (recent.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
@@ -342,7 +342,7 @@ fun BeforeAfterScreen(nav: NavController, vm: VaultViewModel = hiltViewModel()) 
 @Composable
 private fun DocumentList(nav: NavController, title: String, subtitle: String, list: List<AttachmentEntity>, s: VaultState, empty: Pair<String, String>,
                          addKind: AttachmentKind, trailing: (AttachmentEntity, DocumentEntity?) -> String?, sub: (AttachmentEntity, DocumentEntity?) -> String) {
-    BlListScreen(title, subtitle = subtitle, onBack = { nav.popBackStack() },
+    BlListScreen(title, loading = !s.loaded, subtitle = subtitle, onBack = { nav.popBackStack() },
         actions = { BlIconButton("add", "Attach", primary = true) { nav.currentBackStackEntry?.savedStateHandle?.set(ATTACH_KIND, addKind.name); nav.navigate(S213AttachBillOrPdf) } }) {
         if (s.loaded && list.isEmpty()) item {
             BlEmptyState(empty.first, "Nothing saved yet", empty.second, primaryAction = "Attach file", onPrimary = {
@@ -397,7 +397,7 @@ fun DocumentDetailScreen(nav: NavController, attachmentId: Long, vm: VaultViewMo
     val d = s.doc(attachmentId)
     var editing by rememberSaveable { mutableStateOf(false) }
     val c = BlTheme.colors
-    BlScreen(d?.documentNumber?.ifBlank { null } ?: d?.title ?: a?.caption?.ifBlank { null } ?: "Document", subtitle = d?.partyName?.ifBlank { null } ?: a?.kind?.label,
+    BlScreen(d?.documentNumber?.ifBlank { null } ?: d?.title ?: a?.caption?.ifBlank { null } ?: "Document", loading = !s.loaded, subtitle = d?.partyName?.ifBlank { null } ?: a?.kind?.label,
         onBack = { nav.popBackStack() }, snackbar = snack, actions = {
             if (a != null) {
                 BlIconButton("share", "Export or share") { nav.currentBackStackEntry?.savedStateHandle?.set(EXPORT_ATTACHMENT, a.id); nav.navigate(S218ExportDocumentSheet) }
@@ -539,7 +539,7 @@ fun DocumentViewerScreen(nav: NavController, attachmentId: Long, vm: VaultViewMo
     var offset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     val transform = rememberTransformableState { zoom, pan, _ -> scale = (scale * zoom).coerceIn(1f, 6f); offset = if (scale == 1f) androidx.compose.ui.geometry.Offset.Zero else offset + pan }
     val context = LocalContext.current
-    BlScreen(listOfNotNull(d?.documentNumber?.ifBlank { null }, d?.title ?: a?.caption?.ifBlank { null }).joinToString(" ").ifBlank { "Document" },
+    BlScreen(listOfNotNull(d?.documentNumber?.ifBlank { null }, d?.title ?: a?.caption?.ifBlank { null }).joinToString(" ").ifBlank { "Document" }, loading = !s.loaded,
         subtitle = listOfNotNull(d?.revision?.ifBlank { null }?.let { "Rev $it" }, "100% Offline").joinToString(" • "), onBack = { nav.popBackStack() }, scrollable = false,
         actions = {
             if (a != null) {
@@ -625,7 +625,7 @@ fun ExportDocumentScreen(nav: NavController, vm: VaultViewModel = hiltViewModel(
     val id = nav.previousBackStackEntry?.savedStateHandle?.get<Long>(EXPORT_ATTACHMENT) ?: 0L
     val a = s.attachment(id)
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri -> if (uri != null && a != null) vm.exportPdf(context, a, uri) }
-    BlScreen("Export document", subtitle = "Offline share", onBack = { nav.popBackStack() }, snackbar = snack) {
+    BlScreen("Export document", loading = !s.loaded, subtitle = "Offline share", onBack = { nav.popBackStack() }, snackbar = snack) {
         if (a == null) { if (s.loaded) BlEmptyState("search_off", "Choose a document first", "Open a bill, drawing or photo and use its share button."); return@BlScreen }
         BlText(s.doc(a.id)?.title ?: a.caption.ifBlank { a.originalName }, BlTheme.type.titleMd)
         BlCard(Modifier.fillMaxWidth(), onClick = { saver.launch("${(s.doc(a.id)?.title ?: a.caption.ifBlank { "document" }).replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifBlank { "document" }}.pdf") }) {
@@ -643,7 +643,7 @@ fun ExportDocumentScreen(nav: NavController, vm: VaultViewModel = hiltViewModel(
 fun DeleteDocumentScreen(nav: NavController, attachmentId: Long, vm: VaultViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val a = s.attachment(attachmentId)
-    BlScreen("Remove document", subtitle = "Confirmation", onBack = { nav.popBackStack() }) {
+    BlScreen("Remove document", loading = !s.loaded, subtitle = "Confirmation", onBack = { nav.popBackStack() }) {
         if (a == null) { if (s.loaded) BlEmptyState("search_off", "Already removed", ""); return@BlScreen }
         BlCard(Modifier.fillMaxWidth()) {
             BlText("Delete this ${if (a.kind == AttachmentKind.PHOTO) "site photo" else a.kind.label.lowercase()}?", BlTheme.type.headlineSm)

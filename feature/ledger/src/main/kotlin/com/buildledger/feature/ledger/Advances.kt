@@ -91,7 +91,7 @@ fun AdvancePaymentsScreen(nav: NavController, vm: LedgerViewModel = hiltViewMode
     val issued = rows.filter { it.counts }.sumOfMoney { Money(it.payment.amountPaise) }
     val stillOpen = rows.sumOfMoney { it.open }
     BlListScreen(
-        title = "Advances", onBack = { nav.popBackStack() }, snackbar = snack,
+        title = "Advances", loading = !s.loaded, onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { BlIconButton("add", "Issue advance", primary = true) { nav.navigate(S077AddAdvancePayment()) } },
         header = {
             Column(Modifier.padding(horizontal = BlSpace.page)) {

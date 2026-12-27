@@ -41,7 +41,9 @@ import com.buildledger.core.designsystem.component.BlDateField
 import com.buildledger.core.designsystem.component.BlEmptyState
 import com.buildledger.core.designsystem.component.BlIcon
 import com.buildledger.core.designsystem.component.BlLoading
+import com.buildledger.core.designsystem.component.BlOutline
 import com.buildledger.core.designsystem.component.BlScreen
+import com.buildledger.core.designsystem.component.BlSkeleton
 import com.buildledger.core.designsystem.component.BlText
 import com.buildledger.core.designsystem.component.BlTextField
 import com.buildledger.core.model.ExpenseCategory
@@ -157,7 +159,7 @@ fun GuidedEntryScreen(nav: NavController, kind: String, vm: GuidedViewModel = hi
             GuideStep.CHECK -> { { BlButton(stringResource(R.string.guide_save), Modifier.weight(1f), icon = "check", height = 60.dp, enabled = !s.saving) { vm.save() } } }
             else -> null
         }) {
-        if (!d.loaded || s.saving) { BlLoading(""); return@BlScreen }
+        if (!d.loaded) { BlSkeleton(BlOutline.LIST); return@BlScreen }; if (s.saving) { BlLoading(""); return@BlScreen }
         @Composable fun question(id: Int) = BlText(stringResource(id), BlTheme.type.headlineLg, Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite })
         when (s.step) {
             GuideStep.WORK -> {

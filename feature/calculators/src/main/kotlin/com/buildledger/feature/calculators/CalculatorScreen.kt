@@ -259,7 +259,7 @@ fun CalculatorRouteScreen(nav: NavController, calculatorKey: String, calculation
     BridgeEntryValues(vm)
     BlScreen(
         title = calc.title, subtitle = s.saved.title.ifBlank { listOf(s.roomName, s.projectName.ifBlank { null }).filterNotNull().joinToString(" • ").ifBlank { "Offline calculator" } },
-        onBack = { nav.popBackStack() }, snackbar = snack,
+        onBack = { nav.popBackStack() }, snackbar = snack, loading = !s.loaded,
         actions = {
             BlIconButton("share", "Share calculation") { ui.sheet = CalcSheet.SHARE }
             BlIconButton("functions", "Formula reference") { nav.navigate(S148EngineeringFormulaReference) }

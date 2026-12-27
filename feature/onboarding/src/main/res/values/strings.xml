@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English only for now. -->
+<resources>
+    <!-- 001: what a screen reader says while the app starts -->
+    <string name="start_said">BuildLedger is starting</string>
+</resources>

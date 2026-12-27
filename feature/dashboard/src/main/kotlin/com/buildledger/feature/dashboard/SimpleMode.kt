@@ -76,8 +76,7 @@ private fun SimpleHome(nav: NavController, vm: DashboardViewModel = hiltViewMode
     val s by vm.state.collectAsStateWithLifecycle(); val c = BlTheme.colors
     val project = s.project; val f = s.finance
     androidx.activity.compose.ReportDrawnWhen { !s.loading }
-    BlScreen(project?.name ?: "BuildLedger", subtitle = project?.location?.ifBlank { null }, wide = true) {
-        if (s.loading) { BlLoading(""); return@BlScreen }
+    BlScreen(project?.name ?: "BuildLedger", subtitle = project?.location?.ifBlank { null }, wide = true, loading = s.loading) {
         if (project == null || f == null) {
             BlEmptyState("home", stringResource(R.string.simple_no_project), stringResource(R.string.simple_no_project_body))
             BlButton(stringResource(R.string.simple_new_project), Modifier.fillMaxWidth(), icon = "add", height = 64.dp) { nav.navigate(S012CreateProject) }
@@ -126,8 +125,7 @@ internal fun BigAction(icon: String, title: String, hint: String?, trailing: Str
 @Composable
 fun SimpleMoneyScreen(nav: NavController, vm: DashboardViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle(); val c = BlTheme.colors
-    BlScreen(stringResource(R.string.simple_money), subtitle = s.project?.name, wide = true) {
-        if (s.loading) { BlLoading(""); return@BlScreen }
+    BlScreen(stringResource(R.string.simple_money), subtitle = s.project?.name, wide = true, loading = s.loading) {
         val f = s.finance
         if (f == null || (f.workAccounts.isEmpty() && f.ledger.expenses.isEmpty())) { BlEmptyState("account_balance_wallet", stringResource(R.string.simple_money_empty), stringResource(R.string.simple_money_empty_body)); return@BlScreen }
         BlTwoPane({

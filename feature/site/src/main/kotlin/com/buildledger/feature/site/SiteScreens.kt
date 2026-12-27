@@ -196,7 +196,7 @@ fun SiteHubScreen(nav: NavController, vm: SiteViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
     LaunchedEffect(s.projectId) { if (s.projectId > 0) vm.ensureStages() }
-    BlScreen("Progress & diary", subtitle = s.project?.name, onBack = { nav.popBackStack() },
+    BlScreen("Progress & diary", loading = !s.loaded, subtitle = s.project?.name, onBack = { nav.popBackStack() },
         actions = { BlIconButton("add", "New diary entry", primary = true) { nav.navigate(S199AddSiteDiaryEntry()) } }) {
         BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S197StageProgressTracker) }) {
             BlOverline("Overall completion")
@@ -236,7 +236,7 @@ fun StageProgressScreen(nav: NavController, vm: SiteViewModel = hiltViewModel())
     LaunchedEffect(s.projectId) { if (s.projectId > 0) vm.ensureStages() }
     var editing by rememberOpen(s.stages) { it.id }
     var adding by rememberSaveable { mutableStateOf(false) }
-    BlListScreen("Stage progress", subtitle = "Overall ${s.overall}%", onBack = { nav.popBackStack() }, snackbar = snack,
+    BlListScreen("Stage progress", loading = !s.loaded, subtitle = "Overall ${s.overall}%", onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { BlIconButton("add", "Add stage") { adding = true } }) {
         items(s.stages, key = { it.id }) { st ->
             val i = s.stages.indexOf(st) + 1
@@ -286,7 +286,7 @@ fun SiteDiaryScreen(nav: NavController, vm: SiteViewModel = hiltViewModel()) {
     val c = BlTheme.colors
     if (s.loaded && s.logs.isEmpty()) { SiteDiaryEmptyScreen(nav); return }
     val month = s.logs.firstOrNull()?.let { LocalDate.ofEpochDay(it.epochDay) } ?: s.today
-    BlListScreen("Daily site diary", subtitle = "${month.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${month.year}", onBack = { nav.popBackStack() },
+    BlListScreen("Daily site diary", loading = !s.loaded, subtitle = "${month.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${month.year}", onBack = { nav.popBackStack() },
         actions = { BlIconButton("add", "New diary entry", primary = true) { nav.navigate(S199AddSiteDiaryEntry()) } }) {
         items(s.logs, key = { it.id }) { l ->
             val crew = s.crewOn(l.epochDay).values.sum().takeIf { it > 0 } ?: l.headcount
@@ -362,7 +362,7 @@ fun DiaryDetailScreen(nav: NavController, logId: Long, vm: SiteViewModel = hiltV
     val c = BlTheme.colors
     val l = s.log(logId)
     var confirmDelete by remember { mutableStateOf(false) }
-    BlScreen(l?.let { "${IndianFormat.date(it.epochDay)} Log" } ?: "Diary entry", subtitle = l?.weather?.ifBlank { null }, onBack = { nav.popBackStack() },
+    BlScreen(l?.let { "${IndianFormat.date(it.epochDay)} Log" } ?: "Diary entry", loading = !s.loaded, subtitle = l?.weather?.ifBlank { null }, onBack = { nav.popBackStack() },
         actions = { if (l != null) { BlIconButton("edit", "Edit entry") { nav.navigate(S199AddSiteDiaryEntry(l.id)) }; BlIconButton("delete", "Delete entry") { confirmDelete = true } } }) {
         if (l == null) { if (s.loaded) BlEmptyState("search_off", "Entry not found", ""); return@BlScreen }
         BlCard(Modifier.fillMaxWidth()) {
@@ -394,7 +394,7 @@ fun CuringTrackerScreen(nav: NavController, vm: SiteViewModel = hiltViewModel())
     val today = s.today.toEpochDay()
     var adding by rememberSaveable { mutableStateOf(false) }
     val sorted = s.curing.sortedWith(compareBy({ CuringMath.state(it, today) == CuringMath.State.DONE }, { -it.castEpochDay }))
-    BlListScreen("Curing tracker", subtitle = "Watering reminders", onBack = { nav.popBackStack() }, snackbar = snack,
+    BlListScreen("Curing tracker", loading = !s.loaded, subtitle = "Watering reminders", onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { BlIconButton("add", "Add curing schedule", primary = true) { adding = true } }) {
         if (s.loaded && s.curing.isEmpty()) item { BlEmptyState("water_drop", "No curing schedules", "Add a slab, plaster or column after casting to track daily watering.", primaryAction = "Add schedule", onPrimary = { adding = true }) }
         items(sorted, key = { it.id }) { cu ->
@@ -446,7 +446,7 @@ fun QualityChecklistScreen(nav: NavController, vm: SiteViewModel = hiltViewModel
     val c = BlTheme.colors
     LaunchedEffect(s.projectId, s.loaded) { if (s.loaded && s.projectId > 0) vm.ensureQuality() }
     var newItem by rememberSaveable { mutableStateOf("") }
-    BlListScreen("Quality checklist", subtitle = "Plastering Stage • ${s.quality.count { it.checked }}/${s.quality.size} checked", onBack = { nav.popBackStack() }) {
+    BlListScreen("Quality checklist", loading = !s.loaded, subtitle = "Plastering Stage • ${s.quality.count { it.checked }}/${s.quality.size} checked", onBack = { nav.popBackStack() }) {
         items(s.quality, key = { it.id }) { item ->
             BlCard(Modifier.fillMaxWidth().blToggleable(item.checked) { vm.toggle(item, it) }, padding = PaddingValues(BlSpace.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -477,7 +477,7 @@ fun SnagListScreen(nav: NavController, vm: SiteViewModel = hiltViewModel()) {
     val c = BlTheme.colors
     var showResolved by rememberSaveable { mutableStateOf(false) }
     val list = (if (showResolved) s.issues else s.openIssues).sortedWith(compareBy({ it.status == IssueStatus.RESOLVED }, { -it.severity.ordinal }, { -it.reportedEpochDay }))
-    BlListScreen("Snag & defect list", subtitle = "${s.openIssues.size} open item${if (s.openIssues.size == 1) "" else "s"}", onBack = { nav.popBackStack() },
+    BlListScreen("Snag & defect list", loading = !s.loaded, subtitle = "${s.openIssues.size} open item${if (s.openIssues.size == 1) "" else "s"}", onBack = { nav.popBackStack() },
         actions = { BlIconButton("add", "Report snag", primary = true) { nav.navigate(S204ReportSnagIssue()) } }) {
         if (s.loaded && list.isEmpty()) item { BlEmptyState("bug_report", if (showResolved) "No snags recorded" else "No open snags", "Report cracks, leaks and finishing defects to track them until fixed.",
             primaryAction = "Report snag", onPrimary = { nav.navigate(S204ReportSnagIssue()) }) }

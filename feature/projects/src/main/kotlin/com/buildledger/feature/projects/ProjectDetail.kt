@@ -154,7 +154,7 @@ fun ProjectOverviewScreen(nav: NavController, vm: ProjectDetailViewModel = hiltV
     val c = BlTheme.colors
     val s = state
     BlScreen(
-        s?.project?.name ?: "Project",
+        s?.project?.name ?: "Project", loading = s == null, mayBeGone = true,
         subtitle = s?.project?.location?.ifBlank { s.project.status.label },
         onBack = { if (!nav.popBackStack()) nav.navigate(S011AllProjects) },
         actions = { if (s != null) BlIconButton("edit", "Edit project") { nav.navigate(S013EditProject(s.project.id)) } },
@@ -218,7 +218,7 @@ fun ProjectFinancialSummaryScreen(nav: NavController, vm: ProjectDetailViewModel
     val state by vm.overview.collectAsStateWithLifecycle()
     val c = BlTheme.colors
     val s = state
-    BlScreen("Financial summary", subtitle = s?.project?.name, onBack = { nav.popBackStack() }) {
+    BlScreen("Financial summary", loading = s == null, mayBeGone = true, subtitle = s?.project?.name, onBack = { nav.popBackStack() }) {
         if (s == null) return@BlScreen
         val f = s.finance
         val sum = f.summary
@@ -280,7 +280,7 @@ fun ProjectTimelineScreen(nav: NavController, vm: ProjectDetailViewModel = hiltV
     val c = BlTheme.colors
     val s = state
     val year = s?.project?.let { LocalDate.ofEpochDay(it.startEpochDay).year }
-    BlScreen("Project timeline", subtitle = s?.let { "${it.project.name} · $year" }, onBack = { nav.popBackStack() }) {
+    BlScreen("Project timeline", loading = s == null, mayBeGone = true, subtitle = s?.let { "${it.project.name} · $year" }, onBack = { nav.popBackStack() }) {
         if (s == null) return@BlScreen
         val p = s.project
         val short = DateTimeFormatter.ofPattern("dd/MM/yy")

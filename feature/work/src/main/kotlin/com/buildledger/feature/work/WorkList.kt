@@ -142,7 +142,7 @@ fun AllConstructionWorkScreen(nav: NavController, vm: WorkListViewModel = hiltVi
         else -> s.rows.filter { groupShort(it.category?.groupName ?: "Other work") == groups[sel - 1] }
     }
     BlListScreen(
-        "Construction work",
+        "Construction work", loading = s == null,
         subtitle = s?.project?.let { "${it.name} · ${s.rows.size} Account${if (s.rows.size == 1) "" else "s"}" },
         actions = {
             BlIconButton("grid_view", "Work categories") { nav.navigate(S027WorkCategoryGrid) }
@@ -255,7 +255,7 @@ enum class UnitChoice(val label: String, val pricing: PricingMethod, val unit: S
 fun WorkCategoryGridScreen(nav: NavController, vm: CategoryViewModel = hiltViewModel()) {
     val cats by vm.categories.collectAsStateWithLifecycle()
     val c = BlTheme.colors
-    BlScreen("Work categories", onBack = { nav.popBackStack() }, actions = { PillAction("+Custom", icon = null, primary = false) { nav.navigate(S028CustomWorkCategory) } }) {
+    BlScreen("Work categories", loading = cats == null, onBack = { nav.popBackStack() }, actions = { PillAction("+Custom", icon = null, primary = false) { nav.navigate(S028CustomWorkCategory) } }) {
         val list = cats ?: return@BlScreen
         val order = BuildLedgerDatabase.CATEGORY_GROUPS
         list.groupBy { it.groupName }.toList().sortedBy { (g, _) -> order.indexOf(g).let { if (it < 0) order.size else it } }.forEach { (group, items) ->

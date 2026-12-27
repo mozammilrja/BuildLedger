@@ -50,7 +50,9 @@ import com.buildledger.core.designsystem.component.BlButton
 import com.buildledger.core.designsystem.component.BlChip
 import com.buildledger.core.designsystem.component.BlDivider
 import com.buildledger.core.designsystem.component.BlIcon
+import com.buildledger.core.designsystem.component.BlOutline
 import com.buildledger.core.designsystem.component.BlSegmented
+import com.buildledger.core.designsystem.component.BlSkeletonBody
 import com.buildledger.core.designsystem.component.BlText
 import com.buildledger.core.designsystem.component.BlTextField
 import com.buildledger.core.designsystem.component.BlTopBar
@@ -144,6 +146,7 @@ internal fun AccountScaffold(
     nav: NavController,
     actions: @Composable RowScope.() -> Unit = {},
     snackbar: SnackbarHostState? = null,
+    loading: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
     val c = BlTheme.colors
@@ -151,7 +154,8 @@ internal fun AccountScaffold(
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
             BlTopBar(title, subtitle = subtitle, onBack = { nav.popBackStack() }, actions = actions)
             AccountTabRow(tab) { nav.openAccountTab(it, accountId, tab) }
-            LazyColumn(
+            if (loading) BlSkeletonBody(BlOutline.PAGE, Modifier.weight(1f).fillMaxWidth(), Modifier.padding(start = BlSpace.page + BlWindow.margin, end = BlSpace.page + BlWindow.margin, top = BlSpace.lg), mayBeGone = true)
+            else LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(start = BlSpace.page + BlWindow.margin, end = BlSpace.page + BlWindow.margin, top = BlSpace.lg, bottom = BlSpace.xl),
                 verticalArrangement = Arrangement.spacedBy(BlSpace.md),

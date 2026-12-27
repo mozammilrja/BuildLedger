@@ -100,7 +100,7 @@ class PhotosViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     val photos = combine(projects.observeActiveProject().flatMapLatest { p -> if (p == null) flowOf(emptyList()) else vault.observeKind(p.id, AttachmentKind.PHOTO) }, tagFilter) { list, tag ->
         if (tag.isBlank()) list else list.filter { it.tags.contains(tag, ignoreCase = true) || it.caption.contains(tag, ignoreCase = true) }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null as List<AttachmentEntity>?)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val accounts = projects.observeActiveProject().flatMapLatest { p -> if (p == null) flowOf(emptyList()) else projects.observeAccounts(p.id) }
@@ -131,7 +131,7 @@ class PhotosViewModel @Inject constructor(
 /** 207 — Site photos gallery (2-column grid, newest first). */
 @Composable
 fun SitePhotosGallery(nav: NavController, vm: PhotosViewModel = hiltViewModel()) {
-    val all by vm.photos.collectAsStateWithLifecycle()
+    val read by vm.photos.collectAsStateWithLifecycle(); val all = read.orEmpty()
     // 217 writes the filter to this entry's saved state.
     val entryHandle = (androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner.current as? androidx.navigation.NavBackStackEntry)?.savedStateHandle
     val filterText by (entryHandle?.getStateFlow(VAULT_FILTER, "") ?: kotlinx.coroutines.flow.MutableStateFlow("")).collectAsStateWithLifecycle()
@@ -139,7 +139,7 @@ fun SitePhotosGallery(nav: NavController, vm: PhotosViewModel = hiltViewModel())
     val photos = all.filter(filter::matches)
     val c = BlTheme.colors
     Column(Modifier.fillMaxSize().padding(0.dp)) {
-        BlScreen("Site photos", subtitle = "${photos.size} photo${if (photos.size == 1) "" else "s"}${if (filter.active) " • filtered" else ""}", onBack = { nav.popBackStack() }, scrollable = false,
+        BlScreen("Site photos", subtitle = "${photos.size} photo${if (photos.size == 1) "" else "s"}${if (filter.active) " • filtered" else ""}", onBack = { nav.popBackStack() }, scrollable = false, loading = read == null, outline = com.buildledger.core.designsystem.component.BlOutline.PICTURE,
             contentPadding = PaddingValues(0.dp),
             actions = {
                 BlIconButton("tune", "Filter photos") { nav.navigate(S217FilterPhotosDocs) }
@@ -171,9 +171,8 @@ fun PhotoDetailViewer(nav: NavController, vm: PhotosViewModel = hiltViewModel())
     val context = androidx.compose.ui.platform.LocalContext.current
     val loaded by vm.detailLoaded.collectAsStateWithLifecycle()
     val p = a ?: run {
-        BlScreen("Site photo", subtitle = if (loaded) "Not found" else "Loading", onBack = { nav.popBackStack() }) {
-            if (loaded) BlEmptyState("search_off", "Photo not found", "It may have been deleted from this device.")
-            else com.buildledger.core.designsystem.component.BlLoading("Loading photo…")
+        BlScreen("Site photo", subtitle = if (loaded) "Not found" else null, onBack = { nav.popBackStack() }, loading = !loaded, outline = com.buildledger.core.designsystem.component.BlOutline.PICTURE) {
+            BlEmptyState("search_off", "Photo not found", "It may have been deleted from this device.")
         }
         return
     }

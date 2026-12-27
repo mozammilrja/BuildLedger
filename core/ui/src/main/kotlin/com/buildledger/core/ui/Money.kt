@@ -83,7 +83,7 @@ fun FinancialSummaryCard(summary: ProjectSummary, accountCount: Int, modifier: M
         Row(Modifier.fillMaxWidth()) {
             SummaryCell("Total paid", summary.totalPaid.inr(), Modifier.weight(1f))
             SummaryCell("Dues", summary.grossDues.inr(), Modifier.weight(1f))
-            SummaryCell("Net diff", summary.netDifference.inr(), Modifier.weight(1f))
+            SummaryCell("Net difference", summary.netDifference.inr(), Modifier.weight(1f))
         }
     }
 }

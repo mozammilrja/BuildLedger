@@ -90,7 +90,7 @@ fun MaterialsHubScreen(nav: NavController, vm: MaterialsViewModel = hiltViewMode
     val s by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
     if (s.loaded && s.materials.isEmpty()) { MaterialsEmptyScreen(nav); return }
-    BlScreen("Materials & stock", subtitle = "${s.project?.name ?: ""} • On-Site", onBack = { nav.popBackStack() },
+    BlScreen("Materials & stock", loading = !s.loaded, subtitle = "${s.project?.name ?: ""} • On-Site", onBack = { nav.popBackStack() },
         actions = { BlIconButton("add", "Record purchase", primary = true) { nav.navigate(S179RecordMaterialPurchase()) } }) {
         val low = s.lowStock
         if (low.isNotEmpty()) BlAlertBanner("${low.size} Low Stock Alert${if (low.size == 1) "" else "s"}",
@@ -140,7 +140,7 @@ fun MaterialsCatalogScreen(nav: NavController, vm: MaterialsViewModel = hiltView
         (status == "ARCHIVED") == (m.archivedAt != null) && (status != "LOW" || st.isLow) && (category.isBlank() || m.category == category) &&
             (query.isBlank() || m.name.contains(query, true) || m.category.contains(query, true))
     }
-    BlListScreen("All materials", subtitle = "${s.active.size} tracked item${if (s.active.size == 1) "" else "s"}", onBack = { nav.popBackStack() },
+    BlListScreen("All materials", loading = !s.loaded, subtitle = "${s.active.size} tracked item${if (s.active.size == 1) "" else "s"}", onBack = { nav.popBackStack() },
         actions = { BlIconButton("tune", "Filter materials") { nav.navigate(S193FilterMaterials) } }) {
         item { BlSearchField(query, { query = it }, placeholder = "Search materials") }
         if (filter.isNotBlank()) item {
@@ -184,7 +184,7 @@ fun MaterialDetailScreen(nav: NavController, materialId: Long, vm: MaterialsView
     val m = s.material(materialId)
     val st = s.stockOf(materialId)
     var editMin by rememberSaveable { mutableStateOf(false) }
-    BlScreen(m?.name ?: "Material", subtitle = m?.let { listOf(it.category, it.notes).filter(String::isNotBlank).joinToString(" • ").ifBlank { it.unit } }, onBack = { nav.popBackStack() },
+    BlScreen(m?.name ?: "Material", loading = !s.loaded, subtitle = m?.let { listOf(it.category, it.notes).filter(String::isNotBlank).joinToString(" • ").ifBlank { it.unit } }, onBack = { nav.popBackStack() },
         snackbar = snack, actions = { if (m != null && m.archivedAt == null) BlIconButton("delete_outline", "Archive material") { nav.navigate(S194DeleteMaterialDialog(materialId)) } }) {
         if (m == null) { if (s.loaded) BlEmptyState("search_off", "Material not found", "It may belong to another project."); return@BlScreen }
         if (m.archivedAt != null) BlAlertBanner("Archived", "Hidden from day-to-day lists. Its purchases, stock and costs still count.", tone = BadgeTone.NEUTRAL, icon = "inventory_2",
@@ -232,7 +232,7 @@ fun MaterialDetailScreen(nav: NavController, materialId: Long, vm: MaterialsView
 fun ArchiveMaterialScreen(nav: NavController, materialId: Long, vm: MaterialsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val m = s.material(materialId)
-    BlScreen("Archive material", subtitle = "Confirmation", onBack = { nav.popBackStack() }) {
+    BlScreen("Archive material", loading = !s.loaded, subtitle = "Confirmation", onBack = { nav.popBackStack() }) {
         if (m == null) { if (s.loaded) BlEmptyState("search_off", "Material not found", ""); return@BlScreen }
         BlCard(Modifier.fillMaxWidth()) {
             BlText("Archive ${m.name}?", BlTheme.type.headlineSm)
@@ -263,7 +263,7 @@ fun StockMovementLogScreen(nav: NavController, vm: MaterialsViewModel = hiltView
     val m = s.material(materialId)
     var back by rememberOpen(s.movements) { it.id }
     val list = s.movements.filter { materialId == 0L || it.materialId == materialId }.sortedWith(compareByDescending<StockMovementEntity> { it.epochDay }.thenByDescending { it.id })
-    BlListScreen("Stock movement log", subtitle = m?.name ?: "All materials", onBack = { nav.popBackStack() }) {
+    BlListScreen("Stock movement log", loading = !s.loaded, subtitle = m?.name ?: "All materials", onBack = { nav.popBackStack() }) {
         if (list.isNotEmpty()) item { BlText(stringResource(R.string.mat_log_hint), BlTheme.type.bodySm, color = c.onSurfaceSecondary) }
         item { BlDropdown(listOf(0L) + s.materials.map { it.id }, materialId, { id -> s.material(id)?.name ?: "All materials" }, { materialId = it }, fieldLabel = "Material") }
         if (s.loaded && list.isEmpty()) item { BlEmptyState("swap_vert", "No stock movements", "Purchases, site usage, damage and returns appear here.") }
@@ -326,7 +326,7 @@ fun RecordConsumptionScreen(nav: NavController, materialId: Long, accountId: Lon
 fun LowStockScreen(nav: NavController, vm: MaterialsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val low = s.lowStock
-    BlListScreen("Low stock alerts", subtitle = "${low.size} item${if (low.size == 1) "" else "s"} below threshold", onBack = { nav.popBackStack() }) {
+    BlListScreen("Low stock alerts", loading = !s.loaded, subtitle = "${low.size} item${if (low.size == 1) "" else "s"} below threshold", onBack = { nav.popBackStack() }) {
         if (s.loaded && low.isEmpty()) item { BlEmptyState("inventory", "No low stock", "Set a low-stock alert level on a material (material detail) to be warned here.") }
         items(low, key = { it.material.id }) { st -> LowStockCard(st, nav) }
     }
@@ -355,7 +355,7 @@ fun MaterialAuditScreen(nav: NavController, vm: MaterialsViewModel = hiltViewMod
     val s by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
     val rows = remember(s.stock, s.calculations) { s.stock.filter { it.material.archivedAt == null }.map { it to MaterialAudit.theoretical(it.material, s.calculations) } }
-    BlListScreen("Material audit", subtitle = "Calculated vs Purchased", onBack = { nav.popBackStack() }) {
+    BlListScreen("Material audit", loading = !s.loaded, subtitle = "Calculated vs Purchased", onBack = { nav.popBackStack() }) {
         if (s.loaded && rows.isEmpty()) item { BlEmptyState("rule", "Nothing to audit yet", "Record purchases and save calculator estimates to compare them.") }
         items(rows, key = { it.first.material.id }) { (st, th) ->
             val m = st.material

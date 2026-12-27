@@ -162,7 +162,7 @@ private fun HandoverForm(x: HandoverCheck, vm: HouseViewModel, done: () -> Unit)
 
 /** 290 — Calculations of the owner's own. */
 @Composable
-fun FormulasScreen(nav: NavController, vm: HouseViewModel = hiltViewModel()) = com.buildledger.core.designsystem.component.BlScreen(stringResource(R.string.formulas), onBack = { nav.popBackStack() }) {
+fun FormulasScreen(nav: NavController, vm: HouseViewModel = hiltViewModel()) = com.buildledger.core.designsystem.component.BlScreen(stringResource(R.string.formulas), onBack = { nav.popBackStack() }, loading = vm.formulas.collectAsStateWithLifecycle().value == null) {
     val list by vm.formulas.collectAsStateWithLifecycle(); var editing by rememberOpen(list.orEmpty(), { FormulaEntity(name = "", expression = "", createdAt = 0, updatedAt = 0) }) { it.id }; val f = list
     if (f == null) return@BlScreen; editing?.let { FormulaForm(it, vm) { editing = null }; return@BlScreen }
     if (f.isEmpty()) BlEmptyState("functions", stringResource(R.string.formulas_empty), stringResource(R.string.formulas_empty_body)); f.forEach { x -> FormulaCard(x) { editing = x } }

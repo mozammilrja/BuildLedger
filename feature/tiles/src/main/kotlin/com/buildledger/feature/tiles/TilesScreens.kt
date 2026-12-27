@@ -239,7 +239,7 @@ fun TilesHubScreen(nav: NavController, vm: TilesViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
     var catalogue by rememberOpen(s.tiles, ::newTile) { it.id }
-    BlScreen("Tiles & flooring", subtitle = "${s.projectName} • ${IndianFormat.quantity(s.totalArea)} sq ft", onBack = { nav.popBackStack() },
+    BlScreen("Tiles & flooring", loading = !s.loaded, subtitle = "${s.projectName} • ${IndianFormat.quantity(s.totalArea)} sq ft", onBack = { nav.popBackStack() },
         actions = { BlIconButton("list_alt", "Tile schedule") { nav.navigate(S167RoomByRoomTileSchedule) } }) {
         BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S167RoomByRoomTileSchedule) }) {
             BlOverline("Tiling estimate (${s.rows.size} room entr${if (s.rows.size == 1) "y" else "ies"})")
@@ -354,7 +354,7 @@ fun TileScheduleScreen(nav: NavController, vm: TilesViewModel = hiltViewModel())
     val filter by entryHandle.getStateFlow(TILE_FILTER, "").collectAsStateWithLifecycle()
     val (fSurface, fFinish) = filter.split("|").let { (it.getOrNull(0) ?: "") to (it.getOrNull(1) ?: "") }
     val rows = s.rows.filter { (fSurface.isBlank() || it.entry.surface.name == fSurface) && (fFinish.isBlank() || it.tile?.finish.equals(fFinish, true)) }
-    BlListScreen("Tile schedule", subtitle = "Total: ${IndianFormat.quantity(rows.fold(BigDecimal.ZERO) { a, r -> a + r.entry.areaSqFt })} sq ft", onBack = { nav.popBackStack() },
+    BlListScreen("Tile schedule", loading = !s.loaded, subtitle = "Total: ${IndianFormat.quantity(rows.fold(BigDecimal.ZERO) { a, r -> a + r.entry.areaSqFt })} sq ft", onBack = { nav.popBackStack() },
         actions = {
             BlIconButton("tune", "Filter schedule") { nav.navigate(S174FilterTileSchedule) }
             BlIconButton("add", "Add room", primary = true) { nav.navigate(S172AddTileRoomEntry()) }
@@ -628,7 +628,7 @@ fun TileDeliveryScreen(nav: NavController, vm: TilesViewModel = hiltViewModel())
     var chooseTile by remember { mutableStateOf(false) }
     var returnFor by rememberOpen(s.tiles) { it.id }
     val c = BlTheme.colors
-    BlListScreen("Breakage log", subtitle = "Delivery inspection", onBack = { nav.popBackStack() }, snackbar = snack,
+    BlListScreen("Breakage log", loading = !s.loaded, subtitle = "Delivery inspection", onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { BlIconButton("add", "Log delivery lot", primary = true) { if (s.tiles.size == 1) addFor = s.tiles.first() else chooseTile = true } }) {
         if (s.loaded && s.batches.isEmpty()) item {
             BlEmptyState("local_shipping", "No delivery lots logged", "Log each lot's batch and shade code and any broken tiles at delivery. Breakage is deducted from stock, not added as cost.",

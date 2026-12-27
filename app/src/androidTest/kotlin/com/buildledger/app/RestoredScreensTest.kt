@@ -55,7 +55,7 @@ class RestoredScreensTest {
     private fun fields() = all().filter { n -> n.config.getOrNull(SemanticsActions.SetText) != null && !n.config.contains(SemanticsProperties.Disabled) && !n.config.contains(SemanticsProperties.Password) }
     private fun buttons() = all().filter { n -> n.config.getOrNull(SemanticsActions.OnClick)?.action != null && !n.config.contains(SemanticsProperties.Disabled) && !n.config.contains(SemanticsActions.SetText) && n.config.getOrNull(SemanticsProperties.Selected) != true }
     private fun settled(): List<String> { var last = runCatching { look() }.getOrDefault(emptyList()); var since = System.currentTimeMillis(); val end = since + 5_000
-        while (System.currentTimeMillis() < end) { Thread.sleep(50); val now = runCatching { look() }.getOrNull() ?: continue; if (now != last || now.isEmpty() || now.any { "Building report" in it || "Rendering" in it || "Loading" in it }) { last = now; since = System.currentTimeMillis() } else if (System.currentTimeMillis() - since > 300) return now }
+        while (System.currentTimeMillis() < end) { Thread.sleep(50); val now = runCatching { look() }.getOrNull() ?: continue; if (now != last || now.isEmpty() || ui.stillLoading()) { last = now; since = System.currentTimeMillis() } else if (System.currentTimeMillis() - since > 300) return now }
         return last }
     /** Without the question before everything is deleted (259): the word that confirms it has to be typed again, on purpose. */
     private fun routes(range: String) = SampleHouse.ROUTES.filter { it.simpleName!!.take(4).let { n -> n in range.substringBefore('-')..range.substringAfter('-') && n != "S259" } }
@@ -107,7 +107,7 @@ class RestoredScreensTest {
     @Test fun afterAndroidClosedTheApp_whatWasOpenedIsStillOpen() {
         val range = InstrumentationRegistry.getArguments().getString("opened"); assumeTrue("only when asked for", range != null); val wrong = ArrayList<String>(); var tried = 0; hilt.inject()
         // Cameras, file pickers and other apps are answered with "cancelled".
-        val guard = object : Instrumentation.ActivityMonitor() { override fun onStartActivity(i: Intent) = if (i.component?.className == MainActivity::class.java.name) null else Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null) }
+        val guard = object : Instrumentation.ActivityMonitor() { override fun onStartActivity(i: Intent) = if (i.isOurs()) null else Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null) }
         inst.addMonitor(guard)
         try {
             runBlocking { sample.build(); sample.addCosts() }; var written = sample.changes()
