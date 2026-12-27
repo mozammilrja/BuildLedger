@@ -95,6 +95,9 @@ interface ProjectDao {
     @Insert suspend fun insertCategory(c: WorkCategoryEntity): Long
     @Insert suspend fun insertCategories(c: List<WorkCategoryEntity>)
     @Update suspend fun updateCategory(c: WorkCategoryEntity)
+    @Delete suspend fun deleteCategory(c: WorkCategoryEntity)
+    /** Works and budgets of all projects in this category, archived ones too. */
+    @Query("SELECT (SELECT COUNT(*) FROM work_accounts WHERE categoryId = :id) + (SELECT COUNT(*) FROM budgets WHERE categoryId = :id)") suspend fun categoryUses(id: Long): Int
     @Query("SELECT COUNT(*) FROM work_categories WHERE lower(name) = lower(:name)") suspend fun countCategoryName(name: String): Int
 
     @Query("SELECT * FROM work_accounts WHERE projectId = :projectId AND archivedAt IS NULL ORDER BY code")

@@ -196,6 +196,21 @@ class ProjectRepository @Inject constructor(
     suspend fun account(id: Long) = dao.account(id)
     suspend fun category(id: Long) = dao.category(id)
 
+    /** Only a category the user added: the built-in ones are the same on every phone. */
+    suspend fun renameCategory(id: Long, name: String): Outcome<Long> {
+        val c = dao.category(id)?.takeIf { it.isCustom } ?: return Outcome.Invalid("name", "This category can't be changed")
+        if (name.isBlank()) return Outcome.Invalid("name", "Enter a category name")
+        if (name.trim().length > 60) return Outcome.Invalid("name", "Keep the name under 60 characters")
+        if (!name.trim().equals(c.name, ignoreCase = true) && dao.countCategoryName(name.trim()) > 0) return Outcome.Invalid("name", "This category already exists")
+        dao.updateCategory(c.copy(name = name.trim())); return Outcome.Success(id)
+    }
+
+    /** Takes away a category the user added, as long as no work and no budget of any project is in it. */
+    suspend fun removeCategory(id: Long): Outcome<Long> = db.withTransaction {
+        val c = dao.category(id)
+        when { c == null || !c.isCustom -> Outcome.Invalid("name", "This category can't be removed"); dao.categoryUses(id) > 0 -> Outcome.Invalid("name", "There is a work or a budget in this category, so it stays"); else -> { dao.deleteCategory(c); Outcome.Success(id) } }
+    }
+
     /** Next free ledger code: A, B, ... Z, AA, AB ... */
     suspend fun nextAccountCode(projectId: Long): String {
         val used = dao.usedCodes(projectId).toSet()

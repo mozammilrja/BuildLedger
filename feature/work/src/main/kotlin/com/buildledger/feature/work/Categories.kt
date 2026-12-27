@@ -2,6 +2,7 @@ package com.buildledger.feature.work
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,21 +29,27 @@ import com.buildledger.core.data.repo.FinanceRepository
 import com.buildledger.core.data.repo.MaterialRepository
 import com.buildledger.core.data.repo.ProjectFinance
 import com.buildledger.core.data.repo.ProjectRepository
+import com.buildledger.core.data.repo.WorkforceRepository
 import com.buildledger.core.database.entity.ExpenseEntity
 import com.buildledger.core.database.entity.MaterialEntity
 import com.buildledger.core.database.entity.ProjectEntity
+import com.buildledger.core.database.entity.RateHistoryEntity
 import com.buildledger.core.database.entity.RoomEntity
 import com.buildledger.core.database.entity.StockMovementEntity
 import com.buildledger.core.database.entity.TileCatalogEntity
 import com.buildledger.core.database.entity.TileRoomEntryEntity
 import com.buildledger.core.database.entity.WorkAccountEntity
 import com.buildledger.core.database.entity.WorkCategoryEntity
+import com.buildledger.core.database.entity.WorkerAssignmentEntity
+import com.buildledger.core.database.entity.WorkerEntity
+import com.buildledger.core.database.entity.kind
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.component.BlBottomSheet
 import com.buildledger.core.designsystem.component.BlButton
 import com.buildledger.core.designsystem.component.BlButtonStyle
 import com.buildledger.core.designsystem.component.BlCard
+import com.buildledger.core.designsystem.component.BlChip
 import com.buildledger.core.designsystem.component.BlDivider
 import com.buildledger.core.designsystem.component.BlEmptyState
 import com.buildledger.core.designsystem.component.BlIcon
@@ -54,23 +61,30 @@ import com.buildledger.core.designsystem.component.BlNavRow
 import com.buildledger.core.designsystem.component.BlOverline
 import com.buildledger.core.designsystem.component.BlProgressBar
 import com.buildledger.core.designsystem.component.BlText
+import com.buildledger.core.designsystem.component.BlTextField
 import com.buildledger.core.designsystem.component.blClickable
+import com.buildledger.core.finance.AttendanceFact
 import com.buildledger.core.finance.CategoryMath
 import com.buildledger.core.finance.Crew
 import com.buildledger.core.finance.WorkShare
+import com.buildledger.core.finance.WorkerAccountPosition
+import com.buildledger.core.finance.WorkerPayment
+import com.buildledger.core.finance.WorkforceMath
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.PricingMethod
 import com.buildledger.core.model.StockMovementType
 import com.buildledger.core.model.TileSurface
+import com.buildledger.core.model.WageBasis
 import com.buildledger.core.model.WorkAccountStatus
+import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.model.sumOfMoney
 import com.buildledger.core.navigation.FOR_WORK
 import com.buildledger.core.navigation.S012CreateProject
-import com.buildledger.core.navigation.S028CustomWorkCategory
 import com.buildledger.core.navigation.S029CreateWorkAccount
 import com.buildledger.core.navigation.S031WorkOverview
 import com.buildledger.core.navigation.S033WorkMeasurementsTab
+import com.buildledger.core.navigation.S042AddWorker
 import com.buildledger.core.navigation.S058BulkAttendanceEntry
 import com.buildledger.core.navigation.S073AddPayment
 import com.buildledger.core.navigation.S092AddExpense
@@ -92,7 +106,9 @@ import com.buildledger.core.navigation.S172AddTileRoomEntry
 import com.buildledger.core.navigation.S178MaterialDetail
 import com.buildledger.core.navigation.S179RecordMaterialPurchase
 import com.buildledger.core.navigation.S180RecordSiteConsumption
+import com.buildledger.core.navigation.S293WorkerAccount
 import com.buildledger.core.navigation.S295WagesToPay
+import com.buildledger.core.navigation.S296PaidToWhom
 import com.buildledger.core.navigation.S298WorkCategory
 import com.buildledger.core.navigation.S299Purchase
 import com.buildledger.core.ui.PutBackSheet
@@ -114,8 +130,12 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import javax.inject.Inject
 
+/** Somebody who works on a work, or did: labour, mistri, or whatever the user calls them. [there]: days, wages and payments for this work only. */
+data class CrewMember(val worker: WorkerEntity, val there: WorkerAccountPosition, val hours: BigDecimal = BigDecimal.ZERO, /** What applies today. */ val rate: RateHistoryEntity? = null)
+
 /** [size]: the measured quantity in [unit], if there is one. */
-data class CategoryWork(val account: WorkAccountEntity, val share: WorkShare, val materials: List<MaterialLine>, val expenses: List<ExpenseEntity>, val size: BigDecimal? = null, val unit: String? = null, /** Every use of material and what went back. */ val moves: List<StockMovementEntity> = emptyList(), val transport: Money = Money.ZERO)
+data class CategoryWork(val account: WorkAccountEntity, val share: WorkShare, val materials: List<MaterialLine>, val expenses: List<ExpenseEntity>, val size: BigDecimal? = null, val unit: String? = null, /** Every use of material and what went back. */ val moves: List<StockMovementEntity> = emptyList(), val transport: Money = Money.ZERO,
+    val people: List<CrewMember> = emptyList(), /** Payments for this work that don't say who got them. */ val unnamed: Money = Money.ZERO)
 
 /** A category with its works, everything that went into them, and the material used, one line for each. */
 data class CategoryState(val category: WorkCategoryEntity, val works: List<CategoryWork>) {
@@ -166,35 +186,76 @@ data class CategoriesState(val loaded: Boolean = false, val project: ProjectEnti
 }
 
 /** What 297 and 298 show, from the ledger's own figures. Nothing is stored for it. */
-internal fun categories(project: ProjectEntity, f: ProjectFinance, finance: FinanceRepository, categories: List<WorkCategoryEntity>, moves: List<StockMovementEntity>, materials: List<MaterialEntity>): CategoriesState {
+internal fun categories(project: ProjectEntity, f: ProjectFinance, finance: FinanceRepository, categories: List<WorkCategoryEntity>, moves: List<StockMovementEntity>, materials: List<MaterialEntity>, workers: List<WorkerEntity> = emptyList(), assignments: List<WorkerAssignmentEntity> = emptyList(), rates: List<RateHistoryEntity> = emptyList(), today: Long = 0): CategoriesState {
+    val pays = FinanceRepository.workerPayments(f).groupBy { it.accountId }; val nobody = FinanceRepository.openPayments(f, f.ledger.accounts.filter { it.byDay }.map { it.id }.toSet()).groupBy({ it.first.workAccountId }, { it.second })
     val used = moves.filter { it.workAccountId != null }.groupBy { it.workAccountId }; val expenses = f.ledger.expenses.filter { it.workAccountId != null && it.linkedPurchaseId == null }.groupBy { it.workAccountId }
     val works = f.workAccounts.groupBy({ it.first.categoryId }) { (a, s) ->
         val use = MaterialUse.of(used[a.id].orEmpty(), materials, f.ledger.purchaseItems, f.ledger.purchases, moves)
         val input = finance.inputsFor(a, f.ledger); val other = expenses[a.id].orEmpty()
         val unit = if (a.pricing == PricingMethod.AREA || a.pricing == PricingMethod.VOLUME || a.pricing == PricingMethod.QUANTITY) a.unit else f.ledger.measurements.filter { it.workAccountId == a.id && it.verified }.map { it.unit }.distinct().singleOrNull()
-        CategoryWork(a, CategoryMath.work(input, s, a.progressPercent, a.status == WorkAccountStatus.COMPLETED, a.estimatedQuantity, use.totalValue, other.sumOfMoney { Money(it.amountPaise) }), use.lines, other, input.measuredQuantity.takeIf { it.signum() > 0 && unit != null }, unit, use.movements, use.transport) }
+        CategoryWork(a, CategoryMath.work(input, s, a.progressPercent, a.status == WorkAccountStatus.COMPLETED, a.estimatedQuantity, use.totalValue, other.sumOfMoney { Money(it.amountPaise) }), use.lines, other, input.measuredQuantity.takeIf { it.signum() > 0 && unit != null }, unit, use.movements, use.transport,
+            crew(a, finance.facts(a, f.ledger, input), pays[a.id].orEmpty(), workers, assignments, rates, today), nobody[a.id].orEmpty().filter { it.isPositive }.sumOfMoney { it }) }
     val (started, others) = categories.sortedWith(compareBy({ it.sortOrder }, { it.name })).partition { it.id in works }
     return CategoriesState(true, project, started.map { CategoryState(it, works.getValue(it.id)) }, others, billOf = f.ledger.purchaseItems.associate { it.id to it.purchaseId })
 }
 
+/** Everybody who has a day or a payment on this work, or belongs to it since they were added. */
+private fun crew(a: WorkAccountEntity, facts: List<AttendanceFact>, pays: List<WorkerPayment>, workers: List<WorkerEntity>, assignments: List<WorkerAssignmentEntity>, rates: List<RateHistoryEntity>, today: Long): List<CrewMember> {
+    val ids = facts.map { it.workerId }.toSet() + pays.map { it.workerId } + assignments.filter { it.workAccountId == a.id && it.fromEpochDay <= today && (it.toEpochDay ?: Long.MAX_VALUE) >= today }.map { it.workerId }
+    return workers.filter { it.id in ids }.map { w -> CrewMember(w, WorkforceMath.position(w.id, facts, pays).accounts.firstOrNull() ?: WorkerAccountPosition(a.id, BigDecimal.ZERO, BigDecimal.ZERO, Money.ZERO, Money.ZERO), facts.filter { it.workerId == w.id }.fold(BigDecimal.ZERO) { s, x -> s + x.line.hours },
+        rates.filter { it.workerId == w.id && it.effectiveFromEpochDay <= today }.maxByOrNull { it.effectiveFromEpochDay }) }
+}
+
+/** What people build beyond the list of categories. Only proposals: any name can be typed. */
+internal object OwnWork {
+    val IDEAS = listOf("Painting", "Putty", "False ceiling", "Marble & granite", "Doors & windows", "Grills & gates", "Glass & aluminium", "Modular kitchen", "Boundary wall", "Water tank", "Septic tank", "Borewell")
+
+    /** Section, picture and usual measure for a name somebody typed. Nothing depends on it but where it is listed and what is proposed first. */
+    fun like(name: String): Triple<String, String, UnitChoice> { val n = name.lowercase(); fun has(vararg w: String) = w.any { it in n }
+        return when {
+            has("paint", "putty", "polish", "ceiling", "marble", "granite", "stone", "texture", "wallpaper", "cladding", "tile", "floor", "plaster") -> Triple("Finishing work", "format_paint", UnitChoice.SQFT)
+            has("door", "window", "kitchen", "wardrobe", "furniture", "wood", "glass", "alumin") -> Triple("Electrical, plumbing & interior", "carpenter", UnitChoice.FIXED)
+            has("electric", "light", "camera", "solar") -> Triple("Electrical, plumbing & interior", "bolt", UnitChoice.FIXED)
+            has("plumb", "pipe", "sanitary", "geyser") -> Triple("Electrical, plumbing & interior", "plumbing", UnitChoice.FIXED)
+            has("wall", "tank", "bore", "roof", "slab", "concrete", "brick", "digging") -> Triple("Civil & structural", "foundation", UnitChoice.FIXED)
+            else -> Triple("Other work", "handyman", UnitChoice.FIXED) } }
+}
+
 @HiltViewModel
-class WorkCategoriesViewModel @Inject constructor(private val projects: ProjectRepository, finance: FinanceRepository, private val materials: MaterialRepository, private val time: TimeSource, @DefaultDispatcher compute: CoroutineDispatcher) : ViewModel() {
+class WorkCategoriesViewModel @Inject constructor(private val projects: ProjectRepository, finance: FinanceRepository, private val materials: MaterialRepository, workforce: WorkforceRepository, private val time: TimeSource, @DefaultDispatcher compute: CoroutineDispatcher) : ViewModel() {
     private val storing = Storing()
     init { viewModelScope.launch { projects.ensureDefaultCategories() } }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<CategoriesState> = projects.observeActiveProject().flatMapLatest { p ->
-        if (p == null) flowOf(CategoriesState(true)) else combine(finance.observeFinance(p.id), projects.observeCategories(), materials.observeProjectMovements(p.id), materials.observeMaterials(p.id), combine(materials.observeTileEntries(p.id), projects.observeProjectRooms(p.id), materials.observeTiles()) { e, r, t -> TilePlan.of(e, r, t) }) { f, c, moves, m, tiles ->
-            categories(p, f, finance, c, moves, m).copy(tiles = tiles) }
+        if (p == null) flowOf(CategoriesState(true)) else combine(finance.observeFinance(p.id), projects.observeCategories(), materials.observeProjectMovements(p.id), materials.observeMaterials(p.id), combine(combine(materials.observeTileEntries(p.id), projects.observeProjectRooms(p.id), materials.observeTiles()) { e, r, t -> TilePlan.of(e, r, t) }, workforce.observeWorkers(), combine(workforce.observeAllAssignments(), workforce.observeAllRates(), ::Pair), ::Triple)) { f, c, moves, m, (tiles, workers, more) ->
+            categories(p, f, finance, c, moves, m, workers, more.first, more.second, time.today().toEpochDay()).copy(tiles = tiles) }
     }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CategoriesState())
 
     /** Begins a work on which labour and mistri are paid by the day, named like its category. Everything about it can be changed later. */
     fun startByDay(c: WorkCategoryEntity, done: (String?) -> Unit) = viewModelScope.launch { storing.once("start") {
-        val s = state.first { it.loaded }; val p = s.project ?: return@launch; val names = s.started.flatMap { it.works }.map { it.account.name }.toSet()
-        val name = if (c.name !in names) c.name else (2..99).map { "${c.name} $it" }.first { it !in names }
-        done(when (val r = projects.saveAccount(WorkAccountEntity(projectId = p.id, categoryId = c.id, code = projects.nextAccountCode(p.id), name = name, pricing = PricingMethod.DAILY_WAGE, unit = "day", scopeLabel = "Entire project", createdAt = 0, updatedAt = 0))) {
-            is Outcome.Success -> null; is Outcome.Invalid -> r.errors.values.first(); is Outcome.Failure -> r.message })
+        val s = state.first { it.loaded }; done(begin(s, s.project ?: return@launch, c.id, c.name))
     } }
+
+    private suspend fun begin(s: CategoriesState, p: ProjectEntity, category: Long, called: String): String? { val names = s.started.flatMap { it.works }.map { it.account.name }.toSet()
+        val name = if (called !in names) called else (2..99).map { "$called $it" }.first { it !in names }
+        return when (val r = projects.saveAccount(WorkAccountEntity(projectId = p.id, categoryId = category, code = projects.nextAccountCode(p.id), name = name, pricing = PricingMethod.DAILY_WAGE, unit = "day", scopeLabel = "Entire project", createdAt = 0, updatedAt = 0))) {
+            is Outcome.Success -> null; is Outcome.Invalid -> r.errors.values.first(); is Outcome.Failure -> r.message } }
+
+    /**
+     * A kind of work the user names, begun at once when it is paid [byDay]. A name that is there already is that category, not a second one. [done] gets its number, and whether
+     * it has a work now; or what is wrong.
+     */
+    fun own(name: String, byDay: Boolean, done: (Long, Boolean, String?) -> Unit) = viewModelScope.launch { storing.once("own") {
+        val s = state.first { it.loaded }; val p = s.project ?: return@launch; val called = name.trim().replace(Regex("\\s+"), " "); val there = (s.started.map { it.category } + s.others).firstOrNull { it.name.equals(called, ignoreCase = true) }
+        val (group, icon, unit) = OwnWork.like(called)
+        val id = there?.id ?: when (val r = projects.addCategory(called, icon, unit.pricing, unit.unit, group)) { is Outcome.Success -> r.value; is Outcome.Invalid -> { done(0, false, r.errors.values.first()); return@launch }; is Outcome.Failure -> { done(0, false, r.message); return@launch } }
+        if (s.started.any { it.category.id == id }) done(id, true, null) else if (byDay) { val wrong = begin(s, p, id, there?.name ?: called); done(id, wrong == null, wrong) } else done(id, false, null)
+    } }
+
+    fun rename(id: Long, name: String, done: (String?) -> Unit) = viewModelScope.launch { done(problem(projects.renameCategory(id, name))) }
+    fun remove(id: Long, done: (String?) -> Unit) = viewModelScope.launch { done(problem(projects.removeCategory(id))) }
+    private fun problem(r: Outcome<Long>): String? = when (r) { is Outcome.Success -> null; is Outcome.Invalid -> r.errors.values.first(); is Outcome.Failure -> r.message }
 
     /** What was left over, or never used after all, no longer counts for the work. */
     fun putBack(materialId: Long, accountId: Long, quantity: BigDecimal, done: (String?) -> Unit) = viewModelScope.launch { storing.once("back") {
@@ -221,12 +282,37 @@ private fun WorkAccountEntity.title() = "Account $code — $name"
 
 /** How to begin: by the day, or for a price. */
 @Composable
-private fun StartSheet(c: WorkCategoryEntity, vm: WorkCategoriesViewModel, nav: NavController, onStarted: () -> Unit, onDismiss: () -> Unit) {
+private fun StartSheet(c: WorkCategoryEntity, vm: WorkCategoriesViewModel, nav: NavController, onStarted: () -> Unit, /** Only for a category the user added. */ onChange: (() -> Unit)? = null, onDismiss: () -> Unit) {
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     BlBottomSheet(stringResource(R.string.cat_start, c.name), onDismiss) { SheetBody {
         error?.let { BlText(it, BlTheme.type.bodySm, color = BlTheme.colors.error) }
         BlNavRow(stringResource(R.string.cat_by_day), icon = "engineering", subtitle = stringResource(R.string.cat_by_day_hint)) { vm.startByDay(c) { e -> if (e == null) { onDismiss(); onStarted() } else error = e } }
         BlNavRow(stringResource(R.string.cat_by_price), icon = "handyman", subtitle = stringResource(R.string.cat_by_price_hint)) { onDismiss(); nav.navigate(S029CreateWorkAccount(c.id)) }
+        if (onChange != null) BlNavRow(stringResource(R.string.cat_change), icon = "edit", onClick = onChange)
+    } }
+}
+
+/** Any kind of work that isn't in the list: its name, and how to begin. */
+@Composable
+private fun OwnSheet(taken: List<String>, vm: WorkCategoriesViewModel, onStarted: (Long) -> Unit, onPrice: (Long) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }; var error by rememberSaveable { mutableStateOf<String?>(null) }
+    fun go(byDay: Boolean) = vm.own(name, byDay) { id, started, wrong -> if (wrong != null) error = wrong else { onDismiss(); if (started) onStarted(id) else onPrice(id) } }
+    BlBottomSheet(stringResource(R.string.cat_own), onDismiss) { SheetBody {
+        BlTextField(name, { name = it; error = null }, label = stringResource(R.string.cat_own_name), required = true, placeholder = stringResource(R.string.cat_own_example), error = error)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(BlSpace.xs), verticalArrangement = Arrangement.spacedBy(BlSpace.xs)) { OwnWork.IDEAS.filter { i -> taken.none { it.equals(i, ignoreCase = true) } }.forEach { i -> BlChip(i, name.trim().equals(i, ignoreCase = true)) { name = i; error = null } } }
+        BlNavRow(stringResource(R.string.cat_by_day), icon = "engineering", subtitle = stringResource(R.string.cat_by_day_hint)) { go(true) }
+        BlNavRow(stringResource(R.string.cat_by_price), icon = "handyman", subtitle = stringResource(R.string.cat_by_price_hint)) { go(false) }
+    } }
+}
+
+/** Another name for a category the user added, or away with it while nothing is in it. */
+@Composable
+private fun ChangeSheet(c: WorkCategoryEntity, vm: WorkCategoriesViewModel, onRemoved: () -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(c.name) }; var error by rememberSaveable { mutableStateOf<String?>(null) }
+    BlBottomSheet(stringResource(R.string.cat_change), onDismiss) { SheetBody {
+        BlTextField(name, { name = it; error = null }, label = stringResource(R.string.cat_own_name), required = true, error = error)
+        BlButton(stringResource(R.string.cat_save_name), Modifier.fillMaxWidth()) { vm.rename(c.id, name) { e -> if (e == null) onDismiss() else error = e } }
+        BlButton(stringResource(R.string.cat_remove), Modifier.fillMaxWidth(), style = BlButtonStyle.OUTLINED, icon = "delete") { vm.remove(c.id) { e -> if (e == null) { onDismiss(); onRemoved() } else error = e } }
     } }
 }
 
@@ -235,8 +321,8 @@ private fun StartSheet(c: WorkCategoryEntity, vm: WorkCategoriesViewModel, nav: 
 /** 297 — Tiles, plaster, electrical …: what labour, mistri and material cost for each kind of work, and how far it is. */
 @Composable
 fun WorkByCategoryScreen(nav: NavController, vm: WorkCategoriesViewModel = hiltViewModel()) {
-    val s by vm.state.collectAsStateWithLifecycle(); val c = BlTheme.colors; var starting by rememberSaveable { mutableStateOf<Long?>(null) }
-    BlListScreen(stringResource(R.string.cat_title), subtitle = s.project?.name, onBack = { nav.popBackStack() }) {
+    val s by vm.state.collectAsStateWithLifecycle(); val c = BlTheme.colors; var starting by rememberSaveable { mutableStateOf<Long?>(null) }; var own by rememberSaveable { mutableStateOf(false) }; var changing by rememberSaveable { mutableStateOf<Long?>(null) }
+    BlListScreen(stringResource(R.string.cat_title), subtitle = s.project?.name, onBack = { nav.popBackStack() }, actions = { if (s.project != null) BlIconButton("add", stringResource(R.string.cat_own)) { own = true } }) {
         if (!s.loaded) return@BlListScreen
         if (s.project == null) { item { BlEmptyState("architecture", stringResource(R.string.cat_no_project), stringResource(R.string.cat_no_project_body), primaryAction = stringResource(R.string.cat_create_project), onPrimary = { nav.navigate(S012CreateProject) }) }; return@BlListScreen }
         if (s.started.isEmpty()) item { BlEmptyState("grid_view", stringResource(R.string.cat_none), stringResource(R.string.cat_none_body)) }
@@ -246,26 +332,31 @@ fun WorkByCategoryScreen(nav: NavController, vm: WorkCategoriesViewModel = hiltV
                     BlIcon(icon(k.category), size = 20.dp, tint = c.onSurfaceSecondary); BlText(k.category.name, BlTheme.type.titleMd, Modifier.weight(1f)); BlText(stringResource(R.string.cat_percent, k.share.percent), BlTheme.type.monoMd, color = if (k.share.percent == 100) c.success else c.onSurface)
                 }
                 BlProgressBar(k.share.percent / 100f, color = if (k.share.percent == 100) c.success else c.primary)
-                Row(Modifier.fillMaxWidth()) { listOf(R.string.cat_labour to k.share.labour.wages, R.string.cat_mistri to k.share.mistri.wages, R.string.cat_material to k.share.materials).forEach { (l, m) -> Column(Modifier.weight(1f)) { BlOverline(stringResource(l)); BlText(m.inr(), BlTheme.type.monoSm, maxLines = 1) } } }
+                Row(Modifier.fillMaxWidth()) { listOf(k.share.named(true) to k.share.labour.wages, k.share.named(false) to k.share.mistri.wages, stringResource(R.string.cat_material) to k.share.materials).forEach { (l, m) -> Column(Modifier.weight(1f)) { BlOverline(l); BlText(m.inr(), BlTheme.type.monoSm, maxLines = 1) } } }
                 if (k.share.agreed.isPositive) BlText(stringResource(R.string.cat_line_agreed, k.share.agreed.inr()), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                 val cost = stringResource(if (k.share.percent == 100) R.string.cat_final else R.string.cat_cost)
                 BlText(if (k.share.due.isPositive) stringResource(R.string.cat_line_due, cost, k.share.total.inr(), k.share.due.inr()) else stringResource(R.string.cat_line, cost, k.share.total.inr()), BlTheme.type.bodyMd)
             }
         }
-        if (s.others.isNotEmpty()) item(key = "others") {
+        item(key = "others") {
             Column(verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
                 BlOverline(stringResource(R.string.cat_new)); BlText(stringResource(R.string.cat_new_hint), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
-                BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = BlSpace.md, vertical = BlSpace.xs), verticalSpacing = 0.dp) { s.others.forEach { o -> BlNavRow(o.name, icon = icon(o), subtitle = if (o.isTiles) stringResource(R.string.cat_tiles_sub) else null) { starting = o.id } } }
+                BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = BlSpace.md, vertical = BlSpace.xs), verticalSpacing = 0.dp) { BlNavRow(stringResource(R.string.cat_own), icon = "add", subtitle = stringResource(R.string.cat_own_hint)) { own = true }; s.others.forEach { o -> BlNavRow(o.name, icon = icon(o), subtitle = if (o.isTiles) stringResource(R.string.cat_tiles_sub) else null) { starting = o.id } } }
             }
         }
-        item(key = "own") { BlButton(stringResource(R.string.cat_own), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY, icon = "add") { nav.navigate(S028CustomWorkCategory) } }
     }
-    s.others.firstOrNull { it.id == starting }?.let { o -> StartSheet(o, vm, nav, onStarted = { nav.navigate(S298WorkCategory(o.id)) }) { starting = null } }
+    s.others.firstOrNull { it.id == starting }?.let { o -> StartSheet(o, vm, nav, onStarted = { nav.navigate(S298WorkCategory(o.id)) }, onChange = if (o.isCustom) ({ starting = null; changing = o.id }) else null) { starting = null } }
+    if (own) OwnSheet((s.started.map { it.category } + s.others).map { it.name }, vm, onStarted = { nav.navigate(S298WorkCategory(it)) }, onPrice = { nav.navigate(S029CreateWorkAccount(it)) }) { own = false }
+    s.others.firstOrNull { it.id == changing }?.let { o -> ChangeSheet(o, vm, onRemoved = {}) { changing = null } }
 }
+
+/** "Painter" when all of them are painters, else the usual name for all of them. */
+@Composable
+private fun WorkShare.named(labour: Boolean): String = kinds(labour).singleOrNull()?.first?.label ?: stringResource(if (labour) R.string.cat_labour else R.string.cat_mistri)
 
 // ---------------------------------------------------------------- 298 One category
 
-private enum class Doing { ATTENDANCE, MATERIAL, PROGRESS, PAY, OTHER, MEASURE }
+private enum class Doing { ATTENDANCE, MATERIAL, PROGRESS, PAY, OTHER, MEASURE, PERSON }
 
 /** 298 — One kind of work, for example tiles: labour, mistri and material with their cost, how far it is, what is probably still to come, and every way to add to it. */
 @Composable
@@ -273,13 +364,13 @@ fun WorkCategoryScreen(nav: NavController, categoryId: Long, vm: WorkCategoriesV
     val s by vm.state.collectAsStateWithLifecycle(); val c = BlTheme.colors; val k = s.one(categoryId); val w = k?.share ?: WorkShare()
     var starting by rememberSaveable { mutableStateOf(false) }; var asking by rememberSaveable { mutableStateOf<Doing?>(null) }; var material by rememberSaveable { mutableStateOf<Long?>(null) }; var progress by rememberSaveable { mutableStateOf<Long?>(null) }
     // The material whose entries are open, and the work from which some of it goes back.
-    var entries by rememberSaveable { mutableStateOf<Long?>(null) }; var back by rememberSaveable { mutableStateOf<Long?>(null) }
+    var entries by rememberSaveable { mutableStateOf<Long?>(null) }; var back by rememberSaveable { mutableStateOf<Long?>(null) }; var changing by rememberSaveable { mutableStateOf(false) }
     val open = k?.current.orEmpty(); val toBuy = if (k?.category?.isTiles == true) s.tiles.toBuy else Money.ZERO
     fun go(d: Doing, a: WorkAccountEntity) { asking = null
-        when (d) { Doing.ATTENDANCE -> nav.navigate(S058BulkAttendanceEntry(accountId = a.id)); Doing.MATERIAL -> material = a.id; Doing.PROGRESS -> progress = a.id; Doing.PAY -> nav.navigate(if (a.byDay) S295WagesToPay else S073AddPayment(accountId = a.id)); Doing.MEASURE -> nav.navigate(S033WorkMeasurementsTab(a.id))
+        when (d) { Doing.ATTENDANCE -> nav.navigate(S058BulkAttendanceEntry(accountId = a.id)); Doing.MATERIAL -> material = a.id; Doing.PROGRESS -> progress = a.id; Doing.PAY -> nav.navigate(if (a.byDay) S295WagesToPay else S073AddPayment(accountId = a.id)); Doing.MEASURE -> nav.navigate(S033WorkMeasurementsTab(a.id)); Doing.PERSON -> nav.navigate(S042AddWorker(accountId = a.id))
             Doing.OTHER -> { nav.currentBackStackEntry?.savedStateHandle?.set(FOR_WORK, a.id); nav.navigate(S092AddExpense) } } }
     fun press(d: Doing) { open.singleOrNull()?.let { go(d, it.account) } ?: run { asking = d } }
-    BlListScreen(k?.category?.name.orEmpty(), subtitle = s.project?.name, onBack = { nav.popBackStack() }, actions = { if (open.isNotEmpty()) BlIconButton("add", stringResource(R.string.cat_add)) { starting = true } },
+    BlListScreen(k?.category?.name.orEmpty(), subtitle = s.project?.name, onBack = { nav.popBackStack() }, actions = { if (k?.category?.isCustom == true) BlIconButton("edit", stringResource(R.string.cat_change)) { changing = true }; if (open.isNotEmpty()) BlIconButton("add", stringResource(R.string.cat_add)) { starting = true } },
         bottomBar = if (open.isEmpty()) null else ({
             BlButton(stringResource(R.string.cat_attendance), Modifier.weight(1f), style = BlButtonStyle.SECONDARY, icon = "event_available", horizontalPadding = BlSpace.sm) { press(Doing.ATTENDANCE) }
             BlButton(stringResource(R.string.cat_buy), Modifier.weight(1f), icon = "inventory_2", horizontalPadding = BlSpace.sm) { press(Doing.MATERIAL) }
@@ -298,13 +389,16 @@ fun WorkCategoryScreen(nav: NavController, categoryId: Long, vm: WorkCategoriesV
         } }
         item(key = "parts") { BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
             BlText(stringResource(R.string.cat_went), BlTheme.type.titleSm, color = c.onSurfaceSecondary); val inPrice = stringResource(R.string.cat_in_price); val agreedOnly = k.works.none { it.account.byDay }
-            @Composable fun crew(name: Int, x: Crew) { val n = stringResource(name); val label = when { x.hours.signum() > 0 -> stringResource(R.string.cat_days_hours, n, IndianFormat.quantity(x.days), IndianFormat.quantity(x.hours)); x.days.compareTo(BigDecimal.ONE) == 0 -> stringResource(R.string.cat_day, n); x.days.signum() > 0 -> stringResource(R.string.cat_days, n, IndianFormat.quantity(x.days)); else -> n }
+            @Composable fun crew(n: String, x: Crew) { val label = when { x.hours.signum() > 0 -> stringResource(R.string.cat_days_hours, n, IndianFormat.quantity(x.days), IndianFormat.quantity(x.hours)); x.days.compareTo(BigDecimal.ONE) == 0 -> stringResource(R.string.cat_day, n); x.days.signum() > 0 -> stringResource(R.string.cat_days, n, IndianFormat.quantity(x.days)); else -> n }.let { l -> x.rate?.let { stringResource(R.string.cat_at, l, it.inr()) } ?: l }
                 BlKeyValue(label, if (agreedOnly && !x.isEmpty) inPrice else x.wages.inr()) }
-            crew(R.string.cat_labour, w.labour); crew(R.string.cat_mistri, w.mistri); BlKeyValue(stringResource(R.string.cat_material), w.materials.inr())
+            // A line for everybody there was: labour, helper, tile mistri, and whatever the user calls them.
+            listOf(true to R.string.cat_labour, false to R.string.cat_mistri).forEach { (labour, name) -> val kinds = w.kinds(labour); if (kinds.isEmpty()) crew(stringResource(name), Crew()) else kinds.forEach { (kind, x) -> crew(kind.label, x) } }
+            BlKeyValue(stringResource(R.string.cat_material), w.materials.inr())
             if (!w.agreed.isZero) BlKeyValue(stringResource(R.string.cat_agreed), w.agreed.inr()); if (!w.changes.isZero) BlKeyValue(stringResource(R.string.cat_changes), w.changes.inr()); if (!w.expenses.isZero) BlKeyValue(stringResource(R.string.cat_expenses), w.expenses.inr())
             BlDivider(); BlKeyValue(stringResource(if (w.percent == 100) R.string.cat_final else R.string.cat_total), w.total.inr(), emphasis = true)
             k.materials.filter { it.value == null }.forEach { BlText(stringResource(R.string.cat_no_price, it.material?.name.orEmpty()), BlTheme.type.bodySm, color = c.warning) }
         } }
+        item(key = "people") { People(k.works, nav, add = if (open.isEmpty()) null else ({ press(Doing.PERSON) })) }
         if (k.category.isTiles) item(key = "tiles") { AllTiles(s.tiles, nav, take = open.singleOrNull()?.takeIf { s.tiles.entries.isNotEmpty() && it.share.percent != s.tiles.percent }?.let { x -> { vm.complete(x.account.id, s.tiles.percent) {} } }) }
         if (w.percent < 100) item(key = "come") { BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
             BlText(stringResource(R.string.cat_come), BlTheme.type.titleSm, color = c.onSurfaceSecondary); val t = w.toCome.copy(materials = toBuy); val early = w.tooEarly >= open.size
@@ -339,13 +433,14 @@ fun WorkCategoryScreen(nav: NavController, categoryId: Long, vm: WorkCategoriesV
         item(key = "works") { BlOverline(stringResource(R.string.cat_works)) }
         items(k.works, key = { "w${it.account.id}" }) { x -> BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S031WorkOverview(x.account.id)) }, padding = PaddingValues(BlSpace.md), verticalSpacing = 2.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) { BlText(x.account.title(), BlTheme.type.titleSm, Modifier.weight(1f)); BlText(stringResource(R.string.cat_percent, x.share.percent), BlTheme.type.monoSm) }
-            BlText(stringResource(R.string.cat_work_line, x.share.labour.wages.inr(), x.share.mistri.wages.inr(), x.share.materials.inr()), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
+            BlText(listOf(x.share.named(true) to x.share.labour.wages, x.share.named(false) to x.share.mistri.wages, stringResource(R.string.cat_material) to x.share.materials).joinToString(" · ") { (n, m) -> "$n ${m.inr()}" }, BlTheme.type.bodySm, color = c.onSurfaceSecondary)
         } }
     }
     val line = k?.materials?.firstOrNull { it.materialId == entries }; val from = k?.works?.firstOrNull { it.account.id == back }
     if (line != null && from != null) PutBackSheet(line.material?.name.orEmpty(), line.material?.unit.orEmpty(), from.materials.firstOrNull { it.materialId == line.materialId }?.quantity ?: BigDecimal.ZERO, { back = null; entries = null }) { n, done -> vm.putBack(line.materialId, from.account.id, n, done) }
     else if (line != null) UsedSheet(line, k.works, s.billOf, nav, onBack = { back = it }) { entries = null }
     if (starting && k != null) StartSheet(k.category, vm, nav, onStarted = {}) { starting = false }
+    if (changing && k != null) ChangeSheet(k.category, vm, onRemoved = { nav.popBackStack() }) { changing = false }
     asking?.let { d -> BlBottomSheet(stringResource(R.string.cat_which), { asking = null }) { SheetBody { open.forEach { x -> BlNavRow(x.account.title(), icon = "construction") { go(d, x.account) } } } } }
     open.firstOrNull { it.account.id == material }?.account?.let { a -> BlBottomSheet(stringResource(R.string.cat_material_for, a.name), { material = null }) { SheetBody {
         BlNavRow(stringResource(R.string.cat_need), icon = "calculate", subtitle = stringResource(R.string.cat_need_hint)) { material = null; nav.navigate(calculator(k!!.category)) }
@@ -354,6 +449,29 @@ fun WorkCategoryScreen(nav: NavController, categoryId: Long, vm: WorkCategoriesV
     } } }
     open.firstOrNull { it.account.id == progress }?.account?.let { a -> PercentSheet(a.name, a.progressPercent, { progress = null }) { v, fail -> vm.complete(a.id, v) { e -> if (e == null) progress = null else fail(e) } } }
 }
+
+/** Everybody on this kind of work with days and what they still get, and the way to add somebody, whatever they are called. */
+@Composable
+private fun People(works: List<CategoryWork>, nav: NavController, add: (() -> Unit)?) = BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
+    val c = BlTheme.colors; var everybody by rememberSaveable { mutableStateOf(false) }
+    val all = works.flatMap { w -> w.people.map { w.account to it } }.sortedWith(compareByDescending<Pair<WorkAccountEntity, CrewMember>> { it.second.worker.isActive }.thenBy(WorkerKind.ORDER) { it.second.worker.kind }.thenBy { it.second.worker.name.lowercase() })
+    BlText(stringResource(R.string.cat_people), BlTheme.type.titleSm, color = c.onSurfaceSecondary)
+    if (all.isEmpty()) BlText(stringResource(R.string.cat_people_none), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
+    (if (everybody) all else all.take(FEW)).forEach { (a, p) -> val days = p.there.days + p.there.contractDays
+        val much = when { p.hours.signum() > 0 -> stringResource(R.string.cat_days_hours, p.worker.kind.label, IndianFormat.quantity(days), IndianFormat.quantity(p.hours)); days.signum() == 0 -> stringResource(R.string.cat_people_new, p.worker.kind.label); days.compareTo(BigDecimal.ONE) == 0 -> stringResource(R.string.cat_day, p.worker.kind.label); else -> stringResource(R.string.cat_days, p.worker.kind.label, IndianFormat.quantity(days)) }
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).blClickable { nav.navigate(S293WorkerAccount(p.worker.id, a.id)) }, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { BlText(p.worker.name, BlTheme.type.titleSm); BlText(listOfNotNull(much, p.rate?.let { r -> if (p.worker.wageBasis == WageBasis.HOURLY && r.hourlyRatePaise > 0) stringResource(R.string.cat_people_hour, Money(r.hourlyRatePaise).inr()) else stringResource(R.string.cat_people_rate, Money(r.dailyRatePaise).inr()) }, a.name.takeIf { works.size > 1 }).joinToString(" · "), BlTheme.type.bodySm, color = c.onSurfaceSecondary) }
+            if (!a.byDay) BlText(stringResource(R.string.cat_in_price), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
+            else if (p.there.due.isPositive) BlText(stringResource(R.string.cat_people_due, p.there.due.inr()), BlTheme.type.monoSm)
+            else if (p.there.paidOver.isPositive) BlText(stringResource(R.string.cat_people_ahead, p.there.paidOver.inr()), BlTheme.type.monoSm, color = c.warning)
+            else if (p.there.earned.isPositive) BlText(stringResource(R.string.cat_paid), BlTheme.type.monoSm, color = c.success)
+        } }
+    if (all.size > FEW && !everybody) BlButton(stringResource(R.string.cat_people_all, all.size), Modifier.fillMaxWidth(), style = BlButtonStyle.OUTLINED) { everybody = true }
+    val unnamed = works.filter { it.unnamed.isPositive }; if (unnamed.isNotEmpty()) BlNavRow(stringResource(R.string.cat_people_unnamed, unnamed.sumOfMoney { it.unnamed }.inr()), icon = "warning", subtitle = stringResource(R.string.cat_people_unnamed_hint)) { nav.navigate(S296PaidToWhom(unnamed.singleOrNull()?.account?.id ?: 0)) }
+    if (add != null) BlButton(stringResource(R.string.cat_people_add), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY, icon = "person_add", onClick = add)
+}
+/** As many are shown at first; a house has a few people for each kind of work. */
+private const val FEW = 6
 
 /** Where the figure of one material comes from: each purchase, which can be corrected there, each use, and the way back into the store. */
 @Composable

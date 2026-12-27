@@ -238,10 +238,11 @@ class FinanceRepository @Inject constructor(
      * Every attendance record of the project paired with the engine's line for it (same contract coverage and rates the
      * account totals use). Workforce screens (041–070) derive worker figures from these.
      */
-    fun attendanceFacts(pf: ProjectFinance): List<AttendanceFact> = pf.ledger.accounts.flatMap { a ->
-        val records = pf.ledger.attendance.filter { it.workAccountId == a.id }
-        records.zip(inputsFor(a, pf.ledger).attendance) { e, line -> AttendanceFact(e.id, a.id, e.epochDay, line) }
-    }
+    fun attendanceFacts(pf: ProjectFinance): List<AttendanceFact> = pf.ledger.accounts.flatMap { facts(it, pf.ledger, inputsFor(it, pf.ledger)) }
+
+    /** The same for one work whose [input] is known already. */
+    fun facts(a: WorkAccountEntity, l: ProjectLedger, input: AccountInputs): List<AttendanceFact> =
+        l.attendance.filter { it.workAccountId == a.id }.zip(input.attendance) { e, line -> AttendanceFact(e.id, a.id, e.epochDay, line) }
 
     companion object {
         /**

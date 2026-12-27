@@ -66,6 +66,7 @@ import com.buildledger.core.finance.BalanceStatus
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.PricingMethod
+import com.buildledger.core.navigation.NEW_CATEGORY
 import com.buildledger.core.navigation.S012CreateProject
 import com.buildledger.core.navigation.S027WorkCategoryGrid
 import com.buildledger.core.navigation.S028CustomWorkCategory
@@ -291,7 +292,7 @@ fun CustomWorkCategoryScreen(nav: NavController, vm: CategoryViewModel = hiltVie
     var unit by rememberSaveable { mutableStateOf(UnitChoice.FIXED) }
     LaunchedEffect(name) { if (errors.isNotEmpty()) vm.errors.value = emptyMap() }
     BlScreen("Custom work category", onBack = { nav.popBackStack() },
-        bottomBar = { BlButton("Save Category", Modifier.fillMaxWidth()) { vm.add(name, group, unit) { nav.popBackStack() } } }) {
+        bottomBar = { BlButton("Save Category", Modifier.fillMaxWidth()) { vm.add(name, group, unit) { id -> nav.previousBackStackEntry?.savedStateHandle?.set(NEW_CATEGORY, id); nav.popBackStack() } } }) {
         BlTextField(name, { name = it }, label = "Category name", required = true, placeholder = "e.g. Solar Water Heater Mounting", error = errors["name"])
         BlDropdown(BuildLedgerDatabase.CATEGORY_GROUPS, group, { it }, { group = it }, fieldLabel = "Parent group")
         BlDropdown(UnitChoice.entries, unit, { it.label }, { unit = it }, fieldLabel = "Default unit")

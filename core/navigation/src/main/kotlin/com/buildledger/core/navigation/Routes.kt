@@ -583,6 +583,8 @@ import kotlinx.serialization.Serializable
 
 /** Saved state of the page that opens a form without arguments (092): the work it is for. */
 const val FOR_WORK = "for.work"
+/** The category just made on 028, for the page that asked for it. */
+const val NEW_CATEGORY = "new.category"
 
 /** Screens added after 1.0.0, in the same visual style. */
 val ADDED_ROUTE_CLASSES: List<kotlin.reflect.KClass<*>> = listOf(S261RecoverySetup::class, S262AutomaticBackup::class, S263CloudBackup::class, S264CloudBackups::class, S265Sync::class, S266SyncQuestions::class, S267SyncDecision::class, S268EaseOfUse::class, S269GuidedEntry::class, S270SimpleMoney::class, S271SimpleMore::class,

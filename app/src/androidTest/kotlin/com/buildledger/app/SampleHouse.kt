@@ -117,7 +117,7 @@ class SampleHouse @Inject constructor(
     /** Records kept outside a project, which deleting it doesn't remove. Also cleans up after a run that was stopped half way. */
     private suspend fun removeShared() = db.openHelper.writableDatabase.run {
         listOf("DELETE FROM saved_calculations WHERE title LIKE 'Sample:%'", "DELETE FROM formulas WHERE name LIKE 'Sample:%'", "DELETE FROM tile_batches WHERE batchNumber LIKE 'SMP-%'", "DELETE FROM tile_catalog WHERE name LIKE 'Sample:%'",
-            "DELETE FROM contractors WHERE name LIKE 'Sample:%'", "DELETE FROM suppliers WHERE name LIKE 'Sample:%'",
+            "DELETE FROM contractors WHERE name LIKE 'Sample:%'", "DELETE FROM suppliers WHERE name LIKE 'Sample:%'", "DELETE FROM work_categories WHERE isCustom = 1 AND name LIKE 'Sample:%' AND id NOT IN (SELECT categoryId FROM work_accounts)",
             // Every sample project brings its three workers; those of deleted ones would pile up in the list.
             "DELETE FROM workers WHERE name IN ('Ramesh Mistri', 'Suresh Labour', 'Ganesh Mistri') AND id NOT IN (SELECT workerId FROM attendance) AND id NOT IN (SELECT workerId FROM payments WHERE workerId IS NOT NULL)").forEach(::execSQL)
         db.siteDao().pendingReminders().filter { it.title.startsWith("Sample:") }.forEach { reminders.delete(it) } }
@@ -213,6 +213,10 @@ class SampleHouse @Inject constructor(
         materials.saveTileEntry(TileRoomEntryEntity(projectId = project, roomId = kitchen, roomName = "Kitchen", surface = TileSurface.WALL, tileId = tile, areaSqFt = d("180"), wastagePercent = d("10"), boxes = 13, status = "Laid", createdAt = 0)).ok()
     }
 
+    /** Names as long as people can make them, for a kind of worker and a kind of work: narrow displays have to take them too. */
+    suspend fun longNames() { projects.addCategory("Sample: Aluminium windows, sliding doors & mosquito nets", "handyman", PricingMethod.FIXED, "lump sum")
+        db.openHelper.writableDatabase.run { execSQL("UPDATE workers SET role = 'OTHER', trade = 'Marble polish & fixing mistri' WHERE name = 'Ganesh Mistri'"); execSQL("UPDATE workers SET role = 'LABOUR', trade = 'Shuttering & scaffolding help' WHERE name = 'Suresh Labour'") } }
+
     /** An order with two materials, as an accepted offer makes it. */
     fun orderTwo(): Long = kotlinx.coroutines.runBlocking { materials.savePurchase(PurchaseEntity(projectId = project, supplierId = ids.getValue("supplierId"), billNumber = "Q-2", isPurchaseOrder = true, status = PurchaseStatus.ORDERED, epochDay = today - 1, createdAt = 0, updatedAt = 0),
         listOf(ids.getValue("materialId") to ("10" to 40_000L), id("SELECT id FROM materials WHERE projectId = $project AND name = 'River sand'") to ("30" to 6_000L)).map { (m, x) -> PurchaseItemEntity(purchaseId = 0, materialId = m, quantity = d(x.first), ratePaise = x.second, receivedQuantity = BigDecimal.ZERO) }).ok() }
@@ -238,7 +242,7 @@ class SampleHouse @Inject constructor(
     fun args(route: KClass<*>): String {
         val screen = route.simpleName!!.take(4); if (screen == "S296") asInTheFirstVersions()
         val special = mapOf("S212" to mapOf("attachmentId" to "bill"), "S219" to mapOf("attachmentId" to "bill"), "S215" to mapOf("attachmentId" to "drawing"), "S120" to mapOf("calculationId" to "saved"), "S149" to mapOf("calculationId" to "saved"),
-            "S032" to mapOf("accountId" to "labour"), "S060" to mapOf("accountId" to "labour"), "S066" to mapOf("accountId" to "labour"), "S082" to mapOf("accountId" to "labour"),
+            "S042" to mapOf("accountId" to ""), "S032" to mapOf("accountId" to "labour"), "S060" to mapOf("accountId" to "labour"), "S066" to mapOf("accountId" to "labour"), "S082" to mapOf("accountId" to "labour"),
             // A payment is for a work or for a supplier, not both; and this one is the day without attendance.
             "S073" to mapOf("supplierId" to ""), "S089" to mapOf("supplierId" to ""), "S069" to mapOf("epochDay" to ""),
             // A worker's page opens with the work where most is owed to them, not with the plastering, which has an agreed price.

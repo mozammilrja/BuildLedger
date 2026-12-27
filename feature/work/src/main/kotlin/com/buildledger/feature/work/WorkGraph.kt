@@ -30,7 +30,7 @@ fun NavGraphBuilder.workGraph(nav: NavController) {
     composable<S026AllConstructionWork> { AllConstructionWorkScreen(nav) }
     composable<S027WorkCategoryGrid> { WorkCategoryGridScreen(nav) }
     composable<S028CustomWorkCategory> { CustomWorkCategoryScreen(nav) }
-    composable<S029CreateWorkAccount> { CreateWorkAccountScreen(nav) }
+    composable<S029CreateWorkAccount> { CreateWorkAccountScreen(nav, it) }
     composable<S030PricingMethodSelection> { entry ->
         // 030 edits the form it was opened from (029 or 040), so it shares that entry's ViewModel.
         val parent = remember(entry) { nav.previousBackStackEntry?.takeIf { it.destination.hasRoute<S029CreateWorkAccount>() || it.destination.hasRoute<S040EditWorkAccount>() } }
@@ -45,7 +45,7 @@ fun NavGraphBuilder.workGraph(nav: NavController) {
     composable<S037WorkPhotosTab> { WorkPhotosTabScreen(nav) }
     composable<S038WorkDocumentsTab> { WorkDocumentsTabScreen(nav) }
     composable<S039WorkHistoryTab> { WorkHistoryTabScreen(nav) }
-    composable<S040EditWorkAccount> { EditWorkAccountScreen(nav) }
+    composable<S040EditWorkAccount> { EditWorkAccountScreen(nav, it) }
     composable<S297WorkByCategory> { WorkByCategoryScreen(nav) }
     composable<S298WorkCategory> { WorkCategoryScreen(nav, it.toRoute<S298WorkCategory>().categoryId) }
 }

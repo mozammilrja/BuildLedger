@@ -20,13 +20,25 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.buildledger.core.common.Outcome
 import com.buildledger.core.data.repo.FinanceRepository
+import com.buildledger.core.data.repo.ProjectRepository
 import com.buildledger.core.data.repo.SiteRepository
+import com.buildledger.core.data.repo.WorkforceRepository
 import com.buildledger.core.database.BuildLedgerDatabase
 import com.buildledger.core.database.entity.MeasurementEntity
 import com.buildledger.core.database.entity.MeasurementSectionEntity
 import com.buildledger.core.model.Money
+import com.buildledger.core.model.PricingMethod
+import com.buildledger.core.model.WorkerRole
 import com.buildledger.core.navigation.S026AllConstructionWork
+import com.buildledger.core.navigation.S029CreateWorkAccount
+import com.buildledger.core.navigation.S041AllWorkersContractors
+import com.buildledger.core.navigation.S042AddWorker
+import com.buildledger.core.navigation.S043EditWorker
+import com.buildledger.core.navigation.S062MistriVsLabourBreakdown
+import com.buildledger.core.navigation.S067DailySiteHeadcountReport
+import com.buildledger.core.navigation.S295WagesToPay
 import com.buildledger.core.navigation.S297WorkByCategory
 import com.buildledger.core.navigation.S298WorkCategory
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -55,10 +67,14 @@ class CategoryTest {
     @Inject lateinit var finance: FinanceRepository
     @Inject lateinit var site: SiteRepository
     @Inject lateinit var db: BuildLedgerDatabase
-    private var project = 0L
+    @Inject lateinit var projects: ProjectRepository
+    @Inject lateinit var workforce: WorkforceRepository
+    private var project = 0L; private var newest = 0L
 
-    @Before fun setUp(): Unit = runBlocking { hilt.inject(); sample.settings(); project = sample.build() }
-    @After fun tearDown(): Unit = runBlocking { sample.remove(); db.openHelper.writableDatabase.run { execSQL("DELETE FROM suppliers WHERE name = 'Sample: Tile shop'"); execSQL("DELETE FROM tile_catalog WHERE name = 'Sample: Kitchen wall'") } }
+    @Before fun setUp(): Unit = runBlocking { hilt.inject(); sample.settings(); project = sample.build(); newest = number("SELECT MAX(id) FROM work_categories") }
+    private fun number(sql: String) = db.openHelper.readableDatabase.query(sql).use { it.moveToFirst(); it.getLong(0) }
+    @After fun tearDown(): Unit = runBlocking { sample.remove(); db.openHelper.writableDatabase.run { execSQL("DELETE FROM suppliers WHERE name = 'Sample: Tile shop'"); execSQL("DELETE FROM tile_catalog WHERE name = 'Sample: Kitchen wall'")
+        execSQL("DELETE FROM workers WHERE name LIKE 'Sample:%'"); execSQL("DELETE FROM work_categories WHERE isCustom = 1 AND id > $newest") } }
 
     private fun now() = runBlocking { finance.observeFinance(project).first() }
     private fun open(r: KClass<*>, args: String = "{}") = ActivityScenario.launch<MainActivity>(Intent(ApplicationProvider.getApplicationContext<Context>(), MainActivity::class.java).putExtra("bl_route", r.simpleName).putExtra("bl_args", args))
@@ -118,6 +134,41 @@ class CategoryTest {
         open(S298WorkCategory::class, "{\"categoryId\":${labour.categoryId}}").use { see("₹19,250"); see("Labour, 4.5 days"); see("Mistri, 22.5 days"); see("₹2,250"); see("₹17,000"); find("Paid ahead, kept apart"); see("₹7,050"); see("₹2,500"); find("Account B — Mistri work"); press("Attendance"); see("For which work?"); press("Account A — Labour + Mistri"); see("Tick everybody who worked on Account A") }
         // A work that is new to everybody: nobody is ticked, and "all" means all.
         open(com.buildledger.core.navigation.S058BulkAttendanceEntry::class, "{\"accountId\":${now().ledger.accounts.first { it.code == "C" }.id}}").use { see("Apply to 0 Workers"); press("Half Day"); see("Half (0.5)"); ui.waitUntil("somebody is ticked", 8_000) { !there("Apply to 0 Workers") } }
+    }
+
+    /** Neither the kinds of work nor the kinds of people are a fixed list: "Putty", done by a putty mistri and a beldar. */
+    @Test fun anyWork_andAnybodyWhoDoesIt_byTheNameTheUserGives() {
+        val before = now().summary.totalCost; fun add(name: String, kind: String, wage: String) { press("Add labour, mistri or other"); see("Add worker"); type("Full name", name); choose("Role", "Other name…"); type("What are they called?", kind); type("Daily wage (₹)", wage); press("Save Worker") }
+        open(S297WorkByCategory::class).use {
+            press("Your own category"); see("What kind of work is it?"); press("Putty"); press("Labour and mistri by the day"); see("0% done, 100% still to do"); find("Nobody yet.")
+            // A name is asked for, and "Beldar" is known to be labour.
+            press("Add labour, mistri or other"); see("Add worker"); type("Full name", "Sample: Raju"); type("Daily wage (₹)", "700"); choose("Role", "Other name…"); press("Save Worker"); see("Enter what they are called"); type("What are they called?", "Putty mistri"); press("Save Worker"); find("Putty mistri, no day marked yet"); add("Sample: Kalu", "Beldar", "450"); find("Beldar, no day marked yet")
+            press("Attendance"); see("Tick everybody who worked on"); press("Apply to 2 Workers (₹1,150)"); see("₹1,150"); see("Beldar, 1 day"); see("Putty mistri, 1 day"); find("Sample: Raju"); see("₹700 to pay"); see("₹450 to pay")
+            // One tap on the person: days, payments and what remains.
+            press("Sample: Raju"); see("Putty mistri · ₹700 per day"); see("+₹700"); press("Back"); press("Back"); find("Putty"); see("BELDAR"); see("PUTTY MISTRI")
+        }
+        val f = now(); val raju = runBlocking { workforce.observeWorkers().first() }.single { it.name == "Sample: Raju" }; assertEquals(before + Money.rupees(1_150), f.summary.totalCost); assertEquals("Putty mistri" to WorkerRole.OTHER, raju.trade to raju.role); assertEquals(WorkerRole.LABOUR, runBlocking { workforce.observeWorkers().first() }.single { it.name == "Sample: Kalu" }.role)
+        // It is a kind like any other from now on: in the list for the next worker, in the filters, in the reports.
+        open(S041AllWorkersContractors::class).use { press("Putty mistri (1)"); see("Sample: Raju"); ui.waitUntil("only the putty mistri", 8_000) { !there("Sample: Kalu") } }; open(S295WagesToPay::class).use { press("Beldar (1)"); see("Sample: Kalu"); see("1 of 1 people") }
+        open(S062MistriVsLabourBreakdown::class).use { see("Beldar"); see("Putty mistri") }; open(S067DailySiteHeadcountReport::class).use { find("Putty mistri"); find("Beldar") }
+        // A second one, chosen from the list; then the name is corrected for both.
+        open(S042AddWorker::class).use { type("Full name", "Sample: Sonu"); type("Daily wage (₹)", "650"); choose("Role", "Putty mistri"); press("Save Worker"); see("CURRENT DAILY WAGE") }
+        open(S043EditWorker::class, "{\"workerId\":${raju.id}}").use { choose("Role", "Other name…"); type("What are they called?", "Wall putty mistri"); see("1 other worker has this name too."); press("Change “Putty mistri” for everybody"); press("Update") }
+        ui.waitUntil("both are called that", 8_000) { runBlocking { workforce.observeWorkers().first() }.count { it.trade == "Wall putty mistri" } == 2 }; assertEquals("nobody's days or wages changed", before + Money.rupees(1_150), now().summary.totalCost); assertEquals(1L, number("SELECT COUNT(*) FROM search_index WHERE search_index MATCH 'wall putty raju'"))
+    }
+
+    /** The name of an own category can be corrected, it goes away while nothing is in it, and it can be made right where a work is created. */
+    @Test fun ownCategories_canBeChanged_andMadeWhereTheyAreNeeded() {
+        val putty = runBlocking { projects.addCategory("Sample: Puty", "format_paint", PricingMethod.AREA, "sq ft", "Finishing work") as Outcome.Success }.value
+        open(S297WorkByCategory::class).use {
+            press("Sample: Puty"); press("Change the name or remove it"); type("What kind of work is it?", "Plastering"); press("Save Name"); see("This category already exists"); type("What kind of work is it?", "Sample: Putty"); press("Save Name"); find("Sample: Putty")
+            press("Sample: Putty"); press("Labour and mistri by the day"); see("0% done"); press("Change the name or remove it"); press("Remove This Category"); see("There is a work or a budget in this category, so it stays")
+        }
+        assertEquals("Sample: Putty", runBlocking { projects.category(putty) }?.name); assertEquals("the built-in ones stay as they are", true, runBlocking { projects.renameCategory(1, "x") is Outcome.Invalid && projects.removeCategory(1) is Outcome.Invalid })
+        val empty = runBlocking { projects.addCategory("Sample: Nothing", "handyman", PricingMethod.FIXED, "lump sum") as Outcome.Success }.value
+        open(S297WorkByCategory::class).use { press("Sample: Nothing"); press("Change the name or remove it"); press("Remove This Category"); ui.waitUntil("gone", 8_000) { runBlocking { projects.category(empty) } == null } }
+        // While a work is created: "Add your own category…" in the list, and it is taken at once.
+        open(S029CreateWorkAccount::class).use { type("Work name", "Solar panels"); choose("Category", "Add your own category…"); see("Custom work category"); type("Category name", "Sample: Solar"); press("Save Category"); see("Sample: Solar (Other)"); assertEquals("what was typed is still there", 1, ui.onAllNodes(hasSetTextAction() and hasText("Solar panels")).fetchSemanticsNodes().size) }
     }
 
     private fun stock(name: String): Long = db.openHelper.readableDatabase.query("SELECT SUM(CASE WHEN s.type LIKE 'IN%' THEN CAST(s.quantity AS REAL) ELSE -CAST(s.quantity AS REAL) END) FROM stock_movements s JOIN materials m ON m.id = s.materialId WHERE m.name = '$name' AND m.projectId = $project").use { it.moveToFirst(); it.getLong(0) }

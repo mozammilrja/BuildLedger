@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -21,6 +23,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import com.buildledger.core.common.Outcome
 import com.buildledger.core.data.repo.FinanceRepository
@@ -50,8 +53,10 @@ import com.buildledger.core.model.Money
 import com.buildledger.core.model.PricingMethod
 import com.buildledger.core.model.Qty
 import com.buildledger.core.model.WorkAccountStatus
+import com.buildledger.core.navigation.NEW_CATEGORY
 import com.buildledger.core.navigation.S012CreateProject
 import com.buildledger.core.navigation.S026AllConstructionWork
+import com.buildledger.core.navigation.S028CustomWorkCategory
 import com.buildledger.core.navigation.S029CreateWorkAccount
 import com.buildledger.core.navigation.S030PricingMethodSelection
 import com.buildledger.core.navigation.S031WorkOverview
@@ -60,6 +65,7 @@ import com.buildledger.core.ui.KeptForm
 import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -147,8 +153,9 @@ class WorkAccountFormViewModel @Inject constructor(
     /** Live balance for the account being edited (040); null when creating. */
     val summary: StateFlow<AccountSummary?> = _summary.asStateFlow()
 
+    private val ready: Job
     init {
-        viewModelScope.launch {
+        ready = viewModelScope.launch {
             projects.ensureDefaultCategories()
             val original = if (editing) projects.account(editId) else null
             val projectId = original?.projectId ?: projects.observeActiveProject().first()?.id
@@ -205,6 +212,9 @@ class WorkAccountFormViewModel @Inject constructor(
         else s.copy(category = c, pricing = c.defaultPricing, unit = c.defaultUnit.ifBlank { defaultUnit(c.defaultPricing, s.unit) }, errors = s.errors - "category")
     }
 
+    /** A category the user has just added for this work. */
+    fun takeCategory(id: Long) = viewModelScope.launch { ready.join(); projects.category(id)?.let(::setCategory) }
+
     fun setPricing(choice: PricingChoice) = _s.update { s ->
         val p = when {
             choice == PricingChoice.UNIT && s.pricing == PricingMethod.VOLUME -> PricingMethod.VOLUME
@@ -258,6 +268,13 @@ private fun pricingSummary(s: AccountFormState): String {
     }
 }
 
+/** The category made on 028 is taken at once. */
+@Composable
+private fun NewCategory(entry: NavBackStackEntry, vm: WorkAccountFormViewModel) {
+    val id by entry.savedStateHandle.getStateFlow(NEW_CATEGORY, 0L).collectAsStateWithLifecycle()
+    LaunchedEffect(id) { if (id > 0) { vm.takeCategory(id); entry.savedStateHandle[NEW_CATEGORY] = 0L } }
+}
+
 /** Fields common to 029 and 040. */
 @Composable
 private fun AccountFields(nav: NavController, vm: WorkAccountFormViewModel, s: AccountFormState, editing: Boolean) {
@@ -268,7 +285,8 @@ private fun AccountFields(nav: NavController, vm: WorkAccountFormViewModel, s: A
     BlTextField(s.name, { v -> vm.edit { it.copy(name = v, errors = it.errors - "name") } }, label = "Work name", required = true, placeholder = "e.g. Plastering",
         error = s.errors["name"])
     if (s.code.isNotBlank()) BlText("Ledger code ${s.code} — shown as “Account ${s.code} — ${s.name.ifBlank { "…" }}”", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
-    BlDropdown(categories, s.category, { "${it.name} (${groupShort(it.groupName)})" }, vm::setCategory, fieldLabel = "Category", error = s.errors["category"])
+    val own = stringResource(R.string.cat_own_add)
+    BlDropdown(listOf(null) + categories, s.category, { if (it == null) own else "${it.name} (${groupShort(it.groupName)})" }, { if (it == null) nav.navigate(S028CustomWorkCategory) else vm.setCategory(it) }, fieldLabel = "Category", error = s.errors["category"])
     BlPickerField(pricingSummary(s), label = "Pricing method", trailingIcon = "chevron_right") {
         nav.navigate(S030PricingMethodSelection(s.category?.id ?: 0))
     }
@@ -316,8 +334,8 @@ private fun AccountFields(nav: NavController, vm: WorkAccountFormViewModel, s: A
 
 /** 029 — Create work account. */
 @Composable
-fun CreateWorkAccountScreen(nav: NavController, vm: WorkAccountFormViewModel = hiltViewModel()) {
-    val s by vm.state.collectAsStateWithLifecycle()
+fun CreateWorkAccountScreen(nav: NavController, entry: NavBackStackEntry, vm: WorkAccountFormViewModel = hiltViewModel()) {
+    val s by vm.state.collectAsStateWithLifecycle(); NewCategory(entry, vm)
     BlScreen("Create work account", onBack = { nav.popBackStack() },
         bottomBar = if (s.noProject) null else ({
             BlButton(if (s.saving) "Creating…" else "Create Work Account", Modifier.fillMaxWidth(), enabled = s.loaded && !s.saving) {
@@ -363,8 +381,8 @@ fun PricingMethodSelectionScreen(nav: NavController, vm: WorkAccountFormViewMode
 
 /** 040 — Edit work account (archive from the top bar; archived accounts stay in all financial totals). */
 @Composable
-fun EditWorkAccountScreen(nav: NavController, vm: WorkAccountFormViewModel = hiltViewModel()) {
-    val s by vm.state.collectAsStateWithLifecycle()
+fun EditWorkAccountScreen(nav: NavController, entry: NavBackStackEntry, vm: WorkAccountFormViewModel = hiltViewModel()) {
+    val s by vm.state.collectAsStateWithLifecycle(); NewCategory(entry, vm)
     val summary by vm.summary.collectAsStateWithLifecycle()
     var archiveDialog by remember { mutableStateOf(false) }
     val c = BlTheme.colors
