@@ -328,7 +328,7 @@ fun BlStatStrip(stats: List<Triple<String, String, Color?>>, modifier: Modifier 
     BlCard(modifier.fillMaxWidth(), padding = PaddingValues(horizontal = BlSpace.md, vertical = BlSpace.md), verticalSpacing = BlSpace.sm) {
         Row(Modifier.fillMaxWidth()) {
             stats.forEachIndexed { i, (label, value, color) ->
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).padding(end = if (i < stats.lastIndex) BlSpace.sm else 0.dp)) {
                     BlOverline(label)
                     Spacer(Modifier.height(2.dp))
                     BlText(value, if (i == 0) BlTheme.type.displayMdMobile else BlTheme.type.monoMd, color = color ?: BlTheme.colors.onSurface, maxLines = 1)

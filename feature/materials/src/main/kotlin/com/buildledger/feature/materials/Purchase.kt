@@ -69,7 +69,7 @@ fun PurchaseScreen(nav: NavController, purchaseId: Long, vm: MaterialsViewModel 
     })) {
         if (p == null) { if (s.loaded) BlEmptyState("search_off", stringResource(R.string.buy_gone), ""); return@BlScreen }
         BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
-            Row(verticalAlignment = Alignment.CenterVertically) { BlOverline(stringResource(R.string.buy_cost), Modifier.weight(1f)); BlBadge(p.status.label, tone = if (off) BadgeTone.NEUTRAL else if (p.status == PurchaseStatus.ORDERED) BadgeTone.WARNING else BadgeTone.SUCCESS) }
+            Row(verticalAlignment = Alignment.CenterVertically) { BlOverline(stringResource(R.string.buy_cost), Modifier.weight(1f).padding(end = BlSpace.sm)); BlBadge(p.status.label, tone = if (off) BadgeTone.NEUTRAL else if (p.status == PurchaseStatus.ORDERED) BadgeTone.WARNING else BadgeTone.SUCCESS) }
             BlText(total.inr(), BlTheme.type.displayLgMobile, color = if (off) c.onSurfaceMuted else c.onSurface, maxLines = 1)
             if (off) BlText(stringResource(R.string.buy_off), BlTheme.type.bodyMd, color = c.onSurfaceSecondary) else if (order) BlText(stringResource(R.string.buy_ordered), BlTheme.type.bodyMd, color = c.onSurfaceSecondary)
         }
@@ -77,7 +77,7 @@ fun PurchaseScreen(nav: NavController, purchaseId: Long, vm: MaterialsViewModel 
             BlText(stringResource(R.string.buy_lines), BlTheme.type.titleSm, color = c.onSurfaceSecondary)
             lines.forEach { i -> val m = s.material(i.materialId)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { BlText(m?.name.orEmpty(), BlTheme.type.titleSm); BlText(stringResource(R.string.buy_line, q(i.quantity), m?.unit.orEmpty(), Money(i.ratePaise).inr()), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) { BlText(m?.name.orEmpty(), BlTheme.type.titleSm); BlText(stringResource(R.string.buy_line, q(i.quantity), m?.unit.orEmpty(), Money(i.ratePaise).inr()), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                         if (lines.size > 1 && !order && !off) BlText(s.account(s.usedFor(i))?.let { stringResource(R.string.buy_for_work, it.code, it.name) } ?: stringResource(R.string.buy_store), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                         if (i.damagedQuantity.signum() > 0) BlText(stringResource(R.string.buy_damaged, q(i.damagedQuantity), m?.unit.orEmpty()), BlTheme.type.bodySm, color = c.warning) }
                     BlText(Money(i.ratePaise).times(i.quantity).inr(), BlTheme.type.monoSm)

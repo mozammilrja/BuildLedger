@@ -34,6 +34,7 @@ import com.buildledger.core.designsystem.BlRadius
 import com.buildledger.core.designsystem.LocalAppLocked
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.SameTextSize
 
 /** Empty state (screens 007, 069, 105, 152, 175, 195, 205, 220, 245, 260): icon tile, title, body, actions. */
 @Composable
@@ -104,7 +105,7 @@ fun BlConfirmDialog(
     if (LocalAppLocked.current && !opened) return
     SideEffect { opened = true }
     val c = BlTheme.colors
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) { SameTextSize {
         HideWindowWhileLocked()
         BlCard(Modifier.widthIn(max = BlWindow.DIALOG).fillMaxWidth().padding(horizontal = BlSpace.page).verticalScroll(rememberScrollState()), background = c.surface, radius = BlRadius.lg,
             padding = androidx.compose.foundation.layout.PaddingValues(BlSpace.xl)) {
@@ -121,7 +122,7 @@ fun BlConfirmDialog(
                 BlButton(confirmText, Modifier.weight(1f), style = if (destructive) BlButtonStyle.DANGER else BlButtonStyle.PRIMARY, enabled = confirmEnabled, onClick = onConfirm)
             }
         }
-    }
+    } }
 }
 
 /** Inline offline/info note ("Stored only on this device"). */

@@ -201,7 +201,7 @@ fun SiteHubScreen(nav: NavController, vm: SiteViewModel = hiltViewModel()) {
         BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S197StageProgressTracker) }) {
             BlOverline("Overall completion")
             Row(verticalAlignment = Alignment.Bottom) {
-                BlText("Stage ${s.currentStage} of ${s.stages.size}", BlTheme.type.titleMd, Modifier.weight(1f))
+                BlText("Stage ${s.currentStage} of ${s.stages.size}", BlTheme.type.titleMd, Modifier.weight(1f).padding(end = BlSpace.sm))
                 BlText("${s.overall}%", BlTheme.type.displayMdMobile)
             }
             BlProgressBar(s.overall / 100f)
@@ -242,7 +242,7 @@ fun StageProgressScreen(nav: NavController, vm: SiteViewModel = hiltViewModel())
             val i = s.stages.indexOf(st) + 1
             BlCard(Modifier.fillMaxWidth(), onClick = { editing = st }, padding = PaddingValues(BlSpace.md), verticalSpacing = 6.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BlText("$i. ${st.stage}", BlTheme.type.titleMd, Modifier.weight(1f))
+                    BlText("$i. ${st.stage}", BlTheme.type.titleMd, Modifier.weight(1f).padding(end = BlSpace.sm))
                     BlText("${st.percent}%", BlTheme.type.monoMd, color = if (st.percent == 100) c.success else c.onSurface)
                 }
                 BlProgressBar(st.percent / 100f)
@@ -292,7 +292,7 @@ fun SiteDiaryScreen(nav: NavController, vm: SiteViewModel = hiltViewModel()) {
             val crew = s.crewOn(l.epochDay).values.sum().takeIf { it > 0 } ?: l.headcount
             BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S200SiteDiaryDetail(l.id)) }, padding = PaddingValues(BlSpace.md), verticalSpacing = 4.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BlText("${IndianFormat.date(l.epochDay)}${stageOf(l)?.let { " • $it" } ?: ""}", BlTheme.type.titleSm, Modifier.weight(1f))
+                    BlText("${IndianFormat.date(l.epochDay)}${stageOf(l)?.let { " • $it" } ?: ""}", BlTheme.type.titleSm, Modifier.weight(1f).padding(end = BlSpace.sm))
                     BlText("$crew worker${if (crew == 1) "" else "s"}", BlTheme.type.monoSm, color = c.onSurfaceSecondary)
                 }
                 BlText(l.workDone, BlTheme.type.bodyMd, color = c.onSurfaceSecondary, maxLines = 2)

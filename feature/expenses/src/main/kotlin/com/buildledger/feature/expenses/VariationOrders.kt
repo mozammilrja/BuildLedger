@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -73,7 +74,7 @@ fun VariationOrdersScreen(nav: NavController, accountId: Long, vm: ExpensesViewM
         items(extras, key = { it.id }) { e ->
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md)) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText("VO-${e.id.toString().padStart(2, '0')}: ${e.title}", BlTheme.type.titleMd)
                         BlText("${account?.label() ?: ""} • ${if (e.approved) "Approved" else "Pending"} ${IndianFormat.date(e.epochDay)}", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                         if (e.notes.isNotBlank()) BlText(e.notes, BlTheme.type.bodySm, color = c.onSurfaceSecondary)

@@ -274,7 +274,7 @@ fun HomeDashboard(nav: NavController, vm: DashboardViewModel = hiltViewModel()) 
                 f.activeWorkAccounts.sortedByDescending { it.second.outstanding }.take(5).forEach { (a, sum) ->
                     BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S031WorkOverview(a.id)) }, padding = PaddingValues(BlSpace.md)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
+                            Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                                 BlText("Account ${a.code} — ${a.name}", BlTheme.type.titleMd, maxLines = 1)
                                 BlText(accountLine(a.pricing, sum, f, a.id), BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 1)
                             }

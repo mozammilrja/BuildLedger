@@ -273,7 +273,7 @@ fun CalculatorsHubScreen(nav: NavController, vm: CalcToolsViewModel = hiltViewMo
             val v = latestMeasurement
             BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S108MeasurementDetail(v.m.id)) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BlOverline("Active site measurement${v.account?.let { " • Account ${it.code}" } ?: ""}", Modifier.weight(1f))
+                    BlOverline("Active site measurement${v.account?.let { " • Account ${it.code}" } ?: ""}", Modifier.weight(1f).padding(end = BlSpace.sm))
                     BlBadge(if (v.m.verified) "SAVED" else "UNVERIFIED", tone = if (v.m.verified) BadgeTone.NEUTRAL else BadgeTone.WARNING)
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -285,7 +285,7 @@ fun CalculatorsHubScreen(nav: NavController, vm: CalcToolsViewModel = hiltViewMo
             }
         } else if (latestCalc != null) {
             BlCard(Modifier.fillMaxWidth(), onClick = { CalcNav.open(nav, latestCalc.calculatorKey, latestCalc.id) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) { BlOverline("Last saved calculation", Modifier.weight(1f)); BlBadge("SAVED") }
+                Row(verticalAlignment = Alignment.CenterVertically) { BlOverline("Last saved calculation", Modifier.weight(1f).padding(end = BlSpace.sm)); BlBadge("SAVED") }
                 BlText(latestCalc.primaryResult.ifBlank { latestCalc.title }, BlTheme.type.displayMdMobile)
                 BlText(latestCalc.title, BlTheme.type.bodySm, color = c.onSurfaceSecondary)
             }
@@ -366,7 +366,7 @@ fun SavedMeasurementsScreen(nav: NavController, vm: CalcToolsViewModel = hiltVie
         items(s.measurements, key = { it.m.id }) { v ->
             BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S108MeasurementDetail(v.m.id)) }, padding = PaddingValues(BlSpace.md)) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText(v.m.title, BlTheme.type.titleMd)
                         BlText(listOfNotNull(v.account?.let { "Account ${it.code}" }, "${v.sections.size} line${if (v.sections.size == 1) "" else "s"}", IndianFormat.date(v.m.epochDay)).joinToString(" • "),
                             BlTheme.type.monoSm, color = c.onSurfaceSecondary)
@@ -478,7 +478,7 @@ fun CalculationHistoryScreen(nav: NavController, vm: CalcToolsViewModel = hiltVi
         items(list, key = { it.id }) { calc ->
             BlCard(Modifier.fillMaxWidth(), onClick = { CalcNav.open(nav, calc.calculatorKey, calc.id) }, padding = PaddingValues(BlSpace.md)) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText(calc.title, BlTheme.type.titleMd)
                         BlText("${IndianFormat.dateTime(calc.updatedAt)}${CalculatorRegistry.byKey(calc.calculatorKey)?.let { " • ${it.title}" } ?: ""}", BlTheme.type.monoSm, color = c.onSurfaceSecondary)
                         if (calc.workAccountId != null) BlBadge("Saved to work account", tone = BadgeTone.SUCCESS)
@@ -738,7 +738,7 @@ fun MeasurementExportScreen(nav: NavController, measurementId: Long, vm: CalcToo
             return@BlScreen
         }
         BlCard(Modifier.fillMaxWidth()) {
-            Row { BlText("BuildLedger Sheet", BlTheme.type.titleMd, Modifier.weight(1f)); BlText(IndianFormat.date(vm.today), BlTheme.type.monoSm, color = c.onSurfaceSecondary) }
+            Row { BlText("BuildLedger Sheet", BlTheme.type.titleMd, Modifier.weight(1f).padding(end = BlSpace.sm)); BlText(IndianFormat.date(vm.today), BlTheme.type.monoSm, color = c.onSurfaceSecondary) }
             BlText("${s.projectName}${v.account?.let { " — Account ${it.code} (${it.name})" } ?: ""}", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
             BlDivider()
             BlKeyValue("Gross measured", "${IndianFormat.quantity(v.gross)} ${v.m.unit}")
@@ -784,7 +784,7 @@ fun PlasteringDeductionsScreen(nav: NavController) {
             val a = Openings.area(o, unit)
             BlCard(Modifier.fillMaxWidth(), onClick = { editing = i }, padding = PaddingValues(BlSpace.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText(o.label.ifBlank { "Opening ${i + 1}" }, BlTheme.type.titleSm)
                         BlText("${o.count.ifBlank { "?" }} nos × ${dimText(o.height.ifBlank { "?" })} × ${dimText(o.width.ifBlank { "?" })}", BlTheme.type.monoSm, color = c.onSurfaceSecondary)
                     }
@@ -793,7 +793,7 @@ fun PlasteringDeductionsScreen(nav: NavController) {
             }
         }
         BlCard(Modifier.fillMaxWidth()) {
-            Row { BlText("Total Deducted Area", BlTheme.type.titleMd, Modifier.weight(1f)); BlText("${IndianFormat.quantity(total)} sq ft", BlTheme.type.monoMd) }
+            Row { BlText("Total Deducted Area", BlTheme.type.titleMd, Modifier.weight(1f).padding(end = BlSpace.sm)); BlText("${IndianFormat.quantity(total)} sq ft", BlTheme.type.monoMd) }
         }
         BlButton("Add opening", Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY, icon = "add") { list = list + Opening("", "", "", ""); editing = list.lastIndex }
         BlText("IS-1200 practice deducts openings over 0.5 m² (about 5.4 sq ft); smaller ones are usually not deducted. Feet-inches like 7'0\" are accepted.",

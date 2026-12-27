@@ -71,7 +71,7 @@ fun BlShareBars(rows: List<Triple<String, String, Float>>, modifier: Modifier = 
         rows.forEachIndexed { i, (label, value, frac) ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth()) {
-                    BlText(label, BlTheme.type.bodySm, Modifier.weight(1f), color = c.onSurface, maxLines = 1)
+                    BlText(label, BlTheme.type.bodySm, Modifier.weight(1f).padding(end = BlSpace.sm), color = c.onSurface, maxLines = 1)
                     BlText(value, BlTheme.type.monoSm, color = c.onSurface)
                 }
                 BlProgressBar(frac, color = if (i == 0) c.primary else c.onSurfaceSecondary.copy(alpha = 0.6f), height = 6.dp)
@@ -201,7 +201,7 @@ fun BlStageRow(stage: String, percent: Int, modifier: Modifier = Modifier, capti
     val c = BlTheme.colors
     Column(modifier.fillMaxWidth().then(if (onClick != null) Modifier.blClickable(onClick = onClick) else Modifier).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            BlText(stage, BlTheme.type.titleSm, Modifier.weight(1f))
+            BlText(stage, BlTheme.type.titleSm, Modifier.weight(1f).padding(end = BlSpace.sm))
             BlText("$percent%", BlTheme.type.monoSm, color = if (percent >= 100) c.success else c.onSurface)
         }
         BlProgressBar(percent / 100f, color = if (percent >= 100) c.success else c.primary, height = 6.dp)

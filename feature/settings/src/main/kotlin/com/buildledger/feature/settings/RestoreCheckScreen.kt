@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,7 +88,7 @@ fun RestoreCheckScreen(nav: NavController, vm: RestoreCheckViewModel = hiltViewM
             tone = if (good) BadgeTone.SUCCESS else BadgeTone.ERROR, icon = if (good) "verified" else "error")
         BlTwoPane({
             BlCard(Modifier.fillMaxWidth()) {
-                Row { BlOverline(stringResource(R.string.rc_records), Modifier.weight(1f)); BlOverline(stringResource(R.string.rc_columns)) }
+                Row { BlOverline(stringResource(R.string.rc_records), Modifier.weight(1f).padding(end = BlSpace.sm)); BlOverline(stringResource(R.string.rc_columns)) }
                 val known = KINDS.flatMap { it.second }.toSet()
                 (KINDS + (R.string.rc_other to k.before.keys.filter { it !in known })).forEach { (label, tables) -> CountRow(stringResource(label), tables, k) }
                 CountRow(stringResource(R.string.rc_files), k.filesBefore.toLong(), k.filesAfter.toLong(), true)

@@ -68,6 +68,9 @@ import com.buildledger.core.designsystem.BlRadius
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.LocalAppLocked
+import com.buildledger.core.designsystem.LocalTextScale
+import com.buildledger.core.designsystem.SameTextSize
+import com.buildledger.core.designsystem.withText
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -254,11 +257,12 @@ fun BlDateField(
         LaunchedEffect(low) { if (low) state.displayMode = DisplayMode.Input }
         val select = { state.selectedDateMillis?.let { onDate(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }; open = false }
         val yes = @Composable { TextButton(onClick = select) { BlText("Select", BlTheme.type.labelLg, color = BlTheme.colors.primary) } }; val no = @Composable { TextButton(onClick = { open = false }) { BlText("Cancel", BlTheme.type.labelLg) } }
-        if (BlWindow.width >= CALENDAR) DatePickerDialog(onDismissRequest = { open = false }, confirmButton = yes, dismissButton = no) { DatePicker(state, showModeToggle = !low) }
+        if (BlWindow.width >= CALENDAR) DatePickerDialog(onDismissRequest = { open = false }, confirmButton = { SameTextSize(yes) }, dismissButton = { SameTextSize(no) }) { SameTextSize { DatePicker(state, showModeToggle = !low) } }
         // Android's calendar is 360 dp wide whatever the screen. On a narrower one, the smallest phones and a closed foldable, it is drawn a little smaller, so that its buttons stay inside.
+        // Its text gets smaller with it, so only larger text that was asked for in the app is added.
         else { val part = BlWindow.width / CALENDAR; Dialog(onDismissRequest = { open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density * part, density.fontScale)) {
+            val here = LocalDensity.current.withText(LocalTextScale.current.coerceAtLeast(1f))
+            CompositionLocalProvider(LocalDensity provides Density(here.density * part, here.fontScale)) {
                 Column(Modifier.width(360.dp).clip(DatePickerDefaults.shape).background(DatePickerDefaults.colors().containerColor).verticalScroll(rememberScrollState())) {
                     DatePicker(state, showModeToggle = !low); Row(Modifier.align(Alignment.End).padding(bottom = 8.dp, end = 6.dp)) { no(); yes() } }
             }
@@ -297,7 +301,7 @@ fun BlNavRow(title: String, modifier: Modifier = Modifier, icon: String? = null,
     val c = BlTheme.colors
     Row(modifier.fillMaxWidth().heightIn(min = 56.dp).blClickable(onClick = onClick).padding(vertical = BlSpace.sm), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { BlIcon(icon, size = 20.dp, tint = if (danger) c.primary else c.onSurfaceSecondary); Spacer(Modifier.width(BlSpace.md)) }
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
             BlText(title, BlTheme.type.titleSm.copy(fontSize = 14.sp), color = if (danger) c.primary else c.onSurface)
             if (subtitle != null) BlText(subtitle, BlTheme.type.bodySm, color = c.onSurfaceSecondary)
         }
@@ -330,12 +334,12 @@ fun BlBottomSheet(title: String, onDismiss: () -> Unit, content: @Composable () 
         containerColor = c.surfaceElevated,
         scrimColor = c.scrim,
         shape = RoundedCornerShape(topStart = BlRadius.xl, topEnd = BlRadius.xl),
-    ) {
+    ) { SameTextSize {
         HideWindowWhileLocked()
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = BlSpace.xl), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
             BlText(title, BlTheme.type.headlineSm, Modifier.padding(horizontal = BlSpace.page))
             BlWindowMessage(Modifier.padding(horizontal = BlSpace.page))
             content()
         }
-    }
+    } }
 }

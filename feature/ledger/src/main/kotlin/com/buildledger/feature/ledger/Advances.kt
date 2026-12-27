@@ -113,7 +113,7 @@ fun AdvancePaymentsScreen(nav: NavController, vm: LedgerViewModel = hiltViewMode
             }
             BlCard(Modifier.fillMaxWidth(), onClick = { open = r }, padding = PaddingValues(BlSpace.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText("${s.payee(p).ifBlank { "—" }} (${s.accountShort(p)})", BlTheme.type.titleSm, maxLines = 1,
                             color = if (r.counts) c.onSurface else c.onSurfaceSecondary)
                         BlText(listOf(IndianFormat.date(p.epochDay), p.notes.ifBlank { p.mode.label }).joinToString(" • "), BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)

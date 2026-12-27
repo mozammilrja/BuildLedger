@@ -126,7 +126,7 @@ fun ContractsListScreen(nav: NavController, vm: ExpensesViewModel = hiltViewMode
             val typeText = ct.type.short() + if (extras.isPositive) " + ${IndianFormat.rupeesCompact(extras)} Extras" else ""
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), onClick = { nav.navigate(S098ContractDetail(ct.id)) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText(contractTitle(ct, s), BlTheme.type.titleMd.copy(fontSize = BlTheme.type.titleSm.fontSize), maxLines = 1)
                         BlText("$typeText • ${paidDue(ct, s)}", BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 2)
                     }
@@ -324,7 +324,7 @@ private fun MilestoneEditor(f: ContractFormState, vm: ContractFormViewModel) {
         f.milestones.forEachIndexed { i, d ->
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), verticalSpacing = BlSpace.sm) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BlText("${i + 1}." + (Money.parse(d.amount)?.let { a -> if (value != null && value.isPositive) " ${shareOf(a, value)}" else "" } ?: ""), BlTheme.type.labelMd, Modifier.weight(1f))
+                    BlText("${i + 1}." + (Money.parse(d.amount)?.let { a -> if (value != null && value.isPositive) " ${shareOf(a, value)}" else "" } ?: ""), BlTheme.type.labelMd, Modifier.weight(1f).padding(end = BlSpace.sm))
                     if (d.completedEpochDay != null) BlBadge("Completed", tone = BadgeTone.SUCCESS)
                     else BlIconButton("delete", "Remove milestone") { vm.removeMilestone(i) }
                 }
@@ -368,7 +368,7 @@ fun ContractDetailScreen(nav: NavController, contractId: Long, vm: ExpensesViewM
             BlText(Money(ct.amountPaise).inr(), BlTheme.type.displayLgMobile, maxLines = 1)
             BlDivider()
             if (sum != null) Row(Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f)) { BlOverline("Paid"); BlText(sum.totalPaid.inr(), BlTheme.type.monoMd, color = c.success) }
+                Column(Modifier.weight(1f).padding(end = BlSpace.sm)) { BlOverline("Paid"); BlText(sum.totalPaid.inr(), BlTheme.type.monoMd, color = c.success) }
                 Column(Modifier.weight(1f)) {
                     when (sum.status) {
                         BalanceStatus.OVERPAID_PENDING -> { BlOverline("Overpaid", color = c.warning); BlText(sum.overpayment.inr(), BlTheme.type.monoMd, color = c.warning) }
@@ -450,7 +450,7 @@ fun MilestonesScreen(nav: NavController, contractId: Long, vm: ExpensesViewModel
             val n = ms.indexOf(m) + 1
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), onClick = { open = m }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
                             BlBadge(if (mc.status == CoverageStatus.PART_PAID) "Part paid ${mc.covered.inr()}" else mc.status.label,
                                 tone = when (mc.status) { CoverageStatus.PAID -> BadgeTone.SUCCESS; CoverageStatus.PART_PAID, CoverageStatus.PENDING -> BadgeTone.WARNING })

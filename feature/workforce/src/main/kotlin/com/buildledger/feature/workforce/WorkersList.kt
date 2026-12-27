@@ -99,7 +99,7 @@ fun AllWorkersScreen(nav: NavController, entry: NavBackStackEntry, vm: Workforce
                 )) {
                     BlDivider()
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        BlText("Net Difference (Dues − Overpaid)", BlTheme.type.bodySm, Modifier.weight(1f), color = c.onSurfaceSecondary)
+                        BlText("Net Difference (Dues − Overpaid)", BlTheme.type.bodySm, Modifier.weight(1f).padding(end = BlSpace.sm), color = c.onSurfaceSecondary)
                         BlText(totals.netDifference.inr(), BlTheme.type.monoSm)
                     }
                     if (totals.verifiedCredit.isPositive) BlText("Includes ${totals.verifiedCredit.inr()} verified credit", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
@@ -165,7 +165,7 @@ fun TeamRoleFilterSheet(nav: NavController, vm: WorkforceViewModel = hiltViewMod
     val c = BlTheme.colors
     SheetFrame(onDismiss = { nav.popBackStack() }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            BlText("Filter crew & status", BlTheme.type.headlineSm, Modifier.weight(1f))
+            BlText("Filter crew & status", BlTheme.type.headlineSm, Modifier.weight(1f).padding(end = BlSpace.sm))
             BlText("Reset", BlTheme.type.labelMd, Modifier.blClickable(enabled = role.isNotEmpty() || balance.isNotEmpty()) { role = ""; balance = "" }.padding(BlSpace.xs), color = if (role.isNotEmpty() || balance.isNotEmpty()) c.onSurfaceSecondary else c.onSurfaceMuted.copy(alpha = 0.5f))
         }
         BlOverline("Role")

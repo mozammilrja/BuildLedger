@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -97,7 +98,7 @@ private fun CalcInput(f: InputField, value: String, onChange: (String) -> Unit, 
 fun CalcResultCard(r: CalcResult, modifier: Modifier = Modifier, title: String = "Calculated result") {
     val c = BlTheme.colors
     BlCard(modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) { BlOverline(title, Modifier.weight(1f)); BlBadge("OFFLINE") }
+        Row(verticalAlignment = Alignment.CenterVertically) { BlOverline(title, Modifier.weight(1f).padding(end = BlSpace.sm)); BlBadge("OFFLINE") }
         Row {
             BlText(r.primaryValue, BlTheme.type.displayLgMobile, Modifier.alignByBaseline())
             Spacer(Modifier.width(BlSpace.sm))

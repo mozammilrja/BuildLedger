@@ -254,8 +254,8 @@ fun WeeklyRollUpScreen(nav: NavController, epochDay: Long, vm: WorkforceViewMode
         items(week.days, key = { it.epochDay }) { d ->
             BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S056DailyAttendanceSheet(d.epochDay)) }, padding = PaddingValues(BlSpace.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BlText(dayMonth(d.epochDay), BlTheme.type.titleSm, Modifier.weight(1f))
-                    BlText(if (d.entries == 0) "—" else "${IndianFormat.quantity(d.manDays.setScale(1, java.math.RoundingMode.HALF_UP))} d", BlTheme.type.monoSm, Modifier.weight(1f), color = c.onSurfaceSecondary)
+                    BlText(dayMonth(d.epochDay), BlTheme.type.titleSm, Modifier.weight(1f).padding(end = BlSpace.sm))
+                    BlText(if (d.entries == 0) "—" else "${IndianFormat.quantity(d.manDays.setScale(1, java.math.RoundingMode.HALF_UP))} d", BlTheme.type.monoSm, Modifier.weight(1f).padding(end = BlSpace.sm), color = c.onSurfaceSecondary)
                     MonoValue(if (d.entries == 0) "—" else d.wage.inr(), if (d.entries == 0) c.onSurfaceMuted else c.onSurface)
                 }
             }
@@ -374,7 +374,7 @@ fun SiteHeadcountScreen(nav: NavController, epochDay: Long, vm: WorkforceViewMod
         items(rows, key = { it.kind.key }) { r ->
             BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S056DailyAttendanceSheet(day)) }, padding = PaddingValues(BlSpace.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BlText(kindGroup(r.kind), BlTheme.type.titleSm, Modifier.weight(1f))
+                    BlText(kindGroup(r.kind), BlTheme.type.titleSm, Modifier.weight(1f).padding(end = BlSpace.sm))
                     MonoValue("${r.present} / ${r.total}", if (r.present < r.total) c.onSurface else c.success)
                 }
             }

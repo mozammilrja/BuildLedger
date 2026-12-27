@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -155,7 +156,7 @@ fun ReportSections(sections: List<ReportSection>) {
                         lastNum?.let { BlText(row.getOrNull(it).orEmpty(), BlTheme.type.monoMd) }
                     }
                 }
-                s.totals?.let { t -> BlDivider(); Row { BlText(t.firstOrNull().orEmpty(), BlTheme.type.titleSm, Modifier.weight(1f)); BlText(t.lastOrNull().orEmpty(), BlTheme.type.monoMd) } }
+                s.totals?.let { t -> BlDivider(); Row { BlText(t.firstOrNull().orEmpty(), BlTheme.type.titleSm, Modifier.weight(1f).padding(end = BlSpace.sm)); BlText(t.lastOrNull().orEmpty(), BlTheme.type.monoMd) } }
             }
             is ReportSection.Paragraph -> BlCard(Modifier.fillMaxWidth()) { BlOverline(s.heading); BlText(s.text, BlTheme.type.bodyMd) }
             is ReportSection.Photos -> BlCard(Modifier.fillMaxWidth(), verticalSpacing = 2.dp) {
@@ -294,7 +295,7 @@ fun AccountStatementReportScreen(nav: NavController, accountId: Long, vm: Report
     ReportScreen(nav, ReportKind.ACCOUNT_STATEMENT, "Account statement", { r -> r?.subtitle?.substringBefore(" ·") }, accountId, vm) { f, _ ->
         if (accountId == 0L) f.workAccounts.forEach { (a, sum) ->
             BlCard(Modifier.fillMaxWidth().blClickable { nav.navigate(S235AccountWiseStatement(a.id)) }, verticalSpacing = 2.dp) {
-                Row { BlText("Account ${a.code} (${a.name})", BlTheme.type.titleSm, Modifier.weight(1f))
+                Row { BlText("Account ${a.code} (${a.name})", BlTheme.type.titleSm, Modifier.weight(1f).padding(end = BlSpace.sm))
                     BlText(when { sum.overpayment.isPositive -> "+${IndianFormat.rupees(sum.overpayment)} Overpaid"; sum.outstanding.isPositive -> "${IndianFormat.rupees(sum.outstanding)} Due"; else -> "Settled" },
                         BlTheme.type.monoSm, color = if (sum.overpayment.isPositive) BlTheme.colors.warning else BlTheme.colors.onSurface) }
                 BlText("Work: ${IndianFormat.rupees(sum.totalCost)} • Paid: ${IndianFormat.rupees(sum.totalPaid)}", BlTheme.type.monoSm, color = BlTheme.colors.onSurfaceSecondary)

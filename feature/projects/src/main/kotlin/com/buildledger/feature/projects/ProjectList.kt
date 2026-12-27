@@ -143,12 +143,12 @@ private fun ProjectCard(card: ProjectCardState, onClick: () -> Unit) {
             BlDivider()
             if (s.totalCost.isZero && s.totalPaid.isZero) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BlText("Estimated budget", BlTheme.type.bodySm, Modifier.weight(1f), color = c.onSurfaceSecondary)
+                    BlText("Estimated budget", BlTheme.type.bodySm, Modifier.weight(1f).padding(end = BlSpace.sm), color = c.onSurfaceSecondary)
                     BlText(if (s.budget.isPositive) s.budget.inr() else "Not set", BlTheme.type.monoMd)
                 }
             } else Row {
                 listOf("Cost" to s.totalCost, "Paid" to s.totalPaid, "Dues" to s.grossDues).forEach { (label, value) ->
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText(label, BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                         BlText(value.inr(), BlTheme.type.monoSm, maxLines = 1)
                     }
@@ -174,7 +174,7 @@ fun ArchivedProjectsScreen(nav: NavController, vm: ProjectListViewModel = hiltVi
             val s = card.summary
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.lg)) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText(p.name, BlTheme.type.headlineSm, maxLines = 1)
                         BlText("Archived · ${p.archivedAt?.let { IndianFormat.dateTime(it).substringBefore(" ·") } ?: "—"}", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                     }

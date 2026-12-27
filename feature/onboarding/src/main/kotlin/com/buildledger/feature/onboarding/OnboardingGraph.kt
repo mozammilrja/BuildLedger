@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -197,6 +198,9 @@ private fun FeatureTile(icon: String, title: String, sub: String, modifier: Modi
     }
 }
 
+/** The sentence each of the three pages opens with: a little larger than the largest heading, on every size of screen. */
+private val opening: TextStyle @Composable get() = BlTheme.type.headlineLg.let { it.copy(fontSize = it.fontSize * 26 / 24, lineHeight = it.lineHeight * 32 / 30) }
+
 /** 002 — Onboarding introduction. */
 @Composable
 fun OnboardingIntro(nav: NavController, vm: OnboardingViewModel = hiltViewModel()) = OnboardingFrame(0, nav, vm, footer = {
@@ -215,7 +219,7 @@ fun OnboardingIntro(nav: NavController, vm: OnboardingViewModel = hiltViewModel(
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
-        BlText("Manage your entire build without spreadsheets or WhatsApp notes.", BlTheme.type.headlineLg.copy(fontSize = 26.sp, lineHeight = 32.sp))
+        BlText("Manage your entire build without spreadsheets or WhatsApp notes.", opening)
         BlText("Track civil work, daily Mistri wages, material stock, measurements, and contractor balances from one private ledger.", BlTheme.type.bodyMd.copy(fontSize = 15.sp), color = BlTheme.colors.onSurfaceSecondary)
     }
 }
@@ -234,14 +238,14 @@ fun OnboardingAttendance(nav: NavController, vm: OnboardingViewModel = hiltViewM
         Row(verticalAlignment = Alignment.CenterVertically) { BlOverline("Daily attendance & wages", Modifier.weight(1f)); BlIcon("how_to_reg", tint = c.primary) }
         listOf(Triple("2 Labour · 1 Day", "Rate: ₹500/day", "₹1,000"), Triple("1 Mistri · 1 Day", "Rate: ₹800/day", "₹800")).forEach { (a, b, v) ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(BlRadius.default)).background(c.background).padding(BlSpace.md), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { BlText(a, BlTheme.type.titleSm); BlText(b, BlTheme.type.monoSm, color = c.onSurfaceSecondary) }
+                Column(Modifier.weight(1f).padding(end = BlSpace.sm)) { BlText(a, BlTheme.type.titleSm); BlText(b, BlTheme.type.monoSm, color = c.onSurfaceSecondary) }
                 BlText(v, BlTheme.type.monoMd)
             }
         }
-        Row(Modifier.fillMaxWidth()) { BlText("Daily total", BlTheme.type.titleSm, Modifier.weight(1f)); BlText("₹1,800", BlTheme.type.displayMdMobile, color = c.primary) }
+        Row(Modifier.fillMaxWidth()) { BlText("Daily total", BlTheme.type.titleSm, Modifier.weight(1f).padding(end = BlSpace.sm)); BlText("₹1,800", BlTheme.type.displayMdMobile, color = c.primary) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
-        BlText("Track Mistri attendance, fractional days, and auto-calculated balances.", BlTheme.type.headlineLg.copy(fontSize = 26.sp, lineHeight = 32.sp))
+        BlText("Track Mistri attendance, fractional days, and auto-calculated balances.", opening)
         BlText("Record full, half, or hourly attendance in seconds. Every rupee paid is reconciled against actual work and rates.", BlTheme.type.bodyMd.copy(fontSize = 15.sp), color = c.onSurfaceSecondary)
     }
 }
@@ -276,7 +280,7 @@ fun OnboardingPrivacy(nav: NavController, vm: OnboardingViewModel = hiltViewMode
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
-        BlText("Your construction records never leave your phone.", BlTheme.type.headlineLg.copy(fontSize = 26.sp, lineHeight = 32.sp))
+        BlText("Your construction records never leave your phone.", opening)
         BlText("Photos, payment screenshots, wages, and contracts stay private on your Android device.", BlTheme.type.bodyMd.copy(fontSize = 15.sp), color = c.onSurfaceSecondary)
     }
 }

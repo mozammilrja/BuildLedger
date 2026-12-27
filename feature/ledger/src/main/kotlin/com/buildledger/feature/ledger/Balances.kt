@@ -131,7 +131,7 @@ fun OutstandingBalancesScreen(nav: NavController, vm: BalancesViewModel = hiltVi
                 }
             }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText(r.title, BlTheme.type.titleSm, maxLines = 1)
                         BlText("${r.summary.totalPaid.inr()} paid of ${r.summary.totalCost.inr()}", BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)
                         r.dueSince?.let { BlText("Due since ${IndianFormat.date(it)}", BlTheme.type.bodySm, color = c.onSurfaceSecondary) }
@@ -232,7 +232,7 @@ private fun StatementRowCard(r: StatementRow, nav: NavController) {
     }
     BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), onClick = l.paymentId?.let { id -> { nav.navigate(S075PaymentDetail(id)) } }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                 BlText(l.label, BlTheme.type.titleSm, maxLines = 2, color = if (l.counted) c.onSurface else c.onSurfaceSecondary)
                 BlText(listOf(IndianFormat.date(l.epochDay), l.detail).filter { it.isNotBlank() }.joinToString(" • "), BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 2)
             }

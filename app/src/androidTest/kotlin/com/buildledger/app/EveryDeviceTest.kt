@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -19,6 +20,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.buildledger.core.data.prefs.UserPreferencesRepository
 import com.buildledger.core.designsystem.component.dividedAt
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -43,6 +45,7 @@ class EveryDeviceTest {
     @get:Rule(order = 0) val hilt = HiltAndroidRule(this)
     @get:Rule(order = 1) val ui = createEmptyComposeRule()
     @Inject lateinit var sample: SampleHouse
+    @Inject lateinit var prefs: UserPreferencesRepository
     private val inst = InstrumentationRegistry.getInstrumentation(); private val ctx = ApplicationProvider.getApplicationContext<Context>(); private val args = InstrumentationRegistry.getArguments()
     private val density get() = ctx.resources.displayMetrics.density
 
@@ -71,6 +74,11 @@ class EveryDeviceTest {
                         if (cut && !icon && !n.config.contains(SemanticsProperties.EditableText) && (s.length < 24 || '₹' in s && s.length < 40)) out += "cut off: '${s.take(40)}'" } }
                     if (n.config.contains(SemanticsProperties.Text) && shown.width > 2 && shown.height > 2) texts += n }
                 for (i in texts.indices) for (j in i + 1 until texts.size) { val a = texts[i].boundsInRoot; val b = texts[j].boundsInRoot; val o = a.intersect(b); if (o.width > 3 * density && o.height > 5 * density && words(texts[i]) != words(texts[j])) out += "text on text: '${words(texts[i]).take(24)}' and '${words(texts[j]).take(24)}'" }
+                // Two texts next to each other need a gap, or they read as one word. What counts is where the letters of each line begin and end.
+                // Only lines that can be seen: what has been scrolled behind a bar touches nothing.
+                val lines = texts.flatMap { n -> val l = ArrayList<TextLayoutResult>(); n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(l); l.firstOrNull()?.let { r -> (0 until r.lineCount).filter { r.getLineRight(it) > r.getLineLeft(it) }.map { i -> val s = r.layoutInput.text.text.substring(r.getLineStart(i), r.getLineEnd(i, visibleEnd = false)).trim('\n')
+                    Triple(n, s, Rect(n.positionInRoot.x + r.getLineLeft(i), n.positionInRoot.y + r.getLineTop(i), n.positionInRoot.x + r.getLineRight(i), n.positionInRoot.y + r.getLineBottom(i))) }.filter { (_, _, b) -> b.intersect(n.boundsInRoot).let { v -> v.width > b.width * 0.9f && v.height > b.height * 0.7f } } }.orEmpty() }
+                for ((n, a, p) in lines) for ((m, b, q) in lines) { val gap = q.left - p.right; if (n.id != m.id && gap > -3 * density && gap < 3 * density && !a.last().isWhitespace() && !b.first().isWhitespace() && min(p.bottom, q.bottom) - maxOf(p.top, q.top) > 5 * density) out += "no gap: '${a.takeLast(24)}' and '${b.take(24)}'" }
                 // A list has to show something: at least two rows' height.
                 val room = buildList { each(root) { n, _ -> if (n.config.contains(SemanticsProperties.VerticalScrollAxisRange)) add(n.boundsInRoot.height) } }.maxOrNull(); if (room != null && room / density < 96) out += "only ${(room / density).toInt()} dp to read"
             }
@@ -100,15 +108,17 @@ class EveryDeviceTest {
     private fun settle() { Thread.sleep(120); runCatching { ui.waitForIdle() }; val end = System.currentTimeMillis() + 3_000
         while (System.currentTimeMillis() < end && runCatching { ui.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false).any { r -> var busy = false; each(r) { n, _ -> n.config.getOrNull(SemanticsProperties.Text)?.forEach { if ("Building report" in it.text || "Loading" in it.text || "Rendering" in it.text) busy = true } }; busy } }.getOrDefault(false)) Thread.sleep(60) }
     private fun buttons() = ui.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false).flatMap { r -> buildList { each(r) { n, _ -> if (n.config.getOrNull(SemanticsActions.OnClick)?.action != null && !n.config.contains(SemanticsProperties.Disabled) && !n.config.contains(SemanticsActions.SetText)) add(n) } } }
+    /** The house with the longest names, and with `-e text 150` the app's own text size, on top of Android's. */
+    private fun house() = runBlocking { sample.settings(); prefs.setEase(textScale = args.getString("text")?.toInt() ?: 100); sample.build(); sample.addCosts(); sample.longNames() }
     private fun windows() = ui.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false).size
 
     @Test fun everyScreen_fitsThisDevice() {
         val device = args.getString("device"); assumeTrue("only when asked for", device != null); val range = args.getString("range") ?: "S002-S999"; val windows = args.getString("windows") ?: "no"; val open = windows != "no"; val list = java.io.File(inst.targetContext.filesDir, "windows.txt"); val known = if (windows == "known") list.readLines().groupBy({ it.substringBefore('\t') }, { it.substringAfter('\t') }) else emptyMap(); val seenNow = ArrayList<String>(); val found = sortedMapOf<String, MutableSet<String>>(); var looked = 0; var opened = 0; val missing = ArrayList<String>(); hilt.inject()
         val guard = object : Instrumentation.ActivityMonitor() { override fun onStartActivity(i: Intent) = if (i.component?.className == MainActivity::class.java.name) null else Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null) }; inst.addMonitor(guard)
         try {
-            runBlocking { sample.settings(); sample.build(); sample.addCosts(); sample.longNames() }; var written = sample.changes(); val routes = SampleHouse.ROUTES.filter { r -> range.split(',').any { r.simpleName!!.take(4) in it.substringBefore('-')..it.substringAfter('-') } }
+            house(); var written = sample.changes(); val routes = SampleHouse.ROUTES.filter { r -> range.split(',').any { r.simpleName!!.take(4) in it.substringBefore('-')..it.substringAfter('-') } }
             ActivityScenario.launch<MainActivity>(Intent(ctx, MainActivity::class.java)).use { scenario ->
-                for (r in routes) { val id = r.simpleName!!.take(4); fun show() { if (sample.changes() != written) runBlocking { sample.remove(); sample.settings(); sample.build(); sample.addCosts(); sample.longNames() }; scenario.openAnew(ui, r, sample.args(r), quick = !open); settle(); written = sample.changes() }
+                for (r in routes) { val id = r.simpleName!!.take(4); fun show() { if (sample.changes() != written) { runBlocking { sample.remove() }; house() }; scenario.openAnew(ui, r, sample.args(r), quick = !open); settle(); written = sample.changes() }
                     if (windows == "known" && id !in known) continue
                     show(); looked++; look(false).forEach { found.getOrPut(it) { sortedSetOf() } += id }
                     fun opened(name: String, before: Int) { if (windows() > before) { opened++; seenNow += "$id\t$name"; look(true).forEach { found.getOrPut(it) { sortedSetOf() } += "$id>${name.take(22)}" } } }
@@ -122,7 +132,7 @@ class EveryDeviceTest {
                             inst.runOnMainSync { b.config[SemanticsActions.OnClick].action!!() }; Thread.sleep(90); settle()
                             opened(name, before); show() } } }
             }
-        } finally { inst.removeMonitor(guard); runBlocking { sample.remove(); sample.settings() } }
+        } finally { inst.removeMonitor(guard); runBlocking { sample.remove(); sample.settings(); prefs.setEase(textScale = 100) } }
         if (windows == "yes" && seenNow.isNotEmpty()) list.writeText(((if (list.exists()) list.readLines() else emptyList()).filter { it.substringBefore('\t') !in seenNow.map { s -> s.substringBefore('\t') } } + seenNow).joinToString("\n"))
         val report = found.entries.joinToString("\n") { (k, v) -> "$k  [${v.joinToString()}]" }; java.io.File(inst.targetContext.filesDir, "device.txt").writeText("== $device: $looked screens, $opened windows, ${found.size} findings\n$report\n${if (missing.isEmpty()) "" else "not found again: ${missing.size}: ${missing.take(30).joinToString()}"}\n"); Log.i("BLDevice", "$device: $looked screens, ${found.size} findings")
         assertTrue("$device: $looked screens, $opened windows\n$report", found.isEmpty() && looked > 0)

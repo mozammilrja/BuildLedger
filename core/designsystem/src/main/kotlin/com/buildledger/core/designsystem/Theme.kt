@@ -10,6 +10,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.TextStyle
@@ -182,11 +183,39 @@ object BlTheme {
     val type: BlTypography @Composable get() = LocalBlTypography.current
 }
 
+/** How much larger or smaller all text is than Android's own setting says: by the user's choice in the app, and on a small phone. 0 outside of the theme. */
+val LocalTextScale = staticCompositionLocalOf { 0f }
+
+/** Together with what was set in Android text gets at most twice as large as designed: every page and window was checked up to there. */
+private const val DOUBLE = 2f
+internal fun Density.withText(scale: Float): Density = if (scale == 0f || scale == 1f) this else Density(density, (fontScale * scale).coerceAtMost(maxOf(DOUBLE, fontScale * minOf(scale, 1f))))
+
+/** For the content of a window of its own, a dialog or a sheet: it begins with Android's text size again, and gets that of the page here. */
+@Composable
+fun SameTextSize(content: @Composable () -> Unit) = CompositionLocalProvider(LocalDensity provides LocalDensity.current.withText(LocalTextScale.current), content = content)
+
+/**
+ * The designs are drawn for phones 390 dp wide. On a smaller phone (its narrower side counts, also when it lies on its side) text gets smaller with it: all text by half of
+ * what is missing in width, headings and amounts by nearly all of it, because they take the most room. At 320 dp 12 sp become 11, 28 sp become 23.
+ */
+internal object SmallPhone {
+    private const val DESIGN = 390f; private const val LEAST = 0.82f
+    fun part(widthDp: Int): Float = (widthDp / DESIGN).coerceIn(LEAST, 1f)
+    fun all(part: Float): Float = 1f - (1f - part) / 2
+    /** What a style of [sp] loses besides [all]: nothing up to 15 sp, from 24 sp on so much that it has the full [part]. */
+    fun large(part: Float, sp: Float): Float = 1f - (1f - part / all(part)) * ((sp - 15f) / 9f).coerceIn(0f, 1f)
+    fun BlTypography.on(part: Float): BlTypography { if (part == 1f) return this
+        fun TextStyle.s() = large(part, fontSize.value).let { copy(fontSize = fontSize * it, lineHeight = lineHeight * it) }
+        return copy(displayLg = displayLg.s(), displayLgMobile = displayLgMobile.s(), displayMd = displayMd.s(), displayMdMobile = displayMdMobile.s(), headlineLg = headlineLg.s(), headlineMd = headlineMd.s(), headlineSm = headlineSm.s(), bodyLg = bodyLg.s()) }
+}
+
 @Composable
 fun BuildLedgerTheme(darkTheme: Boolean = isSystemInDarkTheme(), dotMatrix: Boolean = true, highContrast: Boolean = false, textScale: Float = 1f, reduceMotion: Boolean = false, content: @Composable () -> Unit) {
     val c = (if (darkTheme) DarkBlColors else LightBlColors).let { if (highContrast) it.highContrast() else it }
     val density = LocalDensity.current
-    val base = BlTypography()
+    // A theme inside this one (a page in the light design) doesn't make its text smaller or larger a second time.
+    val outer = LocalTextScale.current; val part = SmallPhone.part(LocalConfiguration.current.smallestScreenWidthDp); val scale = if (outer > 0f) outer else textScale * SmallPhone.all(part)
+    val base = with(SmallPhone) { BlTypography().on(part) }
     val type = if (dotMatrix) base else base.copy(
         displayLg = base.displayLg.copy(fontFamily = BlFonts.sans, fontWeight = FontWeight.SemiBold),
         displayLgMobile = base.displayLgMobile.copy(fontFamily = BlFonts.sans, fontWeight = FontWeight.SemiBold),
@@ -208,8 +237,8 @@ fun BuildLedgerTheme(darkTheme: Boolean = isSystemInDarkTheme(), dotMatrix: Bool
         surfaceContainer = c.surface, surfaceContainerHigh = c.surface, surfaceContainerHighest = c.surfaceSecondary,
         surfaceContainerLow = c.backgroundSecondary, inverseSurface = c.selected, inverseOnSurface = c.onSelected, scrim = c.scrim,
     )
-    CompositionLocalProvider(LocalBlColors provides c, LocalBlTypography provides type, LocalDotMatrix provides dotMatrix, LocalReduceMotion provides reduceMotion,
-        LocalDensity provides if (textScale == 1f) density else Density(density.density, density.fontScale * textScale)) {
+    CompositionLocalProvider(LocalBlColors provides c, LocalBlTypography provides type, LocalDotMatrix provides dotMatrix, LocalReduceMotion provides reduceMotion, LocalTextScale provides scale,
+        LocalDensity provides if (outer > 0f) density else density.withText(scale)) {
         MaterialTheme(
             colorScheme = scheme,
             typography = MaterialTheme.typography.copy(

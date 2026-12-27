@@ -294,7 +294,7 @@ fun ContractorAssignmentsScreen(nav: NavController, contractorId: Long, vm: Work
         items(accounts, key = { it.first.id }) { (a, sum) ->
             BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S031WorkOverview(a.id)) }, padding = PaddingValues(BlSpace.md), verticalSpacing = BlSpace.sm) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText(a.label(), BlTheme.type.titleMd, maxLines = 2)
                         BlText(s.basisText(a, sum), BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 2)
                     }
@@ -302,7 +302,7 @@ fun ContractorAssignmentsScreen(nav: NavController, contractorId: Long, vm: Work
                 }
                 BlProgressBar(a.progressPercent / 100f, height = 6.dp)
                 Row {
-                    BlText("Total: ${sum.totalCost.inr()}", BlTheme.type.monoSm, Modifier.weight(1f), color = c.onSurfaceSecondary)
+                    BlText("Total: ${sum.totalCost.inr()}", BlTheme.type.monoSm, Modifier.weight(1f).padding(end = BlSpace.sm), color = c.onSurfaceSecondary)
                     BlText(if (sum.overpayment.isPositive) "Overpaid: ${sum.overpayment.inr()}" else "Due: ${sum.outstanding.inr()}", BlTheme.type.monoSm, color = sum.statusColor())
                 }
             }

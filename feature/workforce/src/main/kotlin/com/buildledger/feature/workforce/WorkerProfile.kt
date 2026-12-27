@@ -109,7 +109,7 @@ fun WorkerProfileScreen(nav: NavController, workerId: Long, vm: WorkforceViewMod
             tone = BadgeTone.NEUTRAL, icon = "person_off", onClick = { nav.navigate(S055WorkerDeactivateDialog(workerId)) })
         BlCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
+                Column(Modifier.weight(1f).padding(end = BlSpace.sm), verticalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
                     BlOverline("Current daily wage")
                     BlText(rate?.let { Money(it.dailyRatePaise).inr() } ?: "Not set", BlTheme.type.displayLgMobile)
                 }

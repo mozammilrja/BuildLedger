@@ -248,7 +248,7 @@ internal fun HeroCard(
     val c = BlTheme.colors
     BlCard(modifier.fillMaxWidth(), borderColor = borderColor, verticalSpacing = BlSpace.xs) {
         Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
+            Column(Modifier.weight(1f).padding(end = BlSpace.sm), verticalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
                 BlOverline(label)
                 BlText(value, BlTheme.type.displayLgMobile, maxLines = 1)
             }

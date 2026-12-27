@@ -132,7 +132,7 @@ fun RetentionScreen(nav: NavController, vm: RetentionViewModel = hiltViewModel()
             val open = openId == row.holdback.id
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), onClick = { openId = if (open) null else row.holdback.id }) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText(row.account?.let { "Account ${it.code} — ${it.name}" } ?: "Account", BlTheme.type.titleMd)
                         BlText(row.holdback.reason, BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                     }

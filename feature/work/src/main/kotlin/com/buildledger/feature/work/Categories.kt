@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -333,7 +334,7 @@ fun WorkByCategoryScreen(nav: NavController, vm: WorkCategoriesViewModel = hiltV
                     BlIcon(icon(k.category), size = 20.dp, tint = c.onSurfaceSecondary); BlText(k.category.name, BlTheme.type.titleMd, Modifier.weight(1f)); BlText(stringResource(R.string.cat_percent, k.share.percent), BlTheme.type.monoMd, color = if (k.share.percent == 100) c.success else c.onSurface)
                 }
                 BlProgressBar(k.share.percent / 100f, color = if (k.share.percent == 100) c.success else c.primary)
-                Row(Modifier.fillMaxWidth()) { listOf(k.share.named(true) to k.share.labour.wages, k.share.named(false) to k.share.mistri.wages, stringResource(R.string.cat_material) to k.share.materials).forEach { (l, m) -> Column(Modifier.weight(1f)) { BlOverline(l); BlText(m.inr(), BlTheme.type.monoSm, maxLines = 1) } } }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) { listOf(k.share.named(true) to k.share.labour.wages, k.share.named(false) to k.share.mistri.wages, stringResource(R.string.cat_material) to k.share.materials).forEach { (l, m) -> Column(Modifier.weight(1f)) { BlOverline(l); BlText(m.inr(), BlTheme.type.monoSm, maxLines = 1) } } }
                 if (k.share.agreed.isPositive) BlText(stringResource(R.string.cat_line_agreed, k.share.agreed.inr()), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                 val cost = stringResource(if (k.share.percent == 100) R.string.cat_final else R.string.cat_cost)
                 BlText(if (k.share.due.isPositive) stringResource(R.string.cat_line_due, cost, k.share.total.inr(), k.share.due.inr()) else stringResource(R.string.cat_line, cost, k.share.total.inr()), BlTheme.type.bodyMd)
@@ -417,7 +418,7 @@ fun WorkCategoryScreen(nav: NavController, categoryId: Long, vm: WorkCategoriesV
         if (k.materials.isNotEmpty()) item(key = "materials") { BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
             BlText(stringResource(R.string.cat_used), BlTheme.type.titleSm, color = c.onSurfaceSecondary)
             k.materials.forEach { m -> Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).blClickable { entries = m.materialId }, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { BlText(m.material?.name.orEmpty(), BlTheme.type.titleSm); val unit = m.material?.unit.orEmpty(); val rate = m.avgRatePaise?.let { Money(it.setScale(0, RoundingMode.HALF_UP).longValueExact()).inr() }
+                Column(Modifier.weight(1f).padding(end = BlSpace.sm)) { BlText(m.material?.name.orEmpty(), BlTheme.type.titleSm); val unit = m.material?.unit.orEmpty(); val rate = m.avgRatePaise?.let { Money(it.setScale(0, RoundingMode.HALF_UP).longValueExact()).inr() }
                     BlText(if (rate == null) stringResource(R.string.cat_used_line_plain, IndianFormat.quantity(m.quantity), unit) else stringResource(R.string.cat_used_line, IndianFormat.quantity(m.quantity), unit, rate), BlTheme.type.bodySm, color = c.onSurfaceSecondary) }
                 BlText(m.value?.inr() ?: stringResource(R.string.cat_no_value), BlTheme.type.monoSm, color = if (m.value == null) c.warning else c.onSurface)
             } }
@@ -426,14 +427,14 @@ fun WorkCategoryScreen(nav: NavController, categoryId: Long, vm: WorkCategoriesV
         item(key = "other") { BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
             BlText(stringResource(R.string.cat_other), BlTheme.type.titleSm, color = c.onSurfaceSecondary)
             k.expenses.forEach { x -> Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).blClickable { nav.navigate(S094ExpenseDetail(x.id)) }, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { BlText(x.title, BlTheme.type.titleSm); BlText(listOf(x.category.label, IndianFormat.date(x.epochDay)).joinToString(" · "), BlTheme.type.bodySm, color = c.onSurfaceSecondary) }; BlText(Money(x.amountPaise).inr(), BlTheme.type.monoSm) } }
+                Column(Modifier.weight(1f).padding(end = BlSpace.sm)) { BlText(x.title, BlTheme.type.titleSm); BlText(listOf(x.category.label, IndianFormat.date(x.epochDay)).joinToString(" · "), BlTheme.type.bodySm, color = c.onSurfaceSecondary) }; BlText(Money(x.amountPaise).inr(), BlTheme.type.monoSm) } }
             if (k.expenses.isEmpty()) BlText(stringResource(R.string.cat_other_hint), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
             if (open.isNotEmpty()) BlButton(stringResource(R.string.cat_other_add), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY, icon = "add") { press(Doing.OTHER) }
         } }
         if (k.materials.isNotEmpty()) item(key = "note") { BlInfoNote(stringResource(R.string.cat_material_note), icon = "info") }
         item(key = "works") { BlOverline(stringResource(R.string.cat_works)) }
         items(k.works, key = { "w${it.account.id}" }) { x -> BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S031WorkOverview(x.account.id)) }, padding = PaddingValues(BlSpace.md), verticalSpacing = 2.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) { BlText(x.account.title(), BlTheme.type.titleSm, Modifier.weight(1f)); BlText(stringResource(R.string.cat_percent, x.share.percent), BlTheme.type.monoSm) }
+            Row(verticalAlignment = Alignment.CenterVertically) { BlText(x.account.title(), BlTheme.type.titleSm, Modifier.weight(1f).padding(end = BlSpace.sm)); BlText(stringResource(R.string.cat_percent, x.share.percent), BlTheme.type.monoSm) }
             BlText(listOf(x.share.named(true) to x.share.labour.wages, x.share.named(false) to x.share.mistri.wages, stringResource(R.string.cat_material) to x.share.materials).joinToString(" · ") { (n, m) -> "$n ${m.inr()}" }, BlTheme.type.bodySm, color = c.onSurfaceSecondary)
         } }
     }
@@ -461,7 +462,7 @@ private fun People(category: Long, works: List<CategoryWork>, nav: NavController
     (if (everybody) all else all.take(FEW)).forEach { (a, p) -> val days = p.there.days + p.there.contractDays
         val much = when { p.hours.signum() > 0 -> stringResource(R.string.cat_days_hours, p.worker.kind.label, IndianFormat.quantity(days), IndianFormat.quantity(p.hours)); days.signum() == 0 -> stringResource(R.string.cat_people_new, p.worker.kind.label); days.compareTo(BigDecimal.ONE) == 0 -> stringResource(R.string.cat_day, p.worker.kind.label); else -> stringResource(R.string.cat_days, p.worker.kind.label, IndianFormat.quantity(days)) }
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).blClickable { nav.navigate(S293WorkerAccount(p.worker.id, a.id)) }, verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { BlText(p.worker.name, BlTheme.type.titleSm); BlText(listOfNotNull(much, p.rate?.let { r -> if (p.worker.wageBasis == WageBasis.HOURLY && r.hourlyRatePaise > 0) stringResource(R.string.cat_people_hour, Money(r.hourlyRatePaise).inr()) else stringResource(R.string.cat_people_rate, Money(r.dailyRatePaise).inr()) }, a.name.takeIf { works.size > 1 }).joinToString(" · "), BlTheme.type.bodySm, color = c.onSurfaceSecondary) }
+            Column(Modifier.weight(1f).padding(end = BlSpace.sm)) { BlText(p.worker.name, BlTheme.type.titleSm); BlText(listOfNotNull(much, p.rate?.let { r -> if (p.worker.wageBasis == WageBasis.HOURLY && r.hourlyRatePaise > 0) stringResource(R.string.cat_people_hour, Money(r.hourlyRatePaise).inr()) else stringResource(R.string.cat_people_rate, Money(r.dailyRatePaise).inr()) }, a.name.takeIf { works.size > 1 }).joinToString(" · "), BlTheme.type.bodySm, color = c.onSurfaceSecondary) }
             if (!a.byDay) BlText(stringResource(R.string.cat_in_price), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
             else if (p.there.due.isPositive) BlText(stringResource(R.string.cat_people_due, p.there.due.inr()), BlTheme.type.monoSm)
             else if (p.there.paidOver.isPositive) BlText(stringResource(R.string.cat_people_ahead, p.there.paidOver.inr()), BlTheme.type.monoSm, color = c.warning)
@@ -484,7 +485,7 @@ private fun UsedSheet(line: MaterialLine, works: List<CategoryWork>, billOf: Map
             val bill = billOf[m.purchaseItemId]; val back = m.type == StockMovementType.IN_RETURN_FROM_SITE; val much = "${if (back) "−" else ""}${IndianFormat.quantity(m.quantity)} $unit"
             if (bill != null) BlNavRow(stringResource(R.string.cat_entry_bought), icon = "receipt_long", subtitle = IndianFormat.date(m.epochDay), value = much) { onDismiss(); nav.navigate(S299Purchase(bill)) }
             else Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { BlText(stringResource(if (back) R.string.cat_entry_back else R.string.cat_entry_store), BlTheme.type.titleSm); BlText(listOf(IndianFormat.date(m.epochDay), m.notes).filter { it.isNotBlank() }.joinToString(" · "), BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary) }
+                Column(Modifier.weight(1f).padding(end = BlSpace.sm)) { BlText(stringResource(if (back) R.string.cat_entry_back else R.string.cat_entry_store), BlTheme.type.titleSm); BlText(listOf(IndianFormat.date(m.epochDay), m.notes).filter { it.isNotBlank() }.joinToString(" · "), BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary) }
                 BlText(much, BlTheme.type.monoSm) } }
         if ((w.materials.firstOrNull { it.materialId == line.materialId }?.quantity?.signum() ?: 0) > 0) BlButton(stringResource(R.string.cat_put_back), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY, icon = "undo") { onBack(w.account.id) }
     }

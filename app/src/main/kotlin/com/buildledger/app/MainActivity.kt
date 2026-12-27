@@ -1,6 +1,7 @@
 package com.buildledger.app
 
 import android.content.Intent
+import com.buildledger.core.designsystem.SameTextSize
 import com.buildledger.feature.settings.restartApp
 import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.backup.RestoreJournal
@@ -153,7 +154,7 @@ class MainActivity : FragmentActivity() {
                         ) {
                             val lockView = LocalView.current
                             DisposableEffect(lockView) { shield.setLockWindow(lockView.rootView); onDispose { } }
-                            LockScreen(activity = this@MainActivity, biometric = p.biometricEnabled, onUnlock = vm::unlock, verifyPin = vm::verifyPin)
+                            SameTextSize { LockScreen(activity = this@MainActivity, biometric = p.biometricEnabled, onUnlock = vm::unlock, verifyPin = vm::verifyPin) }
                         }
                     }
                 }

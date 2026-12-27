@@ -461,7 +461,7 @@ fun NumberFormatScreen(nav: NavController) = BlScreen("Numbering & currency", su
     listOf("Currency Symbol" to "₹ (INR)", "Grouping" to "2,81,835 (Lakhs)", "Date Format" to "DD/MM/YYYY").forEach { (k, v) ->
         BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = BlSpace.md, vertical = BlSpace.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BlText(k, BlTheme.type.bodyLg, Modifier.weight(1f))
+                BlText(k, BlTheme.type.bodyLg, Modifier.weight(1f).padding(end = BlSpace.sm))
                 BlText(v, BlTheme.type.monoMd)
             }
         }

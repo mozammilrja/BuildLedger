@@ -488,7 +488,7 @@ fun ParseTextScreen(nav: NavController, vm: ImportViewModel = hiltViewModel()) {
                     is ParsedEntry.Unrecognised -> "Not understood"
                 }
                 Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText(what, BlTheme.type.bodyMd, color = if (skip != null) c.onSurfaceMuted else c.onSurface)
                         BlText("Line ${e.lineNumber}: ${e.line.take(80)}", BlTheme.type.monoSm, color = c.onSurfaceSecondary)
                         skip?.let { BlText("Skipped: $it", BlTheme.type.bodySm, color = c.warning) }

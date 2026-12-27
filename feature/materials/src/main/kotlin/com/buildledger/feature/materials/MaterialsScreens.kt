@@ -362,7 +362,7 @@ fun MaterialAuditScreen(nav: NavController, vm: MaterialsViewModel = hiltViewMod
             val used = st.consumed + st.damaged
             val variance = th?.let { MaterialAudit.variancePercent(it.first, used) }
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), verticalSpacing = 2.dp) {
-                Row { BlText(m.name, BlTheme.type.titleMd, Modifier.weight(1f))
+                Row { BlText(m.name, BlTheme.type.titleMd, Modifier.weight(1f).padding(end = BlSpace.sm))
                     variance?.let { BlText("${if (it.signum() > 0) "+" else ""}${it.toPlainString()}% variance", BlTheme.type.monoSm,
                         color = when { it > BigDecimal(5) -> c.warning; it.signum() < 0 -> c.success; else -> c.onSurface }) } }
                 BlText(if (th == null) "No saved calculation estimates ${m.name} • Used: ${q(used)} ${m.unit} • Bought: ${q(st.received)} ${m.unit}"

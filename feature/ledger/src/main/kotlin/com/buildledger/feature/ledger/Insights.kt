@@ -117,7 +117,7 @@ fun PaymentMethodsScreen(nav: NavController, vm: LedgerViewModel = hiltViewModel
         shares.forEachIndexed { i, m ->
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), verticalSpacing = BlSpace.sm) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText(m.mode.longLabel(), BlTheme.type.titleSm)
                         BlText("${m.count} entr${if (m.count == 1) "y" else "ies"} · ${percentOf(m.amount, total)}%", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                     }
@@ -153,7 +153,7 @@ fun CashFlowScreen(nav: NavController, vm: LedgerViewModel = hiltViewModel()) {
             val open = expanded == m.month.toString()
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), onClick = { expanded = if (open) "" else m.month.toString() }) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText(m.month.format(MONTH_LONG), BlTheme.type.titleMd)
                         BlText("${m.count} payment${if (m.count == 1) "" else "s"} • ${m.topAccounts.joinToString(" & ")}", BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 1)
                     }
@@ -161,7 +161,7 @@ fun CashFlowScreen(nav: NavController, vm: LedgerViewModel = hiltViewModel()) {
                 }
                 if (open) m.payments.forEach { p ->
                     Row(Modifier.fillMaxWidth().padding(top = BlSpace.xs), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                             BlText("${s.accountShort(p)} — ${s.payee(p).ifBlank { s.accountLabel(p) }}", BlTheme.type.bodyMd, maxLines = 1)
                             BlText("${IndianFormat.date(p.epochDay)} • ${p.mode.label} • ${p.type.label}", BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)
                         }
@@ -220,7 +220,7 @@ fun BudgetVsActualScreen(nav: NavController, vm: BudgetViewModel = hiltViewModel
             val cat = s.categories.firstOrNull { it.id == l.categoryId }
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), verticalSpacing = BlSpace.sm, onClick = { editingId = l.categoryId }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText(l.label, BlTheme.type.titleSm)
                         BlText(if (l.budget.isPositive) "${l.actual.inr()} of ${l.budget.inr()}" else "${l.actual.inr()} · no budget set", BlTheme.type.monoSm, color = c.onSurfaceSecondary)
                     }

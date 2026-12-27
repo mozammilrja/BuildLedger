@@ -170,7 +170,7 @@ fun ProjectOverviewScreen(nav: NavController, vm: ProjectDetailViewModel = hiltV
                 LinkText("Full breakdown") { nav.navigate(S015ProjectFinancialSummary(p.id)) }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                BlText(sum.totalCost.inr(), BlTheme.type.displayLgMobile, Modifier.weight(1f), maxLines = 1)
+                BlText(sum.totalCost.inr(), BlTheme.type.displayLgMobile, Modifier.weight(1f).padding(end = BlSpace.sm), maxLines = 1)
                 if (sum.budget.isPositive) BlText("${sum.budgetUsedPercent}% of ${sum.budget.inr()}", BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 1)
             }
             if (sum.budget.isPositive) BlProgressBar(sum.budgetUsedPercent / 100f, color = if (sum.totalCost > sum.budget) c.warning else c.primary)
@@ -229,7 +229,7 @@ fun ProjectFinancialSummaryScreen(nav: NavController, vm: ProjectDetailViewModel
             BlKeyValue("Total recorded payments", sum.totalPaid.inr())
             BlDivider()
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BlText("Outstanding dues", BlTheme.type.titleSm, Modifier.weight(1f))
+                BlText("Outstanding dues", BlTheme.type.titleSm, Modifier.weight(1f).padding(end = BlSpace.sm))
                 BlText(sum.grossDues.inr(), BlTheme.type.displayMdMobile)
             }
             if (sum.unverifiedOverpayment.isPositive) BlKeyValue(
@@ -286,7 +286,7 @@ fun ProjectTimelineScreen(nav: NavController, vm: ProjectDetailViewModel = hiltV
         val short = DateTimeFormatter.ofPattern("dd/MM/yy")
         BlCard(Modifier.fillMaxWidth(), onClick = { vm.openStages { nav.navigate(S197StageProgressTracker) } }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                     BlOverline("Overall progress")
                     BlText("${s.overall}%", BlTheme.type.displayLgMobile)
                 }

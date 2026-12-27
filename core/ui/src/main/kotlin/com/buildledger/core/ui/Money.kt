@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
@@ -70,12 +71,12 @@ fun FinancialSummaryCard(summary: ProjectSummary, accountCount: Int, modifier: M
     val c = BlTheme.colors
     BlCard(modifier.fillMaxWidth(), onClick = onClick) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            BlOverline("Total recorded cost", Modifier.weight(1f))
+            BlOverline("Total recorded cost", Modifier.weight(1f).padding(end = BlSpace.sm))
             BlBadge("$accountCount Account${if (accountCount == 1) "" else "s"}")
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
-            BlText(summary.totalCost.inr(), BlTheme.type.displayLgMobile, maxLines = 1)
-            if (summary.budget.isPositive) BlText("Budget: ${summary.budget.inr()}", BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 1)
+            BlText(summary.totalCost.inr(), BlTheme.type.displayLgMobile, Modifier.padding(end = BlSpace.sm), maxLines = 1)
+            if (summary.budget.isPositive) BlText("Budget: ${summary.budget.inr()}", BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 1, textAlign = TextAlign.End)
         }
         if (summary.budget.isPositive) BlProgressBar(summary.budgetUsedPercent / 100f, color = if (summary.totalCost > summary.budget) c.warning else c.primary)
         BlDivider()
@@ -89,7 +90,7 @@ fun FinancialSummaryCard(summary: ProjectSummary, accountCount: Int, modifier: M
 
 @Composable
 fun SummaryCell(label: String, value: String, modifier: Modifier = Modifier, color: Color = BlTheme.colors.onSurface) {
-    Column(modifier.padding(end = 4.dp)) {
+    Column(modifier.padding(end = BlSpace.sm)) {
         BlText(label, BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary, maxLines = 1)
         BlText(value, BlTheme.type.headlineSm.copy(fontFeatureSettings = "tnum"), color = color, maxLines = 1)
     }
@@ -101,7 +102,7 @@ fun AccountBalanceCard(summary: AccountSummary, title: String, modifier: Modifie
     val c = BlTheme.colors
     BlCard(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            BlOverline(title, Modifier.weight(1f))
+            BlOverline(title, Modifier.weight(1f).padding(end = BlSpace.sm))
             if (badge != null) BlBadge(badge) else BalanceBadge(summary)
         }
         BlText(summary.totalCost.inr(), BlTheme.type.displayLgMobile)

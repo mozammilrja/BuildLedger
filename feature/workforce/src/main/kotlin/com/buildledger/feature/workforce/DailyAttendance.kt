@@ -214,7 +214,7 @@ fun DailyAttendanceScreen(nav: NavController, entry: NavBackStackEntry, vm: Dail
         items(s.rows, key = { it.worker.id }) { r ->
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md)) {
                 Row(Modifier.fillMaxWidth().blClickable(enabled = r.entry != null) { r.entry?.let { nav.navigate(S065EditAttendanceEntry(it.id)) } }, verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText(r.worker.name, BlTheme.type.titleMd)
                         BlText(listOfNotNull(r.worker.kind.label, r.rate?.let { "${Money(it.dailyRatePaise).inr()}/day" } ?: "No rate", r.account?.let { "Account ${it.code}" }).joinToString(" • "),
                             BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)

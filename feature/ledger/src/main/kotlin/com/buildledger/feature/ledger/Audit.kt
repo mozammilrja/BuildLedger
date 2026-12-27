@@ -94,7 +94,7 @@ fun UnverifiedAuditScreen(nav: NavController, vm: LedgerViewModel = hiltViewMode
             items(closed, key = { "c${it.id}" }) { i ->
                 BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), verticalSpacing = 2.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        BlText("${i.type.label} · ${accountName(s, i)}", BlTheme.type.titleSm, Modifier.weight(1f), maxLines = 1)
+                        BlText("${i.type.label} · ${accountName(s, i)}", BlTheme.type.titleSm, Modifier.weight(1f).padding(end = BlSpace.sm), maxLines = 1)
                         BlBadge(i.status.label, tone = if (i.status == ReconciliationStatus.VERIFIED) BadgeTone.SUCCESS else BadgeTone.NEUTRAL)
                     }
                     BlText(listOfNotNull(i.resolvedAt?.let { IndianFormat.date(epochDayOf(it)) }, i.resolutionNote.ifBlank { null }).joinToString(" • "),
@@ -135,7 +135,7 @@ private fun IssueCard(i: ReconciliationIssueEntity, s: LedgerSnapshot, nav: NavC
     val related = ids(i).mapNotNull(s::payment)
     BlCard(Modifier.fillMaxWidth(), borderColor = c.warning, padding = PaddingValues(BlSpace.md)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                 BlText(i.type.label, BlTheme.type.titleSm)
                 BlText("${accountName(s, i)} · found ${IndianFormat.date(epochDayOf(i.detectedAt))}", BlTheme.type.monoSm, color = c.onSurfaceSecondary,
                     modifier = Modifier.blClickable { i.workAccountId?.let { nav.navigate(S082AccountLedgerDetail(it)) } })
@@ -164,7 +164,7 @@ private fun CandidateCard(p: PaymentEntity, number: Int?, s: LedgerSnapshot, nav
     val deleted = p.deletedAt != null
     val content: @Composable () -> Unit = {
         Row(Modifier.heightIn(min = 48.dp).blClickable { nav.navigate(S075PaymentDetail(p.id)) }, verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                 BlText(if (number != null) "Duplicate Candidate #$number" else "${s.accountShort(p)} — ${s.payee(p).ifBlank { s.accountLabel(p) }}", BlTheme.type.titleSm, maxLines = 1)
                 BlText(listOf(IndianFormat.date(p.epochDay), p.mode.label, s.accountShort(p), p.verification.label.takeIf { p.verification != VerificationStatus.VERIFIED })
                     .filterNotNull().joinToString(" • "), BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)

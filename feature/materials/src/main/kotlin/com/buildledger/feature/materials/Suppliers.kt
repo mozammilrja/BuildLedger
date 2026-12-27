@@ -3,6 +3,7 @@ package com.buildledger.feature.materials
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -206,11 +207,11 @@ fun RateComparisonScreen(nav: NavController, vm: MaterialsViewModel = hiltViewMo
             val lowest = quotes.first().first.second == rate
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), borderColor = if (lowest && quotes.size > 1) c.success else c.border) {
                 Row {
-                    BlText(s.supplier(sid)?.name ?: "Supplier", BlTheme.type.titleMd, Modifier.weight(1f))
+                    BlText(s.supplier(sid)?.name ?: "Supplier", BlTheme.type.titleMd, Modifier.weight(1f).padding(end = BlSpace.sm))
                     BlText("${rate.inr()} / ${IndianFormat.perUnit(m?.unit.orEmpty())}", BlTheme.type.monoMd)
                 }
                 Row {
-                    BlText("Last ${IndianFormat.date(day)} • $count bill${if (count == 1) "" else "s"}", BlTheme.type.bodySm, Modifier.weight(1f), color = c.onSurfaceSecondary)
+                    BlText("Last ${IndianFormat.date(day)} • $count bill${if (count == 1) "" else "s"}", BlTheme.type.bodySm, Modifier.weight(1f).padding(end = BlSpace.sm), color = c.onSurfaceSecondary)
                     if (lowest && quotes.size > 1) BlBadge("Lowest", tone = BadgeTone.SUCCESS)
                 }
             }

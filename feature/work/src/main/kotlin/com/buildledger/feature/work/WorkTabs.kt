@@ -127,7 +127,7 @@ fun WorkAttendanceTabScreen(nav: NavController, vm: AccountViewModel = hiltViewM
                     Row {
                         row.forEach { (kind, w) ->
                             val rates = s.inputs.attendance.filter { !it.includedInContract && it.kind == kind }.map { it.dailyRate }.distinct()
-                            Column(Modifier.weight(1f)) {
+                            Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                                 BlText("${kind.label} (${IndianFormat.quantity(w.days)}${rates.singleOrNull()?.let { r -> " × ${r.inr()}" } ?: " d"})", BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 1)
                                 BlText(w.amount.inr(), BlTheme.type.displayMdMobile, maxLines = 1)
                             }
@@ -148,7 +148,7 @@ fun WorkAttendanceTabScreen(nav: NavController, vm: AccountViewModel = hiltViewM
             BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S056DailyAttendanceSheet(d.epochDay)) }, padding = PaddingValues(BlSpace.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BlText("${IndianFormat.date(d.epochDay)} · ${d.byKind.entries.sortedWith(compareBy(WorkerKind.ORDER) { it.key }).joinToString(" + ") { "${IndianFormat.quantity(it.value)} ${it.key.label}" }}",
-                        BlTheme.type.monoSm, Modifier.weight(1f), maxLines = 2)
+                        BlTheme.type.monoSm, Modifier.weight(1f).padding(end = BlSpace.sm), maxLines = 2)
                     BlText(if (d.inContract) "In contract" else d.wage.inr(), BlTheme.type.monoSm, color = if (d.inContract) c.onSurfaceSecondary else c.onSurface)
                 }
             }
@@ -192,7 +192,7 @@ fun WorkMeasurementsTabScreen(nav: NavController, vm: AccountViewModel = hiltVie
             val qty = MeasurementMath.total(secs.map(FinanceRepository::section))
             BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S108MeasurementDetail(m.id)) }, padding = PaddingValues(BlSpace.md), verticalSpacing = BlSpace.xs) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText(m.title, BlTheme.type.titleSm, maxLines = 1)
                         BlText(if (secs.size == 1) dimText(secs[0]) else "${secs.size} lines · ${IndianFormat.date(m.epochDay)}", BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)
                     }
@@ -268,7 +268,7 @@ fun WorkMaterialsTabScreen(nav: NavController, vm: AccountViewModel = hiltViewMo
             val unit = l.material?.unit.orEmpty()
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText(l.material?.name ?: "Removed material", BlTheme.type.titleSm, maxLines = 1)
                         BlText("${IndianFormat.quantity(l.quantity)} $unit" + (l.avgRatePaise?.let { " × ${Money(it.setScale(0, RoundingMode.HALF_UP).longValueExact()).inr()}/${IndianFormat.perUnit(unit)}" } ?: ""),
                             BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)
@@ -326,8 +326,8 @@ fun WorkPaymentsTabScreen(nav: NavController, vm: AccountViewModel = hiltViewMod
         item {
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.lg)) {
                 Row {
-                    Column(Modifier.weight(1f)) { BlOverline("Total"); BlText(sum.totalCost.inr(), BlTheme.type.monoSm) }
-                    Column(Modifier.weight(1f)) { BlOverline("Paid"); BlText(sum.totalPaid.inr(), BlTheme.type.monoSm, color = c.success) }
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) { BlOverline("Total"); BlText(sum.totalCost.inr(), BlTheme.type.monoSm) }
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) { BlOverline("Paid"); BlText(sum.totalPaid.inr(), BlTheme.type.monoSm, color = c.success) }
                     Column(Modifier.weight(1f)) {
                         when (sum.status) {
                             BalanceStatus.OVERPAID_PENDING -> { BlOverline("Overpaid", color = c.warning); BlText(sum.overpayment.inr(), BlTheme.type.monoSm, color = c.warning) }
@@ -354,7 +354,7 @@ private fun PaymentRow(p: PaymentEntity, reversed: Boolean, onClick: () -> Unit)
     val inactive = p.deletedAt != null || reversed
     BlCard(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(BlSpace.md)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                 BlText(title, BlTheme.type.titleSm, maxLines = 1, color = if (inactive) c.onSurfaceSecondary else c.onSurface)
                 BlText("${IndianFormat.date(p.epochDay)} • ${p.mode.label}", BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)
             }
@@ -390,7 +390,7 @@ fun WorkProgressTabScreen(nav: NavController, vm: AccountViewModel = hiltViewMod
         item {
             BlCard(Modifier.fillMaxWidth(), onClick = { completion = true }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BlOverline("Completion", Modifier.weight(1f))
+                    BlOverline("Completion", Modifier.weight(1f).padding(end = BlSpace.sm))
                     BlText("$pct%", BlTheme.type.displayLgMobile)
                 }
                 BlProgressBar(pct / 100f, color = if (pct >= 100) c.success else c.primary)

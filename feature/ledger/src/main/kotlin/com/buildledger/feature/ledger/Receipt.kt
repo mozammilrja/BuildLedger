@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -162,7 +163,7 @@ fun PaymentReceiptScreen(nav: NavController, vm: ReceiptViewModel = hiltViewMode
         Spacer(Modifier.weight(1f))
         BlCard(Modifier.fillMaxWidth(), radius = BlRadius.lg, padding = androidx.compose.foundation.layout.PaddingValues(BlSpace.xl), verticalSpacing = BlSpace.md) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                BlText(v.heading.uppercase(), BlTheme.type.monoSm, Modifier.weight(1f), maxLines = 1)
+                BlText(v.heading.uppercase(), BlTheme.type.monoSm, Modifier.weight(1f).padding(end = BlSpace.sm), maxLines = 1)
                 BlText(v.date, BlTheme.type.monoSm)
             }
             BlDivider()
@@ -174,7 +175,7 @@ fun PaymentReceiptScreen(nav: NavController, vm: ReceiptViewModel = hiltViewMode
                 BlText("AMOUNT", BlTheme.type.titleMd)
                 BlText(v.amount, BlTheme.type.titleMd)
             }
-            v.left?.let { (label, amount) -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { BlText(label.uppercase(), BlTheme.type.monoSm, Modifier.weight(1f)); BlText(amount, BlTheme.type.monoSm) } }
+            v.left?.let { (label, amount) -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { BlText(label.uppercase(), BlTheme.type.monoSm, Modifier.weight(1f).padding(end = BlSpace.sm)); BlText(amount, BlTheme.type.monoSm) } }
         }
         Spacer(Modifier.weight(1f))
     }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -217,7 +218,7 @@ fun TransactionRow(p: PaymentEntity, s: LedgerSnapshot, onClick: () -> Unit) {
     val title = "${s.accountShort(p)} — ${s.payee(p).ifBlank { s.accountLabel(p) }}"
     BlCard(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(BlSpace.md)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                 BlText(title, BlTheme.type.titleSm, maxLines = 1, color = if (inactive) c.onSurfaceSecondary else c.onSurface)
                 BlText((listOf(IndianFormat.date(p.epochDay), p.mode.label) + flags).joinToString(" • "), BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)
             }

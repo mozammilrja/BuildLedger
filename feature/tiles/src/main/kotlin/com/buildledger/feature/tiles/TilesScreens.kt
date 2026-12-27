@@ -245,7 +245,7 @@ fun TilesHubScreen(nav: NavController, vm: TilesViewModel = hiltViewModel()) {
             BlOverline("Tiling estimate (${s.rows.size} room entr${if (s.rows.size == 1) "y" else "ies"})")
             Row(verticalAlignment = Alignment.Bottom) {
                 BlText(IndianFormat.quantity(s.totalArea), BlTheme.type.displayLgMobile); Spacer(Modifier.width(BlSpace.sm))
-                BlText("sq ft", BlTheme.type.bodyMd, color = c.onSurfaceSecondary, modifier = Modifier.weight(1f))
+                BlText("sq ft", BlTheme.type.bodyMd, color = c.onSurfaceSecondary, modifier = Modifier.weight(1f).padding(end = BlSpace.sm))
                 BlText((s.estTileCost + s.estLabour).inr(), BlTheme.type.monoMd)
             }
             BlText("${s.totalBoxes} Boxes • tiles ${s.estTileCost.inr()} + labour ${s.estLabour.inr()} (estimates)", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
@@ -364,7 +364,7 @@ fun TileScheduleScreen(nav: NavController, vm: TilesViewModel = hiltViewModel())
         items(rows, key = { it.entry.id }) { r ->
             BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S172AddTileRoomEntry(r.entry.id)) }, padding = PaddingValues(BlSpace.md), verticalSpacing = 4.dp) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText("${r.entry.roomName} — ${r.entry.surface.label}", BlTheme.type.titleMd)
                         BlText("${r.tile?.let { "${it.name} • " } ?: ""}${r.entry.boxes} boxes • ${r.entry.wastagePercent.stripTrailingZeros().toPlainString()}% wastage", BlTheme.type.monoSm, color = c.onSurfaceSecondary)
                     }
@@ -527,7 +527,7 @@ fun StandardTileSizesScreen(nav: NavController) {
     BlListScreen("Tile size presets", subtitle = "Coverage per box", onBack = { nav.popBackStack() }) {
         items(TileReference.sizes, key = { it.key }) { t ->
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), verticalSpacing = 2.dp) {
-                Row { BlText(t.label, BlTheme.type.titleMd, Modifier.weight(1f)); BlText("${t.piecesPerBox} pcs / ${IndianFormat.quantity(t.boxSqFt)} sq ft", BlTheme.type.monoSm) }
+                Row { BlText(t.label, BlTheme.type.titleMd, Modifier.weight(1f).padding(end = BlSpace.sm)); BlText("${t.piecesPerBox} pcs / ${IndianFormat.quantity(t.boxSqFt)} sq ft", BlTheme.type.monoSm) }
                 BlText("${t.lengthMm} × ${t.widthMm} mm • ${IndianFormat.quantity(t.tileSqFt, 3)} sq ft per tile", BlTheme.type.monoSm, color = c.onSurfaceSecondary)
             }
         }
@@ -638,7 +638,7 @@ fun TileDeliveryScreen(nav: NavController, vm: TilesViewModel = hiltViewModel())
             val t = s.tiles.firstOrNull { it.id == b.tileId }
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), verticalSpacing = 4.dp) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText("Lot ${b.batchNumber}${if (b.shade.isNotBlank()) " • shade ${b.shade}" else ""} — ${t?.name ?: "Tile"}", BlTheme.type.titleMd)
                         BlText("${b.boxesReceived} boxes delivered • ${IndianFormat.date(b.epochDay)}${if (b.notes.isNotBlank()) " • ${b.notes}" else ""}", BlTheme.type.monoSm, color = c.onSurfaceSecondary)
                     }

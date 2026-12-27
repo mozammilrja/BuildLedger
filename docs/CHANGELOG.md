@@ -37,6 +37,11 @@ The first public version of BuildLedger 2. Same key, installs over 2.0.0, 2.0.1 
 - **It fits every device.** All pages are now checked on 17 kinds of displays, from the smallest phones to foldables, tablets and large windows, upright and sideways, and with the largest text Android offers. On small phones and with large text, words,
   amounts and dates are no longer divided or cut off: the text gets a little smaller, takes a second line, or fewer things stand in a row. On its side a phone keeps room for the list, on a tablet lines stay short enough to read, and the keyboard no
   longer covers fields in lists. Unfolding a phone or connecting a keyboard doesn't start the page anew.
+- **Text in proportion on small phones.** Letters had the same size on every phone, so on a small one headings, amounts and buttons took much of the screen. They now get smaller with it, small text only a little, so that it stays easy to read. Phones of the
+  usual size and larger ones look as before, and Android's text size still makes everything larger.
+- **"Text size" in "Simple Mode and display" now counts in windows too,** such as sheets, questions, the calendar and the lock. Until now only the pages got larger. Together with Android's own
+  text size it at most doubles the text; every page is checked up to there.
+- **A gap between names and amounts.** Where a long name or large text filled the line, the amount next to it touched it ("₹3,54,805Budget:"). Some 90 kinds of lines keep a gap now, and the check of all pages looks for it.
 - **Windows that are taller than the screen can be scrolled,** for example a form in landscape or with large text, whose Save button couldn't be reached, and the licence texts in About.
 - **Two taps that did nothing:** a delivered bill in "Purchase orders" now opens, and adding a check to a list is greyed out until something is written.
 - **If the records can't be opened** (a storage fault, or the phone lost its key), the app no longer closes again and again. It says that nothing was deleted, and offers to try again or to restore a backup.

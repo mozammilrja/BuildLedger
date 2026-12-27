@@ -138,7 +138,7 @@ fun ExpensesListScreen(nav: NavController, entry: NavBackStackEntry, vm: Expense
             val linked = e.linkedPurchaseId != null
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), onClick = { nav.navigate(S094ExpenseDetail(e.id)) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText(e.title, BlTheme.type.titleSm, maxLines = 1, color = if (linked) c.onSurfaceSecondary else c.onSurface)
                         BlText(e.subtitle(s), BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)
                         if (linked) BlText("Linked to a purchase · not added again", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
@@ -193,7 +193,7 @@ fun ExpenseFilterSheet(nav: NavController, vm: ExpensesViewModel = hiltViewModel
     }
     BlSheetFrame(onDismiss = { nav.popBackStack() }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            BlText("Filter expenses", BlTheme.type.headlineSm, Modifier.weight(1f))
+            BlText("Filter expenses", BlTheme.type.headlineSm, Modifier.weight(1f).padding(end = BlSpace.sm))
             BlText("Reset", BlTheme.type.labelMd, Modifier.blClickable(enabled = f != ExpenseFilter()) { f = ExpenseFilter() }.padding(BlSpace.xs), color = if (f != ExpenseFilter()) c.onSurfaceSecondary else c.onSurfaceMuted.copy(alpha = 0.5f))
         }
         BlOverline("Category")
@@ -397,7 +397,7 @@ fun ExpenseDetailScreen(nav: NavController, expenseId: Long, vm: ExpensesViewMod
         s.purchase(e.linkedPurchaseId)?.let { p ->
             BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BlText("Linked purchase", BlTheme.type.titleSm, Modifier.weight(1f)); BlBadge("Informational", tone = BadgeTone.NEUTRAL)
+                    BlText("Linked purchase", BlTheme.type.titleSm, Modifier.weight(1f).padding(end = BlSpace.sm)); BlBadge("Informational", tone = BadgeTone.NEUTRAL)
                 }
                 BlText(s.purchaseLabel(p), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                 BlText("This expense is not added to cost: the purchase bill already counts.", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
@@ -429,7 +429,7 @@ fun ExpenseBreakdownScreen(nav: NavController, vm: ExpensesViewModel = hiltViewM
                 else { nav.navigate(S091ExpensesList); nav.currentBackStackEntry?.savedStateHandle?.set(ExpenseFilter.KEY, value) }
             }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                         BlText("${sh.category.label} (${sh.percent}%)", BlTheme.type.titleSm)
                         BlText("${sh.count} expense${if (sh.count == 1) "" else "s"}", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                     }

@@ -133,7 +133,7 @@
     <string name="ease_text_larger">Larger</string>
     <string name="ease_text_largest">Largest</string>
     <string name="ease_text_sample">Paid to the mistri: ₹2,63,800</string>
-    <string name="ease_text_hint">On top of the font size in Android\'s settings.</string>
+    <string name="ease_text_hint">On top of the font size in Android\'s settings, together at most double.</string>
     <string name="ease_voice">Voice entry</string>
     <string name="ease_voice_hint">A microphone in text fields. What you say is turned into text on this phone; nothing is sent or kept.</string>
     <string name="ease_voice_missing">This phone has no speech recognition that works without the internet. The microphone key of your keyboard still works.</string>

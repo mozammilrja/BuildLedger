@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -131,7 +132,7 @@ fun DimensionPadScreen(nav: NavController, calculationId: Long) = CompactFrame(n
     }
     BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            BlText("Subtotal", BlTheme.type.titleSm, Modifier.weight(1f))
+            BlText("Subtotal", BlTheme.type.titleSm, Modifier.weight(1f).padding(end = BlSpace.sm))
             BlText("${s.result?.primaryValue ?: "0"} ${if (volume) "cu ft" else "sq ft"}", BlTheme.type.displayMdMobile)
         }
         errors["_"]?.let { BlText(it, BlTheme.type.bodySm, color = c.onSurfaceSecondary) }
