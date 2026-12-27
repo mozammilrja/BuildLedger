@@ -35,6 +35,8 @@
     <string name="wage_pay">Pay</string>
     <string name="wage_pay_amount">Pay %1$s</string>
     <string name="wage_profile">Worker\'s page</string>
+    <string name="wage_pdf">Payment PDF</string>
+    <string name="wage_pdf_hint">Days, payments and what remains, to download or share</string>
     <string name="wage_open">Attendance, payments and remaining</string>
     <string name="wage_gone">Worker not found</string>
     <string name="wage_gone_body">This worker may have been removed.</string>

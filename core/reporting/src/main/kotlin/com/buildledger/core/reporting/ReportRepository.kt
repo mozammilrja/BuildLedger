@@ -16,6 +16,7 @@ import com.buildledger.core.model.Money
 import com.buildledger.core.model.PaymentType
 import com.buildledger.core.model.PricingMethod
 import com.buildledger.core.model.ReconciliationStatus
+import com.buildledger.core.model.WorkerKind
 import kotlinx.coroutines.flow.first
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -36,6 +37,7 @@ enum class ReportKind(val key: String, val title: String, val icon: String, val 
     COST_PER_SQFT("cost_per_sqft", "Cost per sq ft", "square_foot", "Recorded cost against built-up area"),
     CONTRACTOR_SETTLEMENT("contractor_settlement", "Contractor settlement", "handshake", "Contract value, extras, paid and balance"),
     OUTSTANDING("outstanding", "Outstanding balances", "account_balance_wallet", "Dues per account, oldest first"),
+    WAGES("wages", "Wages and payments", "payments", "For every worker: days, each payment with its date, and what remains"),
     STAGES("stages", "Construction stages", "timeline", "Progress, dates, costs, milestones and material of every stage"),
     BUDGET_FORECAST("budget_forecast", "Budget and forecast", "pie_chart", "Budget, reserve and what the house will cost in the end"),
     FUNDING_LOANS("funding_loans", "Money and loans", "account_balance", "Sources, money received, loan payments and repayment plan"),
@@ -93,9 +95,20 @@ class ReportRepository @Inject constructor(
             ReportKind.COST_PER_SQFT -> perSqft(pf)
             ReportKind.CONTRACTOR_SETTLEMENT -> settlement(pf)
             ReportKind.OUTSTANDING -> outstanding(pf)
+            ReportKind.WAGES -> wageReport(pf, range).ofAll(false)
             else -> plans.sections(kind, projectId)
         }
         return Report(kind.title, subtitle, IndianFormat.dateTime(time.nowMillis()), sections)
+    }
+
+    private suspend fun wageReport(pf: ProjectFinance, range: DateRange, kind: WorkerKind? = null, only: Set<Long>? = null): WageReport { val on = (range.to ?: time.today()).toEpochDay()
+        return WageReport(pf, finance.attendanceFacts(pf), workforce.observeWorkers().first().filter { kind == null || it.kind == kind }, range, workforce.observeAllRates().first().filter { it.effectiveFromEpochDay <= on }.groupBy { it.workerId }.mapValues { (_, l) -> l.maxBy { it.effectiveFromEpochDay } }, only) }
+
+    /** Wages and payments of one worker, or of everybody (0), as on pages 293 and 295 (screen 300); of one [kind] of worker; for one category of work or all (0). [everyDay]: with the attendance of each of them. */
+    suspend fun wages(projectId: Long, workerId: Long, range: DateRange, everyDay: Boolean, kind: WorkerKind? = null, categoryId: Long = 0): Report {
+        val pf = finance.observeFinance(projectId).first(); val w = if (workerId > 0) workforce.worker(workerId) else null; val category = if (categoryId > 0) projects.category(categoryId) else null
+        val r = wageReport(pf, range, kind.takeIf { w == null }, category?.let { c -> pf.ledger.accounts.filter { it.categoryId == c.id }.map { it.id }.toSet() })
+        return Report(if (w == null) ReportKind.WAGES.title else "${w.name}: wages and payments", listOfNotNull(pf.ledger.project?.name ?: "No project", if (w != null) w.kind.label else kind?.label ?: "All workers", category?.name, range.label).joinToString(" · "), IndianFormat.dateTime(time.nowMillis()), (if (w == null) r.ofAll(everyDay) else r.ofOne(w)) + listOfNotNull(category?.let { ReportSection.Paragraph("Only ${it.name}", "This is for ${it.name} only. What was earned, paid and is still to be paid for other work isn't in it.") }))
     }
 
     /** Several reports combined (custom report builder, screen 241). */

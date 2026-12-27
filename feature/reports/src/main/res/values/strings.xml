@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 300 Wages and payments as a PDF, for one worker or for everybody -->
+    <string name="pdf_title">Payment PDF</string>
+    <string name="pdf_who">For whom</string>
+    <string name="pdf_all">All workers (%1$d)</string>
+    <string name="pdf_one">%1$s, %2$s</string>
+    <string name="pdf_kind">All: %1$s (%2$d)</string>
+    <string name="pdf_work">For which work</string>
+    <string name="pdf_every_work">All kinds of work</string>
+    <string name="pdf_period">Which days</string>
+    <string name="pdf_period_all">All dates</string>
+    <string name="pdf_period_week">Last 7 days</string>
+    <string name="pdf_period_month">This month</string>
+    <string name="pdf_period_last">Last month</string>
+    <string name="pdf_period_own">Choose dates</string>
+    <string name="pdf_from">From</string>
+    <string name="pdf_to">To</string>
+    <string name="pdf_days">Every day of each worker too</string>
+    <string name="pdf_days_hint">Adds each day worked and what remained after it. The PDF gets longer.</string>
+    <string name="pdf_making">Making the PDF on this phone…</string>
+    <string name="pdf_download">Download</string>
+    <string name="pdf_share">Share PDF</string>
+    <string name="pdf_open">Open in PDF viewer</string>
+    <string name="pdf_formats">Picture, Excel or text</string>
+    <string name="pdf_formats_hint">The same as a picture for a chat, or as a table to calculate with</string>
+    <string name="pdf_where">Files are created on this phone. A download goes into its Downloads folder; sharing hands the file to an app you pick.</string>
+    <string name="pdf_preview">Preview of the PDF. The figures are above.</string>
+    <string name="pdf_saved">Saved in Downloads: %1$s</string>
+    <string name="pdf_failed">Couldn\'t save it: %1$s</string>
+    <string name="pdf_none">Nothing to put into a PDF yet</string>
+    <string name="pdf_none_body">Mark attendance or record a payment. Then you can download or send each worker\'s days, payments and what remains.</string>
+    <string name="pdf_none_button">Mark Attendance</string>
+    <string name="pdf_hub">Payment PDF for Each Worker</string>
+</resources>

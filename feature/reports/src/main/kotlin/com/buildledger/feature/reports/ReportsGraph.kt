@@ -19,6 +19,7 @@ import com.buildledger.core.navigation.S242PdfReportPreview
 import com.buildledger.core.navigation.S243ExportCsvJson
 import com.buildledger.core.navigation.S244ReportDateRange
 import com.buildledger.core.navigation.S245ReportsEmptyState
+import com.buildledger.core.navigation.S300PaymentPdf
 
 /** Reports and analytics (231–245). Every figure comes from the financial engine; nothing is stored as a total. */
 fun NavGraphBuilder.reportsGraph(nav: NavController) {
@@ -37,4 +38,5 @@ fun NavGraphBuilder.reportsGraph(nav: NavController) {
     composable<S243ExportCsvJson> { ExportDataScreen(nav) }
     composable<S244ReportDateRange> { ReportDateRangeScreen(nav) }
     composable<S245ReportsEmptyState> { ReportsEmptyScreen(nav) }
+    composable<S300PaymentPdf> { PaymentPdfScreen(nav) }
 }

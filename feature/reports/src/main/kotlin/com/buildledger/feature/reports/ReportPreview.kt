@@ -156,17 +156,20 @@ fun PdfReportPreview(nav: NavController, vm: ReportViewModel = hiltViewModel()) 
         }
         BlButton("Raw data exports (CSV / JSON)", Modifier.fillMaxWidth(), style = BlButtonStyle.GHOST) { nav.navigate(S243ExportCsvJson) }
     }
-    if (formats) com.buildledger.core.designsystem.component.BlBottomSheet("Export report", onDismiss = { formats = false }) {
-        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
-            ExportFormat.entries.forEach { f ->
-                Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    com.buildledger.core.designsystem.component.BlText(f.label, com.buildledger.core.designsystem.BlTheme.type.titleSm, Modifier.weight(1f))
-                    BlButton("Save", style = BlButtonStyle.SECONDARY, height = 40.dp) { formats = false; pending = f; save.launch(vm.fileName(f)) }
-                    BlButton("Share", style = BlButtonStyle.OUTLINED, height = 40.dp) { formats = false; vm.export(f) { file -> shareFile(context, file, f.mime) } }
-                }
+    if (formats) FormatsSheet("Save", "Files are created on this phone. Saving lets you choose the folder; sharing hands the file to an app you pick.", onSave = { pending = it; save.launch(vm.fileName(it)) }, onShare = { f -> vm.export(f) { file -> shareFile(context, file, f.mime) } }) { formats = false }
+}
+
+/** Every format a report can have, each to save or to share. [save]: what saving is called here, [hint]: where the file goes. */
+@Composable
+internal fun FormatsSheet(save: String, hint: String, onSave: (ExportFormat) -> Unit, onShare: (ExportFormat) -> Unit, onDismiss: () -> Unit) = com.buildledger.core.designsystem.component.BlBottomSheet("Export report", onDismiss = onDismiss) {
+    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
+        ExportFormat.entries.forEach { f ->
+            Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                com.buildledger.core.designsystem.component.BlText(f.label, com.buildledger.core.designsystem.BlTheme.type.titleSm, Modifier.weight(1f))
+                BlButton(save, style = BlButtonStyle.SECONDARY, height = 40.dp) { onDismiss(); onSave(f) }
+                BlButton("Share", style = BlButtonStyle.OUTLINED, height = 40.dp) { onDismiss(); onShare(f) }
             }
-            com.buildledger.core.designsystem.component.BlText("Files are created on this phone. Saving lets you choose the folder; sharing hands the file to an app you pick.",
-                com.buildledger.core.designsystem.BlTheme.type.bodySm, color = com.buildledger.core.designsystem.BlTheme.colors.onSurfaceSecondary)
         }
+        com.buildledger.core.designsystem.component.BlText(hint, com.buildledger.core.designsystem.BlTheme.type.bodySm, color = com.buildledger.core.designsystem.BlTheme.colors.onSurfaceSecondary)
     }
 }

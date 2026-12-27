@@ -42,6 +42,14 @@ class WageStatementTest {
             assertEquals("ledger $seed", here?.difference ?: Money.ZERO, s.lastOrNull()?.remaining ?: Money.ZERO); assertEquals(s.map { it.epochDay }.sorted(), s.map { it.epochDay }) } }
     }
 
+    /** An account cut into two periods anywhere: the second begins with what the first ended with, and both together are the whole. */
+    @Test fun periodsFitTogether() = repeat(200) { seed ->
+        val x = Random(seed); val days = List(x.nextInt(0, 25)) { day(it + 1L, 100L + x.nextInt(30), listOf("0", "0.5", "1").random(x), ot = listOf("0", "2").random(x), covered = x.nextInt(6) == 0) }; val pays = List(x.nextInt(0, 9)) { pay(it + 1L, 100L + x.nextInt(35), x.nextLong(1, 30) * 100, listOf(PaymentType.PAYMENT, PaymentType.ADVANCE, PaymentType.REFUND).random(x), deleted = x.nextInt(9) == 0) }
+        val whole = WorkforceMath.period(1, 1, days, pays); val cut = 99L + x.nextInt(38); val a = WorkforceMath.period(1, 1, days, pays, to = cut); val b = WorkforceMath.period(1, 1, days, pays, from = cut + 1); val here = WorkforceMath.position(1, days, pays).accounts.firstOrNull()
+        assertEquals("ledger $seed", here?.due ?: Money.ZERO, whole.due); assertEquals(here?.paidOver ?: Money.ZERO, whole.ahead); assertEquals(here?.earned ?: Money.ZERO, whole.earned); assertEquals(here?.paid ?: Money.ZERO, whole.paid); assertEquals(0, (here?.days ?: BigDecimal.ZERO).compareTo(whole.days))
+        assertEquals("cut after day $cut", a.after, b.before); assertEquals(whole.after, b.after); assertEquals(whole.earned to whole.paid, a.earned + b.earned to a.paid + b.paid); assertEquals(whole.lines, a.lines + b.lines); assertEquals(a.lines.lastOrNull()?.remaining ?: Money.ZERO, a.after); assertEquals(b.lines.lastOrNull()?.remaining ?: b.before, b.after)
+    }
+
     @Test fun whatIsMoreThanTheWages_isPaidAhead() {
         assertEquals(r(300) to r(0), WorkforceMath.split(r(300), r(500))); assertEquals(r(500) to r(0), WorkforceMath.split(r(500), r(500)))
         assertEquals(r(500) to r(200), WorkforceMath.split(r(700), r(500))); assertEquals(r(0) to r(700), WorkforceMath.split(r(700), r(0)))

@@ -1,16 +1,19 @@
 package com.buildledger.core.data.files
 
+import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.exifinterface.media.ExifInterface
 import com.buildledger.core.common.IoDispatcher
 import com.buildledger.core.security.SecureFiles
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.OutputStream
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -65,6 +68,14 @@ class FileStore @Inject constructor(
         val mime = resolver.getType(uri) ?: guessMime(name)
         val input = resolver.openInputStream(uri) ?: error("Cannot open selected file")
         input.use { store(it, name, mime) }
+    }
+
+    /** Writes a file into the phone's Downloads, where every file app finds it; since Android 10 that needs no permission. Returns its name there. Half a file is never left. */
+    suspend fun toDownloads(name: String, mime: String, write: (OutputStream) -> Unit): String = withContext(io) {
+        val r = context.contentResolver; val f = MediaStore.MediaColumns.DISPLAY_NAME
+        val uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply { put(f, name); put(MediaStore.MediaColumns.MIME_TYPE, mime); put(MediaStore.MediaColumns.IS_PENDING, 1) }) ?: error("the Downloads folder can't be written")
+        try { (r.openOutputStream(uri, "w") ?: error("the Downloads folder can't be written")).use(write); r.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) } catch (e: Throwable) { r.delete(uri, null, null); throw e }
+        r.query(uri, arrayOf(f), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: name
     }
 
     suspend fun importFile(source: File, originalName: String, mime: String): StoredFile = withContext(io) {

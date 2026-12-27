@@ -23,6 +23,8 @@
     <string name="cat_remove">Remove This Category</string>
     <string name="cat_people">Who works here</string>
     <string name="cat_people_none">Nobody yet. Add labour, a mistri, a painter or anybody else, with their daily wage.</string>
+    <string name="cat_people_pdf">Payment PDF</string>
+    <string name="cat_people_pdf_hint">Days, rate, payments and what remains, to download or share</string>
     <string name="cat_people_add">Add labour, mistri or other</string>
     <string name="cat_people_new">%1$s, no day marked yet</string>
     <string name="cat_people_due">%1$s to pay</string>

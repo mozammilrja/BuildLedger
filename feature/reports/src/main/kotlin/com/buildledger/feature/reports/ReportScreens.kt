@@ -73,6 +73,7 @@ import com.buildledger.core.navigation.S241CustomReportBuilder
 import com.buildledger.core.navigation.S242PdfReportPreview
 import com.buildledger.core.navigation.S243ExportCsvJson
 import com.buildledger.core.navigation.S244ReportDateRange
+import com.buildledger.core.navigation.S300PaymentPdf
 import com.buildledger.core.reporting.DateRange
 import com.buildledger.core.reporting.Report
 import com.buildledger.core.reporting.ReportKind
@@ -222,6 +223,7 @@ fun ReportsHubScreen(nav: NavController, vm: ReportsViewModel = hiltViewModel())
             BlNavRow("Monthly Spend Trend") { nav.navigate(S233MonthlySpendTrend) }
             BlNavRow("Budget vs Actual Variance") { nav.navigate(S234BudgetVsActual) }
             BlNavRow("Attendance & Payroll") { nav.navigate(S236AttendancePayrollReport) }
+            BlNavRow(androidx.compose.ui.res.stringResource(R.string.pdf_hub)) { nav.navigate(S300PaymentPdf()) }
             BlNavRow("Material Consumption") { nav.navigate(S237MaterialConsumptionReport) }
             BlNavRow("Overpayment & Discrepancy Audit") { nav.navigate(S238OverpaymentDiscrepancyAudit) }
             BlNavRow("Cost per Sq Ft") { nav.navigate(S239CostPerSqFtAnalytics) }

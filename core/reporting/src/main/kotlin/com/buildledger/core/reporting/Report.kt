@@ -22,6 +22,8 @@ sealed interface ReportSection {
         val rows: List<List<String>>,
         val numeric: Set<Int> = emptySet(),
         val totals: List<String>? = null,
+        /** How wide the columns are to each other on paper. With it long text goes on in the next line; without it the first column is the widest and long text is cut. */
+        val widths: List<Float>? = null,
     ) : ReportSection
 
     data class Paragraph(override val heading: String, val text: String) : ReportSection

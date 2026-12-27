@@ -1,10 +1,13 @@
 package com.buildledger.app
 
+import android.content.ContentUris
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
+import android.net.Uri
+import android.provider.MediaStore
 import androidx.test.platform.app.InstrumentationRegistry
 import com.buildledger.core.calculations.CalculatorRegistry
 import com.buildledger.core.common.Outcome
@@ -226,7 +229,12 @@ class SampleHouse @Inject constructor(
         val wages = "SELECT p.id FROM payments p JOIN work_accounts a ON a.id = p.workAccountId WHERE p.projectId = $project AND a.pricing = 'DAILY_WAGE'"
         listOf("DELETE FROM payment_recipient_allocations WHERE paymentId IN ($wages)", "UPDATE payments SET workerId = NULL WHERE id IN ($wages)", "UPDATE payments SET payeeName = '' WHERE projectId = $project AND payeeName = 'Suresh Labour'").forEach(::execSQL) }
 
-    suspend fun remove() { projects.deleteProject(project); removeShared(); prefs.setActiveProject(id("SELECT id FROM projects WHERE id = $before")); cache.listFiles { f -> f.name.startsWith("sample-") }?.forEach { it.delete() } }
+    /** Payment PDFs that this app itself, and no other, has put into the phone's Downloads: name and address. */
+    fun downloads(): List<Pair<String, Uri>> = InstrumentationRegistry.getInstrumentation().targetContext.run { val all = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        contentResolver.query(all, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME), "${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE '%\\_payments\\_%' ESCAPE '\\'", arrayOf(packageName), null)!!.use { c -> buildList { while (c.moveToNext()) add(c.getString(1) to ContentUris.withAppendedId(all, c.getLong(0))) } } }
+    fun removeDownloads() = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver.let { r -> downloads().forEach { r.delete(it.second, null, null) } }
+
+    suspend fun remove() { removeDownloads(); projects.deleteProject(project); removeShared(); prefs.setActiveProject(id("SELECT id FROM projects WHERE id = $before")); cache.listFiles { f -> f.name.startsWith("sample-") }?.forEach { it.delete() } }
 
     /** Every setting a button can change, as on a new phone. Tests that press buttons call this, so that no later test finds other units or another theme. */
     suspend fun settings() = AppPreferences().run {

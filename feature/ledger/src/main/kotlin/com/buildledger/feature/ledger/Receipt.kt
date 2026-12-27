@@ -22,7 +22,11 @@ import androidx.navigation.toRoute
 import com.buildledger.core.common.IoDispatcher
 import com.buildledger.core.common.TimeSource
 import com.buildledger.core.data.files.FileStore
+import com.buildledger.core.data.repo.FinanceRepository
+import com.buildledger.core.data.repo.ProjectFinance
+import com.buildledger.core.data.repo.WorkforceRepository
 import com.buildledger.core.database.entity.PaymentEntity
+import com.buildledger.core.database.entity.kind
 import com.buildledger.core.designsystem.BlRadius
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
@@ -33,9 +37,12 @@ import com.buildledger.core.designsystem.component.BlDivider
 import com.buildledger.core.designsystem.component.BlEmptyState
 import com.buildledger.core.designsystem.component.BlScreen
 import com.buildledger.core.designsystem.component.BlText
+import com.buildledger.core.finance.WorkforceMath
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.PaymentType
+import com.buildledger.core.model.PricingMethod
+import com.buildledger.core.model.WageBasis
 import com.buildledger.core.navigation.S084PaymentReceiptPreview
 import com.buildledger.core.reporting.ExportFormat
 import com.buildledger.core.reporting.Report
@@ -48,6 +55,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,9 +65,12 @@ import java.io.File
 import javax.inject.Inject
 
 /** Voucher text shared by the on-screen preview and the exported report. */
-data class Voucher(val heading: String, val date: String, val paidTo: String, val purpose: String, val amount: String, val rows: List<Pair<String, String>>, val note: String?)
+data class Voucher(val heading: String, val date: String, val paidTo: String, val purpose: String, val amount: String, val rows: List<Pair<String, String>>, val note: String?, /** A worker's wages: what remained for this work after the payment. */ val left: Pair<String, String>? = null)
 
-fun voucherOf(p: PaymentEntity, s: LedgerSnapshot): Voucher {
+/** A worker's wages for one work right after a payment. [remained] below zero: paid ahead. [rate]: "₹700 per day" on that day. */
+data class WagesThen(val remained: Money, val rate: String?)
+
+fun voucherOf(p: PaymentEntity, s: LedgerSnapshot, wages: WagesThen? = null): Voucher {
     val heading = when (p.type) {
         PaymentType.PAYMENT, PaymentType.ADVANCE -> "${p.mode.label} voucher #${p.id}"
         PaymentType.REFUND -> "Refund receipt #${p.id}"
@@ -72,8 +85,9 @@ fun voucherOf(p: PaymentEntity, s: LedgerSnapshot): Voucher {
     }
     return Voucher(heading, IndianFormat.date(p.epochDay), "${s.payee(p).ifBlank { "—" }} (${s.accountShort(p)})", purpose,
         IndianFormat.rupees(Money(p.amountPaise), alwaysShowPaise = true),
-        listOfNotNull("Account" to s.accountLabel(p), "Method" to p.mode.label, "Type" to p.type.label,
-            p.reference.takeIf { it.isNotBlank() }?.let { "Reference" to it }, "Verification" to p.verification.label), note)
+        listOfNotNull(wages?.let { s.worker(p.workerId) }?.let { "Worker" to "${it.name}, ${it.kind.label}" }, wages?.rate?.let { "Wage rate" to it }, "Account" to s.accountLabel(p), "Method" to p.mode.label, "Type" to p.type.label,
+            p.reference.takeIf { it.isNotBlank() }?.let { "Reference" to it }, "Verification" to p.verification.label), note,
+        wages?.remained?.let { if (it.isNegative) "Paid ahead after it" to it.abs().inr() else "Remaining after it" to it.inr() })
 }
 
 @HiltViewModel
@@ -82,18 +96,29 @@ class ReceiptViewModel @Inject constructor(
     data: LedgerData,
     private val files: FileStore,
     private val time: TimeSource,
+    private val finance: FinanceRepository,
+    private val workforce: WorkforceRepository,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
     val paymentId = handle.toRoute<S084PaymentReceiptPreview>().paymentId
     val state = data.snapshot().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LedgerSnapshot())
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 2)
 
+    /** What was still to be paid to this worker for this work after the payment, as on page 293; null unless it is one worker's wages. */
+    val wages: StateFlow<WagesThen?> = state.map { s -> s.payment(paymentId)?.let { p -> remained(p, s.finance)?.let { m -> WagesThen(m, rate(p, s)) } } }.flowOn(io).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    private suspend fun rate(p: PaymentEntity, s: LedgerSnapshot): String? { val w = s.worker(p.workerId) ?: return null; val r = workforce.rateOn(w.id, p.epochDay) ?: return null
+        return if (w.wageBasis == WageBasis.HOURLY && r.hourlyRatePaise > 0) "${Money(r.hourlyRatePaise).inr()} per hour" else if (r.dailyRatePaise > 0) "${Money(r.dailyRatePaise).inr()} per day" else null }
+    private fun remained(p: PaymentEntity, f: ProjectFinance): Money? {
+        val a = f.ledger.accounts.firstOrNull { it.id == p.workAccountId && (it.pricing == PricingMethod.DAILY_WAGE || it.pricing == PricingMethod.HOURLY) } ?: return null; val w = p.workerId ?: return null
+        return WorkforceMath.statement(w, a.id, finance.facts(a, f.ledger, finance.inputsFor(a, f.ledger)), FinanceRepository.workerPayments(f)).firstOrNull { it.payment?.id == p.id }?.remaining
+    }
+
     /** The voucher as a format-neutral report (core:reporting), rendered to PDF or PNG by [ReportExporter]. */
     fun report(v: Voucher, project: String): Report = Report(
         title = v.heading, subtitle = "$project · ${v.date}", generatedAt = IndianFormat.dateTime(time.nowMillis()),
         sections = listOfNotNull(
             ReportSection.KeyValues("Voucher", listOf("Date" to v.date, "Paid to" to v.paidTo, "Purpose" to v.purpose) + v.rows),
-            ReportSection.KeyValues("Amount", listOf("Amount" to v.amount), highlight = setOf(0)),
+            ReportSection.KeyValues("Amount", listOfNotNull("Amount" to v.amount, v.left), highlight = setOf(0)),
             v.note?.let { ReportSection.Paragraph("Note", it) },
         ),
     )
@@ -103,7 +128,7 @@ class ReceiptViewModel @Inject constructor(
         val p = s.payment(paymentId) ?: return@launch
         runCatching {
             withContext(io) {
-                val r = report(voucherOf(p, s), s.project?.name ?: "BuildLedger")
+                val r = report(voucherOf(p, s, wages.value), s.project?.name ?: "BuildLedger")
                 File(files.cacheDir(), "Voucher_${p.id}_${IndianFormat.date(p.epochDay).replace('/', '-')}.${format.extension}").also { f -> f.outputStream().use { ReportExporter.write(r, format, it) } }
             }
         }.onSuccess { then(it, format) }.onFailure { messages.tryEmit("Couldn't create the file: ${it.message}") }
@@ -119,7 +144,7 @@ fun PaymentReceiptScreen(nav: NavController, vm: ReceiptViewModel = hiltViewMode
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
     val c = BlTheme.colors
-    val v = p?.let { voucherOf(it, s) }
+    val wages by vm.wages.collectAsStateWithLifecycle(); val v = p?.let { voucherOf(it, s, wages) }
     BlScreen(
         title = "Voucher preview", subtitle = p?.let { "${Money(it.amountPaise).inr()} • ${IndianFormat.date(it.epochDay)}" },
         onBack = { nav.popBackStack() }, snackbar = snack, scrollable = false,
@@ -149,6 +174,7 @@ fun PaymentReceiptScreen(nav: NavController, vm: ReceiptViewModel = hiltViewMode
                 BlText("AMOUNT", BlTheme.type.titleMd)
                 BlText(v.amount, BlTheme.type.titleMd)
             }
+            v.left?.let { (label, amount) -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { BlText(label.uppercase(), BlTheme.type.monoSm, Modifier.weight(1f)); BlText(amount, BlTheme.type.monoSm) } }
         }
         Spacer(Modifier.weight(1f))
     }

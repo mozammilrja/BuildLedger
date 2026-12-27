@@ -73,6 +73,7 @@ import com.buildledger.core.navigation.S074EditPayment
 import com.buildledger.core.navigation.S075PaymentDetail
 import com.buildledger.core.navigation.S293WorkerAccount
 import com.buildledger.core.navigation.S294PayWorker
+import com.buildledger.core.navigation.S300PaymentPdf
 import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
 import com.buildledger.core.ui.statusAmount
@@ -128,6 +129,7 @@ fun WorkerProfileScreen(nav: NavController, workerId: Long, vm: WorkforceViewMod
         }
         BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = BlSpace.md, vertical = BlSpace.xs), verticalSpacing = 0.dp) {
             BlNavRow(stringResource(R.string.wage_open), icon = "account_balance_wallet", subtitle = wagesText(s.wages(workerId))) { nav.navigate(S293WorkerAccount(workerId)) }
+            BlNavRow(stringResource(R.string.wage_pdf), icon = "picture_as_pdf", subtitle = stringResource(R.string.wage_pdf_hint)) { nav.navigate(S300PaymentPdf(workerId)) }
         }
         BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = BlSpace.md, vertical = BlSpace.xs), verticalSpacing = 0.dp) {
             BlNavRow("Attendance History", icon = "calendar_month",

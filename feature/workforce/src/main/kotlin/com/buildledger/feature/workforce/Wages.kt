@@ -83,6 +83,7 @@ import com.buildledger.core.navigation.S075PaymentDetail
 import com.buildledger.core.navigation.S293WorkerAccount
 import com.buildledger.core.navigation.S294PayWorker
 import com.buildledger.core.navigation.S296PaidToWhom
+import com.buildledger.core.navigation.S300PaymentPdf
 import com.buildledger.core.navigation.navigateReplacing
 import com.buildledger.core.ui.KeptForm
 import com.buildledger.core.ui.Storing
@@ -145,7 +146,7 @@ fun WorkerAccountScreen(nav: NavController, workerId: Long, asked: Long, vm: Wor
     val due = here?.due ?: Money.ZERO; val ahead = here?.paidOver ?: Money.ZERO; val facts = s.factsOf(workerId).filter { it.accountId == account?.id }
     BlListScreen(
         title = w?.name.orEmpty(), subtitle = w?.let { listOfNotNull(it.kind.label, s.rateOn(workerId)?.let { r -> rate(it, r) }, account?.let { a -> "Account ${a.code}" }).joinToString(" · ") },
-        onBack = { nav.popBackStack() }, actions = { if (w != null) BlIconButton("person", stringResource(R.string.wage_profile)) { nav.navigate(S044WorkerProfile(workerId)) } },
+        onBack = { nav.popBackStack() }, actions = { if (w != null) { BlIconButton("picture_as_pdf", stringResource(R.string.wage_pdf)) { nav.navigate(S300PaymentPdf(workerId)) }; BlIconButton("person", stringResource(R.string.wage_profile)) { nav.navigate(S044WorkerProfile(workerId)) } } },
         bottomBar = if (w == null || account == null) null else ({
             if (w.isActive) BlButton(stringResource(R.string.wage_attendance), Modifier.weight(1f), style = BlButtonStyle.SECONDARY, icon = "event_available", horizontalPadding = BlSpace.sm) { nav.navigate(S057MarkSingleAttendance(workerId = workerId, accountId = account.id)) }
             BlButton(if (due.isPositive) stringResource(R.string.wage_pay_amount, due.inr()) else stringResource(R.string.wage_pay), Modifier.weight(1f), icon = "payments", horizontalPadding = BlSpace.sm) { nav.navigate(S294PayWorker(workerId, account.id)) }
@@ -295,7 +296,7 @@ fun WagesToPayScreen(nav: NavController, vm: WorkforceViewModel = hiltViewModel(
     val rows = remember(s) { s.workers.map { it to s.wages(it.id) }.filter { (w, p) -> w.isActive || p.due.isPositive || p.paidOver.isPositive }.sortedWith(compareByDescending<Pair<WorkerEntity, WorkerPosition>> { it.second.due.paise }.thenBy { it.first.name }) }
     val kinds = rows.map { it.first.kind }.distinct().sortedWith(WorkerKind.ORDER); val kind = kinds.firstOrNull { it.key == only }
     val shown = rows.filter { kind == null || it.first.kind == kind }; val total = shown.sumOfMoney { it.second.due }; val ahead = shown.sumOfMoney { it.second.paidOver }
-    BlListScreen(stringResource(R.string.wages_title), subtitle = s.project?.name, onBack = { nav.popBackStack() }, header = if (rows.isEmpty()) null else ({
+    BlListScreen(stringResource(R.string.wages_title), subtitle = s.project?.name, onBack = { nav.popBackStack() }, actions = { if (rows.isNotEmpty()) BlIconButton("picture_as_pdf", stringResource(R.string.wage_pdf)) { nav.navigate(S300PaymentPdf()) } }, header = if (rows.isEmpty()) null else ({
         Column(Modifier.padding(horizontal = BlSpace.page)) { HeroCard(stringResource(R.string.wages_total), total.inr(), caption = stringResource(R.string.wages_people, shown.count { it.second.due.isPositive }, shown.size)) { if (ahead.isPositive) BlText(stringResource(R.string.wages_ahead, ahead.inr()), BlTheme.type.bodySm, color = c.warning) } }
         if (kinds.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = BlSpace.page), horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
             BlChip(stringResource(R.string.wages_all, rows.size), kind == null) { only = "" }; kinds.forEach { k -> BlChip(stringResource(R.string.wages_role, k.label, rows.count { it.first.kind == k }), kind == k) { only = if (kind == k) "" else k.key } } }

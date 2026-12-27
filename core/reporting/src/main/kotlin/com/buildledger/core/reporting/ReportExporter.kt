@@ -239,11 +239,13 @@ object ReportExporter {
                     }
                 }
                 is ReportSection.Table -> {
-                    val weights = s.columns.indices.map { i -> if (i == 0) 2.2f else 1f }
+                    val weights = s.widths?.takeIf { it.size == s.columns.size } ?: s.columns.indices.map { i -> if (i == 0) 2.2f else 1f }
                     val total = weights.sum().coerceAtLeast(1f)
                     val xs = weights.runningFold(0f) { a, w -> a + w / total * width }
                     fun row(cells: List<String>, paint: Paint) {
-                        p.ensure(14f)
+                        // A second line where the text needs it, if the table says how wide its columns are.
+                        val lines = cells.mapIndexed { i, c -> if (s.widths == null || i in s.numeric || i >= xs.size - 1) listOf(c) else wrap(c, paint, xs[i + 1] - xs[i] - 4f) }; val more = 11f * ((lines.maxOfOrNull { it.size } ?: 1) - 1)
+                        p.ensure(14f + more)
                         cells.forEachIndexed { i, c ->
                             if (i >= xs.size - 1) return@forEachIndexed
                             val numeric = i in s.numeric
@@ -257,11 +259,11 @@ object ReportExporter {
                                 }
                                 p.canvasProvider().drawText(c, MARGIN + xs[i + 1] - font.measureText(c) - 2f, p.y, font)
                             } else {
-                                var t = c; while (t.length > 1 && paint.measureText(t) > maxW) t = t.dropLast(2) + "…"
-                                p.canvasProvider().drawText(t, MARGIN + xs[i], p.y, paint)
+                                lines[i].forEachIndexed { li, l -> var t = l; while (t.length > 1 && paint.measureText(t) > maxW) t = t.dropLast(2) + "…"
+                                    p.canvasProvider().drawText(t, MARGIN + xs[i], p.y + 11f * li, paint) }
                             }
                         }
-                        p.y += 13f
+                        p.y += 13f + more
                     }
                     row(s.columns, p.small)
                     // A table that continues on the next page repeats its header.
@@ -270,7 +272,7 @@ object ReportExporter {
                     s.totals?.let { p.ensure(16f); p.canvasProvider().drawLine(MARGIN, p.y - 9f, MARGIN + width, p.y - 9f, p.line); row(it, p.small) }
                     p.onBreak = null
                 }
-                is ReportSection.Paragraph -> wrap(s.text, p.body, width).forEach { p.ensure(13f); p.text(it, MARGIN, p.body); p.y += 13f }
+                is ReportSection.Paragraph -> s.text.split("\n").flatMap { wrap(it, p.body, width) }.forEach { p.ensure(13f); p.text(it, MARGIN, p.body); p.y += 13f }
                 is ReportSection.Photos -> s.items.forEach { ph ->
                     val maxPx = (maxOf(width, PHOTO_MAX_H) * PHOTO_DPI / 72f).toInt()
                     val bmp = loadPhoto(maxPx, ph.open)

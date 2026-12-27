@@ -103,6 +103,24 @@ sealed interface AttendanceDiscrepancy {
 /** One line of a worker's account: a day ([attendance]) or money ([payment]), what it changed, and what remains to be paid after it (negative: paid ahead). */
 data class WageLine(val epochDay: Long, val change: Money, val remaining: Money, val attendance: AttendanceFact? = null, val payment: PaymentLine? = null)
 
+/**
+ * One worker on one work account in a period: what remained [before] it, every day and payment in it, and what remains [after] it. Below zero it is paid ahead. Two periods
+ * that follow each other fit together, and without limits it is the worker's whole account.
+ */
+data class WagePeriod(val accountId: Long, val before: Money, val lines: List<WageLine>) {
+    val earned: Money get() = lines.filter { it.attendance != null }.sumOfMoney { it.change }
+    /** Payments and advances, less what was given back. */
+    val paid: Money get() = -lines.filter { it.payment != null }.sumOfMoney { it.change }
+    val after: Money get() = before + earned - paid
+    val due: Money get() = after.coerceAtLeastZero()
+    val ahead: Money get() = (-after).coerceAtLeastZero()
+    private val worked get() = lines.mapNotNull { it.attendance }
+    /** Days that count for wages; those in an agreed price are [agreedDays]. */
+    val days: BigDecimal get() = worked.filterNot { it.line.includedInContract }.fold(BigDecimal.ZERO) { a, f -> a + f.fraction }
+    val agreedDays: BigDecimal get() = worked.filter { it.line.includedInContract }.fold(BigDecimal.ZERO) { a, f -> a + f.fraction }
+    val hours: BigDecimal get() = worked.fold(BigDecimal.ZERO) { a, f -> a + f.line.hours }
+}
+
 object WorkforceMath {
     /** Labourers and helpers; everybody else is a mistri or another trade. Somebody whose kind was typed is what the user chose with it. */
     fun isGeneral(role: WorkerRole): Boolean = role.isLabour
@@ -157,6 +175,12 @@ object WorkforceMath {
             .map { WageLine(it.epochDay, if (it.type == PaymentType.REFUND) it.amount else -it.amount, Money.ZERO, payment = it) }
         var remaining = Money.ZERO
         return (days + money).sortedWith(compareBy({ it.epochDay }, { if (it.attendance != null) 0 else 1 }, { it.attendance?.id ?: it.payment!!.id })).map { l -> remaining += l.change; l.copy(remaining = remaining) }
+    }
+
+    /** [statement] from [from] to [to], both days included; null is no limit. */
+    fun period(workerId: Long, accountId: Long, facts: List<AttendanceFact>, payments: List<WorkerPayment>, from: Long? = null, to: Long? = null): WagePeriod {
+        val all = statement(workerId, accountId, facts, payments)
+        return WagePeriod(accountId, if (from == null) Money.ZERO else all.lastOrNull { it.epochDay < from }?.remaining ?: Money.ZERO, all.filter { (from == null || it.epochDay >= from) && (to == null || it.epochDay <= to) })
     }
 
     /** What of [amount] pays the [due] wages, and what is paid ahead. */

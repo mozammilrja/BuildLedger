@@ -111,6 +111,7 @@ import com.buildledger.core.navigation.S295WagesToPay
 import com.buildledger.core.navigation.S296PaidToWhom
 import com.buildledger.core.navigation.S298WorkCategory
 import com.buildledger.core.navigation.S299Purchase
+import com.buildledger.core.navigation.S300PaymentPdf
 import com.buildledger.core.ui.PutBackSheet
 import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
@@ -398,7 +399,7 @@ fun WorkCategoryScreen(nav: NavController, categoryId: Long, vm: WorkCategoriesV
             BlDivider(); BlKeyValue(stringResource(if (w.percent == 100) R.string.cat_final else R.string.cat_total), w.total.inr(), emphasis = true)
             k.materials.filter { it.value == null }.forEach { BlText(stringResource(R.string.cat_no_price, it.material?.name.orEmpty()), BlTheme.type.bodySm, color = c.warning) }
         } }
-        item(key = "people") { People(k.works, nav, add = if (open.isEmpty()) null else ({ press(Doing.PERSON) })) }
+        item(key = "people") { People(k.category.id, k.works, nav, add = if (open.isEmpty()) null else ({ press(Doing.PERSON) })) }
         if (k.category.isTiles) item(key = "tiles") { AllTiles(s.tiles, nav, take = open.singleOrNull()?.takeIf { s.tiles.entries.isNotEmpty() && it.share.percent != s.tiles.percent }?.let { x -> { vm.complete(x.account.id, s.tiles.percent) {} } }) }
         if (w.percent < 100) item(key = "come") { BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
             BlText(stringResource(R.string.cat_come), BlTheme.type.titleSm, color = c.onSurfaceSecondary); val t = w.toCome.copy(materials = toBuy); val early = w.tooEarly >= open.size
@@ -452,7 +453,7 @@ fun WorkCategoryScreen(nav: NavController, categoryId: Long, vm: WorkCategoriesV
 
 /** Everybody on this kind of work with days and what they still get, and the way to add somebody, whatever they are called. */
 @Composable
-private fun People(works: List<CategoryWork>, nav: NavController, add: (() -> Unit)?) = BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
+private fun People(category: Long, works: List<CategoryWork>, nav: NavController, add: (() -> Unit)?) = BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) {
     val c = BlTheme.colors; var everybody by rememberSaveable { mutableStateOf(false) }
     val all = works.flatMap { w -> w.people.map { w.account to it } }.sortedWith(compareByDescending<Pair<WorkAccountEntity, CrewMember>> { it.second.worker.isActive }.thenBy(WorkerKind.ORDER) { it.second.worker.kind }.thenBy { it.second.worker.name.lowercase() })
     BlText(stringResource(R.string.cat_people), BlTheme.type.titleSm, color = c.onSurfaceSecondary)
@@ -468,6 +469,7 @@ private fun People(works: List<CategoryWork>, nav: NavController, add: (() -> Un
         } }
     if (all.size > FEW && !everybody) BlButton(stringResource(R.string.cat_people_all, all.size), Modifier.fillMaxWidth(), style = BlButtonStyle.OUTLINED) { everybody = true }
     val unnamed = works.filter { it.unnamed.isPositive }; if (unnamed.isNotEmpty()) BlNavRow(stringResource(R.string.cat_people_unnamed, unnamed.sumOfMoney { it.unnamed }.inr()), icon = "warning", subtitle = stringResource(R.string.cat_people_unnamed_hint)) { nav.navigate(S296PaidToWhom(unnamed.singleOrNull()?.account?.id ?: 0)) }
+    if (all.any { (a, p) -> a.byDay && !(p.there.earned.isZero && p.there.paid.isZero) }) BlNavRow(stringResource(R.string.cat_people_pdf), icon = "picture_as_pdf", subtitle = stringResource(R.string.cat_people_pdf_hint)) { nav.navigate(S300PaymentPdf(categoryId = category)) }
     if (add != null) BlButton(stringResource(R.string.cat_people_add), Modifier.fillMaxWidth(), style = BlButtonStyle.SECONDARY, icon = "person_add", onClick = add)
 }
 /** As many are shown at first; a house has a few people for each kind of work. */

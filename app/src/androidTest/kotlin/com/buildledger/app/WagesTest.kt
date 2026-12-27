@@ -1,8 +1,15 @@
 package com.buildledger.app
 
+import android.app.Activity
+import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.pdf.PdfRenderer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -16,13 +23,17 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.buildledger.core.common.Outcome
 import com.buildledger.core.data.repo.AllocationRepository
 import com.buildledger.core.data.repo.AttendanceDraft
 import com.buildledger.core.data.repo.FinanceRepository
 import com.buildledger.core.data.repo.LedgerRepository
+import com.buildledger.core.data.repo.ProjectRepository
 import com.buildledger.core.data.repo.WorkforceRepository
 import com.buildledger.core.database.BuildLedgerDatabase
 import com.buildledger.core.database.entity.PaymentEntity
+import com.buildledger.core.database.entity.WorkAccountEntity
 import com.buildledger.core.finance.Recipient
 import com.buildledger.core.finance.WorkforceMath
 import com.buildledger.core.model.AttendanceStatus
@@ -30,12 +41,15 @@ import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.PaymentMode
 import com.buildledger.core.model.PaymentType
+import com.buildledger.core.model.PricingMethod
 import com.buildledger.core.navigation.S056DailyAttendanceSheet
 import com.buildledger.core.navigation.S073AddPayment
+import com.buildledger.core.navigation.S084PaymentReceiptPreview
 import com.buildledger.core.navigation.S293WorkerAccount
 import com.buildledger.core.navigation.S294PayWorker
 import com.buildledger.core.navigation.S295WagesToPay
 import com.buildledger.core.navigation.S296PaidToWhom
+import com.buildledger.core.navigation.S298WorkCategory
 import com.buildledger.core.ui.inr
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -43,6 +57,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -61,6 +76,7 @@ class WagesTest {
     @Inject lateinit var finance: FinanceRepository
     @Inject lateinit var workforce: WorkforceRepository
     @Inject lateinit var ledger: LedgerRepository
+    @Inject lateinit var projects: ProjectRepository
     @Inject lateinit var db: BuildLedgerDatabase
     private var project = 0L; private val today = LocalDate.now().toEpochDay()
 
@@ -93,6 +109,35 @@ class WagesTest {
         open(S293WorkerAccount::class, "{\"workerId\":$ganesh}").use { see("₹1,500"); see("Paid, Cash"); see("−₹1,000"); see("Remaining ₹1,500"); find("Remaining ₹2,500"); find("+₹700") }
         // And in the daily attendance, next to the name.
         open(S056DailyAttendanceSheet::class).use { find("Remaining ₹1,500"); find("Paid ahead ₹7,300"); find("Remaining ₹250") }
+    }
+
+    /** Opens the selection right below the label [field] and takes [option]. */
+    private fun choose(field: String, option: String) { val label = hasText(field) or hasText("$field *"); val list = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList); fun shown(m: SemanticsMatcher, raw: Boolean = false) = ui.onAllNodes(m, useUnmergedTree = raw).fetchSemanticsNodes(atLeastOneRootRequired = false)
+        ui.waitUntil("selection: $field", 8_000) { shown(label, true).isNotEmpty() && shown(list).isNotEmpty() }; val top = shown(label, true).maxOf { it.positionInRoot.y }; val at = shown(list).withIndex().filter { it.value.positionInRoot.y >= top }.minBy { it.value.positionInRoot.y }.index
+        ui.onAllNodes(list)[at].performSemanticsAction(SemanticsActions.OnClick); press(option) }
+
+    /** For everybody, or for one of them by name: to look at, to download in one step, to send. The PDF says what the app says. */
+    @Test fun paymentPdf_forAll_andForOneByName_downloadedAndShared() {
+        val inst = InstrumentationRegistry.getInstrumentation(); val files = inst.targetContext.contentResolver; val ganesh = worker("Ganesh Mistri"); val before = now(); sample.removeDownloads()
+        val chooser = Instrumentation.ActivityMonitor(IntentFilter(Intent.ACTION_CHOOSER), Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true)
+        fun pages(name: String): Int { val (_, uri) = sample.downloads().single { it.first == name }; return files.openFileDescriptor(uri, "r")!!.use { f -> PdfRenderer(f).use { it.pageCount } } }; val date = IndianFormat.date(today).replace('/', '-')
+        open(S295WagesToPay::class).use {
+            press("Payment PDF"); see("All workers (3)"); see("Remaining to pay, everybody together"); see("₹2,750"); see("Paid ahead, kept apart"); see("₹7,300"); press("Download"); see("Saved in Downloads: All_workers_payments_$date.pdf")
+            choose("For whom", "Ganesh Mistri, Mistri"); see("Remaining to pay"); see("₹2,500"); ui.waitUntil("only Ganesh", 8_000) { ui.onAllNodes(hasText("₹2,750"), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() }; press("Download"); see("Saved in Downloads: Ganesh_Mistri_payments_$date.pdf")
+            inst.addMonitor(chooser); try { press("Share PDF"); ui.waitUntil("Android is asked where to send it", 8_000) { chooser.hits == 1 } } finally { inst.removeMonitor(chooser) }
+            // A period of its own: what remained before is said first.
+            press("Last 7 days"); see("Remaining before ${IndianFormat.date(today - 6)}"); see("Remaining to pay on ${IndianFormat.date(today)}"); press("Choose dates"); see("From"); press("All dates")
+        }
+        assertEquals(1, pages("Ganesh_Mistri_payments_$date.pdf")); assertTrue(pages("All_workers_payments_$date.pdf") >= 1)
+        // One kind of work, from its own page: only what belongs to it. From there to everything, and to one type of worker.
+        val category = db.openHelper.readableDatabase.query("SELECT id FROM work_categories WHERE name LIKE 'Tiles%'").use { it.moveToFirst(); it.getLong(0) }
+        val tiles = runBlocking { projects.saveAccount(WorkAccountEntity(projectId = project, categoryId = category, code = "T", name = "Kitchen tiles", pricing = PricingMethod.DAILY_WAGE, unit = "day", createdAt = 0, updatedAt = 0)) as Outcome.Success }.value; runBlocking { workforce.mark(project, AttendanceDraft(ganesh, tiles, today, AttendanceStatus.PRESENT)) }
+        open(S298WorkCategory::class, "{\"categoryId\":$category}").use { find("Payment PDF"); press("Payment PDF"); see("Tiles & flooring"); see("All workers (1)"); see("₹700"); choose("For which work", "All kinds of work"); see("All workers (3)"); see("₹3,450"); choose("For whom", "All: Mistri (2)"); see("₹3,200"); press("Download"); see("Saved in Downloads: Mistri_payments_$date.pdf") }
+        runBlocking { db.openHelper.writableDatabase.run { execSQL("DELETE FROM attendance WHERE workAccountId = $tiles"); execSQL("DELETE FROM work_accounts WHERE id = $tiles") } }
+        // The same from the worker's own page. Looking at a PDF, or sending it, changes nothing.
+        open(S293WorkerAccount::class, "{\"workerId\":$ganesh}").use { press("Payment PDF"); see("Ganesh Mistri, Mistri"); see("₹2,500"); see("Days worked") }; assertEquals(before.ledger, now().ledger)
+        // And the receipt of one payment says what remained after it.
+        val last = before.ledger.payments.filter { it.workerId == ganesh }.maxWith(compareBy({ it.epochDay }, { it.id })); open(S084PaymentReceiptPreview::class, "{\"paymentId\":${last.id}}").use { see("REMAINING AFTER IT") }
     }
 
     @Test fun moreThanRemains_isAskedAbout_andBecomesAnAdvance() {
