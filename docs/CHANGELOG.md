@@ -5,6 +5,8 @@ The first public version of BuildLedger 2. Same key, installs over 2.0.0, 2.0.1,
 - **A splash screen of its own.** The icon is there at once, the name comes up below it, and the red brick glows until the records are open; then it fades into the finished Home page. Until now the icon was followed by an empty page with a spinner.
 - **Pages show their shape while they load:** grey bars where names and amounts will stand, with a soft light passing over them, on more than 100 pages. No zeros that jump to the real amount, no "nothing here yet" for a blink. Where nothing comes, the page says so; without a project, reports
   waited for ever.
+- **A PIN of four digits,** or six, or eight, as you choose. The lock shows as many dots and opens with the last digit; "Unlock" isn't needed any more. "Change PIN" is new; until now the lock had to be switched off for that. A PIN set earlier keeps working.
+- **The keys of the lock react to every touch.** A finger that moved a little while pressing, as fingers do, had no effect; in every version since 1.0.0. On small phones and on a phone on its side the lower keys lay outside the screen; now all twelve are always there.
 - **Names in full:** "Calculator" and "Attendance" on Home instead of "Calc" and "Attend", "Net difference", "Balance", "Account".
 - **The page of a project that was deleted** in the meantime could close the app. It says now that the entry isn't there any more.
 

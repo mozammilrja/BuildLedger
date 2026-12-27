@@ -22,7 +22,7 @@
 ## App lock (screen 255)
 - Optional. When on, the app locks at launch, after returning from the background (configurable delay) and whenever the screen turns off.
 - Unlock with BiometricPrompt (`BIOMETRIC_STRONG`) or the device credential (`DEVICE_CREDENTIAL`), or the optional app PIN.
-- PIN: 4–8 digits, stored only as a salted PBKDF2-HMAC-SHA256 hash (120,000 iterations), compared in constant time.
+- PIN: 4, 6 or 8 digits as the owner chooses (5 and 7 from earlier versions keep working), stored only as a salted PBKDF2-HMAC-SHA256 hash (120,000 iterations), compared in constant time. The number of digits is stored beside it, because the lock shows as many dots and opens with the last one. Neither is in any backup.
 - Retry limits: 5 free attempts, then an escalating lockout (30 s doubling to a 30 min cap) that survives restarts and clock changes.
 - Recovery: the device screen lock is always offered, so a forgotten PIN never locks the owner out of their own data.
 

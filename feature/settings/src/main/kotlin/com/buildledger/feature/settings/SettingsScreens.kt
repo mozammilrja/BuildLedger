@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -54,6 +55,7 @@ import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlBadge
+import com.buildledger.core.designsystem.component.BlBottomSheet
 import com.buildledger.core.designsystem.component.BlButton
 import com.buildledger.core.designsystem.component.BlButtonStyle
 import com.buildledger.core.designsystem.component.BlCard
@@ -61,6 +63,7 @@ import com.buildledger.core.designsystem.component.BlChip
 import com.buildledger.core.designsystem.component.BlDateField
 import com.buildledger.core.designsystem.component.BlDropdown
 import com.buildledger.core.designsystem.component.BlEmptyState
+import com.buildledger.core.designsystem.component.BlFieldLabel
 import com.buildledger.core.designsystem.component.BlIcon
 import com.buildledger.core.designsystem.component.BlIconButton
 import com.buildledger.core.designsystem.component.BlKeyValue
@@ -70,6 +73,7 @@ import com.buildledger.core.designsystem.component.BlNavRow
 import com.buildledger.core.designsystem.component.BlOverline
 import com.buildledger.core.designsystem.component.BlScreen
 import com.buildledger.core.designsystem.component.BlSearchField
+import com.buildledger.core.designsystem.component.BlSegmented
 import com.buildledger.core.designsystem.component.BlSwitchRow
 import com.buildledger.core.designsystem.component.BlText
 import com.buildledger.core.designsystem.component.BlTextField
@@ -181,21 +185,21 @@ class SettingsViewModel @Inject constructor(
     fun deleteReminder(r: ReminderEntity, then: () -> Unit) = viewModelScope.launch { reminders.delete(r); then() }
     suspend fun reminder(id: Long) = reminders.reminder(id)
 
-    /** 255: turning the lock on needs a 4–8 digit PIN (stored only as a salted hash); turning it off needs the current PIN. */
-    fun enableLock(pin: String, confirm: String, done: () -> Unit) = viewModelScope.launch {
-        when {
-            !PinHasher.isValidPin(pin) -> messages.tryEmit("Use 4 to 8 digits")
-            pin != confirm -> messages.tryEmit("The two PINs don't match")
-            else -> {
-                val hash = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { PinHasher.hash(pin) }
-                prefs.setAppLock(true, hash); prefs.resetPinFailures(); messages.tryEmit("App lock is on"); done()
-            }
-        }
+    /** 255: turning the lock on needs a new PIN of as many digits as chosen (stored only as a salted hash); changing it and turning the lock off need the current one. */
+    fun enableLock(pin: String, confirm: String, digits: Int, done: () -> Unit) = viewModelScope.launch { storing.once("pin") { if (newPin(pin, confirm, digits)) { messages.tryEmit("App lock is on"); done() } } }
+    fun changePin(current: String, pin: String, confirm: String, digits: Int, done: () -> Unit) = viewModelScope.launch { storing.once("pin") {
+        if (!isPin(current)) messages.tryEmit(context.getString(R.string.pin_wrong)) else if (newPin(pin, confirm, digits)) { messages.tryEmit(context.getString(R.string.pin_changed)); done() }
+    } }
+    fun disableLock(pin: String, done: () -> Unit) = viewModelScope.launch { if (isPin(pin)) { prefs.setAppLock(false, ""); messages.tryEmit("App lock is off"); done() } else messages.tryEmit("Wrong PIN") }
+
+    private suspend fun newPin(pin: String, confirm: String, digits: Int): Boolean {
+        if (pin.length != digits || !PinHasher.isValidPin(pin)) { messages.tryEmit(context.getString(R.string.pin_use, digits)); return false }
+        if (pin != confirm) { messages.tryEmit("The two PINs don't match"); return false }
+        // Working it out takes long on purpose, so never on the thread that draws.
+        val hash = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { PinHasher.hash(pin) }
+        prefs.setAppLock(true, hash, digits); prefs.resetPinFailures(); return true
     }
-    fun disableLock(pin: String, done: () -> Unit) = viewModelScope.launch {
-        val stored = prefs.current().pinHash
-        if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { PinHasher.verify(pin, stored) }) { prefs.setAppLock(false, ""); messages.tryEmit("App lock is off"); done() } else messages.tryEmit("Wrong PIN")
-    }
+    private suspend fun isPin(pin: String): Boolean { val stored = prefs.current().pinHash; return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { PinHasher.verify(pin, stored) } }
     fun setBiometric(v: Boolean) = viewModelScope.launch { prefs.setBiometric(v) }
     fun setLockAfter(s: Int) = viewModelScope.launch { prefs.setLockAfter(s) }
 
@@ -517,27 +521,49 @@ fun AboutScreen(nav: NavController, vm: SettingsViewModel = hiltViewModel()) {
 fun AppLockScreen(nav: NavController, vm: SettingsViewModel = hiltViewModel()) {
     val p by vm.preferences.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }; Messages(vm, snack)
-    var pin by remember { mutableStateOf("") }; var confirm by remember { mutableStateOf("") }
+    // PINs are never kept when Android closes the app, only how long the new one shall be.
+    var pin by remember { mutableStateOf("") }; var confirm by remember { mutableStateOf("") }; var current by remember { mutableStateOf("") }; var digits by rememberSaveable { mutableStateOf(4) }; var changing by rememberSaveable { mutableStateOf(false) }
+    fun clear() { pin = ""; confirm = ""; current = "" }
+    val new = @Composable {
+        Column(verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
+            BlFieldLabel(stringResource(R.string.pin_length)); BlSegmented(PIN_LENGTHS.map { it to stringResource(R.string.pin_digits, it) }, digits, { digits = it; pin = ""; confirm = "" })
+        }
+        PinField(pin, { pin = it }, digits, "New PIN"); PinField(confirm, { confirm = it }, digits, "Confirm PIN")
+    }
     val context = LocalContext.current
     val biometricAvailable = remember { androidx.biometric.BiometricManager.from(context).canAuthenticate(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG) == androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS }
     BlScreen("App lock", subtitle = "Android Keystore", onBack = { nav.popBackStack() }, snackbar = snack) {
         if (!p.appLockEnabled) {
-            BlText("Set a 4–8 digit PIN to turn on the lock. It is stored only as a salted hash on this phone; there is no recovery service, so keep a backup.", BlTheme.type.bodyMd)
-            BlTextField(pin, { if (it.length <= 8) pin = it.filter(Char::isDigit) }, label = "New PIN", style = FieldStyle.MONO, keyboardType = KeyboardType.NumberPassword, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
-            BlTextField(confirm, { if (it.length <= 8) confirm = it.filter(Char::isDigit) }, label = "Confirm PIN", style = FieldStyle.MONO, keyboardType = KeyboardType.NumberPassword, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
-            BlButton("Turn on App Lock", Modifier.fillMaxWidth()) { vm.enableLock(pin, confirm) { pin = ""; confirm = "" } }
+            BlText(stringResource(R.string.pin_intro), BlTheme.type.bodyMd)
+            new()
+            BlButton("Turn on App Lock", Modifier.fillMaxWidth()) { vm.enableLock(pin, confirm, digits) { clear() } }
         } else {
             BlCard(Modifier.fillMaxWidth(), verticalSpacing = 0.dp) {
                 BlSwitchRow("Require Fingerprint on Launch", p.biometricEnabled && biometricAvailable, { vm.setBiometric(it) },
                     subtitle = if (biometricAvailable) "Falls back to your PIN" else "No fingerprint enrolled on this phone")
-                BlSwitchRow("Offline Fallback PIN", true, {}, subtitle = "Always on while the lock is on")
+                BlSwitchRow(if (p.pinLength > 0) stringResource(R.string.pin_fallback, p.pinLength) else "Offline Fallback PIN", true, {}, subtitle = "Always on while the lock is on")
+                BlNavRow(stringResource(R.string.pin_change), subtitle = stringResource(R.string.pin_change_hint)) { clear(); if (p.pinLength in PIN_LENGTHS) digits = p.pinLength; changing = true }
             }
             BlDropdown(listOf(0, 60, 300, 900), p.lockAfterSeconds, { s -> if (s == 0) "Immediately" else "After ${s / 60} min in background" }, { vm.setLockAfter(it) }, fieldLabel = "Lock when leaving the app")
-            BlTextField(pin, { if (it.length <= 8) pin = it.filter(Char::isDigit) }, label = "Current PIN to turn off", style = FieldStyle.MONO, keyboardType = KeyboardType.NumberPassword, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
-            BlButton("Turn off App Lock", Modifier.fillMaxWidth(), style = BlButtonStyle.OUTLINED) { vm.disableLock(pin) { pin = "" } }
+            var off by remember { mutableStateOf("") }
+            PinField(off, { off = it }, PIN_LENGTHS.last(), "Current PIN to turn off")
+            BlButton("Turn off App Lock", Modifier.fillMaxWidth(), style = BlButtonStyle.OUTLINED) { vm.disableLock(off) { off = ""; clear() } }
+        }
+    }
+    if (changing && p.appLockEnabled) BlBottomSheet(stringResource(R.string.pin_change), { changing = false; clear() }) {
+        Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
+            PinField(current, { current = it }, PIN_LENGTHS.last(), stringResource(R.string.pin_current)); new()
+            BlButton(stringResource(R.string.pin_save), Modifier.fillMaxWidth()) { vm.changePin(current, pin, confirm, digits) { changing = false; clear() } }
         }
     }
 }
+
+/** Four digits as in the design, or more for whoever wants it. PINs of five and seven digits from earlier versions keep working. */
+private val PIN_LENGTHS = listOf(4, 6, 8)
+
+@Composable
+private fun PinField(value: String, onValue: (String) -> Unit, digits: Int, label: String) = BlTextField(value, { v -> v.filter(Char::isDigit).let { if (it.length <= digits) onValue(it) } }, label = label, style = FieldStyle.MONO,
+    keyboardType = KeyboardType.NumberPassword, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
 
 @Composable
 fun ResetDataScreen(nav: NavController, vm: SettingsViewModel = hiltViewModel()) {

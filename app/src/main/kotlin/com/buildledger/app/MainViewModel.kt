@@ -150,7 +150,7 @@ class MainViewModel @Inject constructor(
         if (remaining > 0) { onResult("Too many attempts. Try again in ${remaining / 1000 + 1} s or use your device lock."); return@launch }
         // PBKDF2 is deliberately slow: keep it off the main thread.
         val ok = p.pinHash.isNotEmpty() && withContext(Dispatchers.Default) { PinHasher.verify(pin, p.pinHash) }
-        if (ok) { unlock(); onResult(null) }
+        if (ok) { if (p.pinLength != pin.length) prefs.setPinLength(pin.length); unlock(); onResult(null) }
         else {
             val attempts = p.failedPinAttempts + 1
             val wait = LockoutPolicy.lockoutMillis(attempts)

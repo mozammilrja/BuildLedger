@@ -32,6 +32,8 @@ data class AppPreferences(
     val appLockEnabled: Boolean = false,
     val biometricEnabled: Boolean = true,
     val pinHash: String = "",
+    /** How many digits the PIN has: the lock shows as many dots and opens with the last one. 0 for a PIN of an earlier version, until it has been used once. */
+    val pinLength: Int = 0,
     val failedPinAttempts: Int = 0,
     val lockedUntil: Long = 0,
     /** Same lockout end on the monotonic clock (SystemClock.elapsedRealtime), valid only while [lockBootCount] matches. */
@@ -95,6 +97,7 @@ class UserPreferencesRepository(private val store: DataStore<Preferences>) {
         val lock = booleanPreferencesKey("app_lock")
         val biometric = booleanPreferencesKey("biometric")
         val pinHash = stringPreferencesKey("pin_hash")
+        val pinLength = intPreferencesKey("pin_length")
         val failed = intPreferencesKey("failed_pin")
         val lockedUntil = longPreferencesKey("locked_until")
         val lockedUntilElapsed = longPreferencesKey("locked_until_elapsed")
@@ -143,7 +146,7 @@ class UserPreferencesRepository(private val store: DataStore<Preferences>) {
             dateFormat = p[K.dateFormat] ?: "DD/MM/YYYY",
             appLockEnabled = p[K.lock] ?: false,
             biometricEnabled = p[K.biometric] ?: true,
-            pinHash = p[K.pinHash] ?: "",
+            pinHash = p[K.pinHash] ?: "", pinLength = p[K.pinLength] ?: 0,
             failedPinAttempts = p[K.failed] ?: 0,
             lockedUntil = p[K.lockedUntil] ?: 0,
             lockedUntilElapsed = p[K.lockedUntilElapsed] ?: 0,
@@ -177,11 +180,12 @@ class UserPreferencesRepository(private val store: DataStore<Preferences>) {
     suspend fun setCompactAmounts(v: Boolean) = edit { it[K.compact] = v }
     suspend fun setShowPaise(v: Boolean) = edit { it[K.showPaise] = v }
     suspend fun setDateFormat(v: String) = edit { it[K.dateFormat] = v }
-    suspend fun setAppLock(enabled: Boolean, pinHash: String? = null) = edit {
+    suspend fun setAppLock(enabled: Boolean, pinHash: String? = null, pinLength: Int = 0) = edit {
         it[K.lock] = enabled
-        if (pinHash != null) it[K.pinHash] = pinHash
-        if (!enabled) { it[K.pinHash] = ""; it[K.failed] = 0; it[K.lockedUntil] = 0; it[K.lockedUntilElapsed] = 0; it[K.lockBoot] = -1 }
+        if (pinHash != null) { it[K.pinHash] = pinHash; it[K.pinLength] = pinLength }
+        if (!enabled) { it[K.pinHash] = ""; it[K.pinLength] = 0; it[K.failed] = 0; it[K.lockedUntil] = 0; it[K.lockedUntilElapsed] = 0; it[K.lockBoot] = -1 }
     }
+    suspend fun setPinLength(digits: Int) = edit { it[K.pinLength] = digits }
     suspend fun setBiometric(v: Boolean) = edit { it[K.biometric] = v }
     suspend fun setLockAfter(seconds: Int) = edit { it[K.lockAfter] = seconds }
     suspend fun recordPinFailure(attempts: Int, lockedUntil: Long, lockedUntilElapsed: Long = 0, bootCount: Int = -1) = edit {

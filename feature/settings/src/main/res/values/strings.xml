@@ -185,4 +185,17 @@
     <string name="rc_done">Done</string>
     <string name="about_offline">Personal construction management for Android 10 to 17 that works completely offline: no cloud, no subscription, no account and no internet permission. Your ledger, photos and documents are encrypted on this phone, and so are backups.</string>
     <string name="about_google">Personal construction management for Android 10 to 17 that works offline, without an account or a subscription. Your ledger, photos and documents are encrypted on this phone, and so are backups. The internet is used only if you connect your own Google account: for encrypted copies in your own Drive.</string>
+
+    <!-- 255 App lock -->
+    <string name="pin_intro">Choose a PIN to turn on the lock. It is stored only as a salted hash on this phone; there is no recovery service, so keep a backup.</string>
+    <string name="pin_length">Length of the PIN</string>
+    <string name="pin_digits">%1$d digits</string>
+    <string name="pin_use">Use %1$d digits</string>
+    <string name="pin_fallback">%1$d-Digit Offline Fallback PIN</string>
+    <string name="pin_change">Change PIN</string>
+    <string name="pin_change_hint">Another PIN, with 4, 6 or 8 digits</string>
+    <string name="pin_current">Current PIN</string>
+    <string name="pin_save">Save the new PIN</string>
+    <string name="pin_changed">The PIN is changed</string>
+    <string name="pin_wrong">The current PIN is wrong</string>
 </resources>

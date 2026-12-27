@@ -188,7 +188,7 @@ class MainActivity : FragmentActivity() {
                         ) {
                             val lockView = LocalView.current
                             DisposableEffect(lockView) { shield.setLockWindow(lockView.rootView); onDispose { } }
-                            SameTextSize { LockScreen(activity = this@MainActivity, biometric = p.biometricEnabled, onUnlock = vm::unlock, verifyPin = vm::verifyPin) }
+                            SameTextSize { LockScreen(activity = this@MainActivity, biometric = p.biometricEnabled, digits = p.pinLength, onUnlock = vm::unlock, verifyPin = vm::verifyPin) }
                         }
                     }
                 }

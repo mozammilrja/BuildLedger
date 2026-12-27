@@ -26,16 +26,16 @@ class PreferencesFileTest {
 
     @Test fun merge_takesBackupSettings_keepsThisDevicesLock_andDoesNotTouchTheLiveFile() {
         val live = tmp.newFolder("live").resolve("p.preferences_pb"); val other = tmp.newFolder("other").resolve("p.preferences_pb")
-        prefs(live) { it.setTheme(ThemePreference.LIGHT); it.setBulkUnit("cum"); it.setAppLock(true, "this-hash"); it.recordPinFailure(3, 0) }
-        val backup = prefs(other) { it.setTheme(ThemePreference.DARK); it.setActiveProject(7); it.setAppLock(true, "other-hash"); it.exportAll() }
+        prefs(live) { it.setTheme(ThemePreference.LIGHT); it.setBulkUnit("cum"); it.setAppLock(true, "this-hash", 4); it.recordPinFailure(3, 0) }
+        val backup = prefs(other) { it.setTheme(ThemePreference.DARK); it.setActiveProject(7); it.setAppLock(true, "other-hash", 8); it.exportAll() }
         assertTrue(backup.keys.none { it in PreferencesFile.SECURITY_KEYS })
         val before = live.readBytes()
         val dest = tmp.newFolder("staged").resolve("p.preferences_pb")
-        PreferencesFile.merge(live, backup + ("pin_hash" to "s:injected") + ("app_lock" to "b:false"), dest)
+        PreferencesFile.merge(live, backup + ("pin_hash" to "s:injected") + ("pin_length" to "i:8") + ("app_lock" to "b:false"), dest)
         assertArrayEquals(before, live.readBytes())
         val r = prefs(dest) { it.current() }
         assertEquals(ThemePreference.DARK, r.theme); assertEquals(7L, r.activeProjectId); assertEquals("cft", r.bulkUnit)
-        assertTrue(r.appLockEnabled); assertEquals("this-hash", r.pinHash); assertEquals(3, r.failedPinAttempts)
+        assertTrue(r.appLockEnabled); assertEquals("this-hash", r.pinHash); assertEquals(4, r.pinLength); assertEquals(3, r.failedPinAttempts)
         assertEquals(listOf(dest.name), dest.parentFile!!.list()!!.toList())
     }
 

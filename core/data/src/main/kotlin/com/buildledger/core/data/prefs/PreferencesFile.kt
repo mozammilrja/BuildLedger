@@ -30,7 +30,7 @@ object PreferencesFile {
         // Automatic backup belongs to this phone too: its folder permission doesn't exist elsewhere.
         "auto_backup", "auto_backup_folder", "auto_backup_days", "auto_backup_keep", "auto_backup_charging", "auto_backup_seq",
         "cloud_backup", "cloud_wifi_only", "cloud_account", "cloud_seq", "cloud_last",
-        "pin_hash", "failed_pin", "locked_until", "locked_until_elapsed", "lock_boot_count", "app_lock")
+        "pin_hash", "pin_length", "failed_pin", "locked_until", "locked_until_elapsed", "lock_boot_count", "app_lock")
 
     /**
      * In no backup, and off after a restore: the owner went back to earlier records on purpose, and sync would at once bring the later ones again.

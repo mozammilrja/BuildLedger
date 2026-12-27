@@ -25,6 +25,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.buildledger.core.data.prefs.UserPreferencesRepository
 import com.buildledger.core.designsystem.component.dividedAt
+import com.buildledger.core.security.PinHasher
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.runBlocking
@@ -112,6 +113,7 @@ class EveryDeviceTest {
     private fun buttons() = ui.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false).flatMap { r -> buildList { each(r) { n, _ -> if (n.config.getOrNull(SemanticsActions.OnClick)?.action != null && !n.config.contains(SemanticsProperties.Disabled) && !n.config.contains(SemanticsActions.SetText)) add(n) } } }
     /** The house with the longest names, and with `-e text 150` the app's own text size, on top of Android's. */
     private fun house() = runBlocking { sample.settings(); prefs.setEase(textScale = args.getString("text")?.toInt() ?: 100); sample.build(); sample.addCosts(); sample.longNames() }
+    private fun locked() = ui.onAllNodes(hasContentDescription("digits entered", substring = true)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     private fun windows() = ui.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false).size
 
     @Test fun everyScreen_fitsThisDevice() {
@@ -134,11 +136,24 @@ class EveryDeviceTest {
                             inst.runOnMainSync { b.config[SemanticsActions.OnClick].action!!() }; Thread.sleep(90); settle()
                             opened(name, before); show() } } }
             }
-        } finally { inst.removeMonitor(guard); runBlocking { sample.remove(); sample.settings(); prefs.setEase(textScale = 100) } }
+            // The lock isn't a page. It lies over every page, and all its keys have to be there at once: nobody looks for the 0 by scrolling. For four digits, for eight, and for a PIN of an earlier version.
+            if ("LOCK" in range.split(',') && !open) for (digits in listOf(4, 8, 0)) { runBlocking { prefs.setAppLock(true, PinHasher.hash("48264826"), digits); prefs.setBiometric(false) }; val id = "LOCK$digits"
+                ActivityScenario.launch<MainActivity>(Intent(ctx, MainActivity::class.java)).use { ui.waitUntil("the lock", 10_000) { locked() }; settle()
+                    val keys = buttons().filter { words(it) in KEYS }; if (keys.size != 12 || keys.any { it.boundsInRoot.height < it.size.height - 1 || it.boundsInRoot.width < it.size.width - 1 }) found.getOrPut("keys of the lock not all visible: ${keys.filter { it.boundsInRoot.height >= it.size.height - 1 }.map(::words)}") { sortedSetOf() } += id
+                    looked++; look(true).forEach { found.getOrPut(it) { sortedSetOf() } += id }
+                    // Opened with the keys, then the page of the lock while it is on, and the window for another PIN.
+                    if (digits == 8) { "48264826".forEach { k -> inst.runOnMainSync { buttons().first { words(it) == "$k" }.config[SemanticsActions.OnClick].action!!() }; runCatching { ui.waitForIdle() } }
+                        ui.waitUntil("opened", 10_000) { !locked() }
+                        it.openAnew(ui, com.buildledger.core.navigation.S255AppLockBiometrics::class, "{}"); settle(); looked++; look(false).forEach { f -> found.getOrPut(f) { sortedSetOf() } += "S255 on" }
+                        ui.onNode(hasText("Change PIN")).performScrollTo(); inst.runOnMainSync { buttons().first { b -> words(b).startsWith("Change PIN") }.config[SemanticsActions.OnClick].action!!() }; ui.waitUntil("the window", 5_000) { windows() > 1 }; settle(); opened++
+                        look(true).forEach { f -> found.getOrPut(f) { sortedSetOf() } += "S255>Change PIN" } } }
+                runBlocking { prefs.setAppLock(false, "") } }
+        } finally { inst.removeMonitor(guard); runBlocking { prefs.setAppLock(false, ""); sample.remove(); sample.settings(); prefs.setEase(textScale = 100) } }
         if (windows == "yes" && seenNow.isNotEmpty()) list.writeText(((if (list.exists()) list.readLines() else emptyList()).filter { it.substringBefore('\t') !in seenNow.map { s -> s.substringBefore('\t') } } + seenNow).joinToString("\n"))
         val report = found.entries.joinToString("\n") { (k, v) -> "$k  [${v.joinToString()}]" }; java.io.File(inst.targetContext.filesDir, "device.txt").writeText("== $device: $looked screens, $opened windows, ${found.size} findings\n$report\n${if (missing.isEmpty()) "" else "not found again: ${missing.size}: ${missing.take(30).joinToString()}"}\n"); Log.i("BLDevice", "$device: $looked screens, ${found.size} findings")
         assertTrue("$device: $looked screens, $opened windows\n$report", found.isEmpty() && looked > 0)
     }
 
-    private companion object { val LEAVE = setOf("Back", "Home", "Work", "Ledger", "Tools", "More", "Restart now", "Load demo project") }
+    private companion object { val KEYS = ("0123456789".map { "$it" } + "Delete the last digit" + "Fingerprint or screen lock").toSet()
+        val LEAVE = setOf("Back", "Home", "Work", "Ledger", "Tools", "More", "Restart now", "Load demo project") }
 }

@@ -34,7 +34,7 @@ class AppLockTest {
     @Inject lateinit var prefs: UserPreferencesRepository
     private lateinit var before: AppPreferences
     @Before fun setUp() { hilt.inject(); before = runBlocking { prefs.current() } }
-    @After fun restore() = runBlocking { prefs.setAppLock(before.appLockEnabled, before.pinHash); prefs.setBiometric(before.biometricEnabled); prefs.setLockAfter(before.lockAfterSeconds) }
+    @After fun restore() = runBlocking { prefs.setAppLock(before.appLockEnabled, before.pinHash, before.pinLength); prefs.setBiometric(before.biometricEnabled); prefs.setLockAfter(before.lockAfterSeconds) }
 
     private fun MainActivity.content() = findViewById<View>(android.R.id.content)
     private fun MainActivity.secure() = window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
