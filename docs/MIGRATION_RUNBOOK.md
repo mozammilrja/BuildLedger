@@ -5,7 +5,7 @@ A list to print or tick off. Your current BuildLedger is not changed, stopped or
 You do the steps yourself on the phone, because they show your records and need your password. Nobody who helps you needs to see either.
 
 ## Before
-- [ ] BuildLedger 2 is installed (2.1.2 or later) and you have tried it with a test house. **Everything in it is replaced** by your records.
+- [ ] BuildLedger 2 is installed (2.1.3 or later) and you have tried it with a test house. **Everything in it is replaced** by your records.
 - [ ] A computer or a USB drive for a second copy of the backup.
 
 ## 1. Note what is there (old app)

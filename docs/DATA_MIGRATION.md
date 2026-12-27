@@ -2,7 +2,7 @@
 
 A list to tick off, with a table for your figures: `MIGRATION_RUNBOOK.md`.
 
-BuildLedger 2 (from 2.0.0; the first public version is 2.1.2) is signed with a **new key**, because the password of the old one is lost. Android never lets an app with another key update an installed one. So it is a separate app, with its own id
+BuildLedger 2 (from 2.0.0; the first public version is 2.1.3) is signed with a **new key**, because the password of the old one is lost. Android never lets an app with another key update an installed one. So it is a separate app, with its own id
 and name: it installs **beside** your current app, and you carry your records over once, with an encrypted backup. Nothing in this guide changes or removes the old app.
 
 | App on the phone | Name | Package | Can make the backup? |

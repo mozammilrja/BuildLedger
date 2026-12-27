@@ -55,9 +55,9 @@ materials, bills, photos, measurements and reports.
 <h3>Android</h3>
 <p><sub>Android 10+ · ARM phones · English · about 30 MB</sub></p>
 
-<a href="https://github.com/mozammilrja/BuildLedger/releases/download/v2.1.2/buildledger-2.1.2-9.apk"><img src="https://img.shields.io/badge/Download_for_Android-APK_2.1.2-E32636?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Download BuildLedger 2.1.2 for Android (APK)" height="48" /></a>
+<a href="https://github.com/mozammilrja/BuildLedger/releases/download/v2.1.3/buildledger-2.1.3-10.apk"><img src="https://img.shields.io/badge/Download_for_Android-APK_2.1.3-E32636?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Download BuildLedger 2.1.3 for Android (APK)" height="48" /></a>
 
-<p><sub><a href="https://github.com/mozammilrja/BuildLedger/releases/tag/v2.1.2">Release notes and checksum</a> · <a href="https://github.com/mozammilrja/BuildLedger/releases">All versions</a></sub></p>
+<p><sub><a href="https://github.com/mozammilrja/BuildLedger/releases/tag/v2.1.3">Release notes and checksum</a> · <a href="https://github.com/mozammilrja/BuildLedger/releases">All versions</a></sub></p>
 
 </div>
 
@@ -67,6 +67,14 @@ materials, bills, photos, measurements and reports.
 3. Play Protect may warn about an app it doesn't know.
 
 The app is called **BuildLedger 2** on the phone. It installs next to a 1.x version, which it can't update; `docs/DATA_MIGRATION.md` shows how to move your records.
+
+### Automatic updates
+
+BuildLedger has no internet permission, so it can't look for new versions itself. [Obtainium](https://github.com/ImranR98/Obtainium) does that for you. It is free and open source, watches this page, tells you when there is a new version and installs it over the old one. Your records stay.
+
+1. Install Obtainium from [its page](https://github.com/ImranR98/Obtainium/releases/latest) or from F-Droid.
+2. On the phone, open this link: **[Add BuildLedger to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.buildledger.home%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fmozammilrja%2FBuildLedger%22%2C%22author%22%3A%22mozammilrja%22%2C%22name%22%3A%22BuildLedger%202%22%7D)**
+3. Install BuildLedger there, or press "Update" if you have it already.
 
 ## State
 In development. What works, what doesn't and what was tested: `docs/FEATURE_MATRIX.md`. Known limits: `docs/KNOWN_LIMITATIONS.md`. Plan: `docs/ROADMAP.md`.

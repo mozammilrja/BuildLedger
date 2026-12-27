@@ -1,4 +1,4 @@
-# Known limitations: BuildLedger 2.1.2
+# Known limitations: BuildLedger 2.1.3
 
 ## Not proven yet
 - **On a phone only in part.** On a Nothing Phone (2a) with Android 17, 2.0.0 was installed, started and measured, and all screens were opened in both themes. The remaining automatic tests ran on
