@@ -36,8 +36,10 @@ import com.buildledger.core.common.Outcome
 import com.buildledger.core.common.TimeSource
 import com.buildledger.core.data.repo.LedgerRepository
 import com.buildledger.core.database.entity.PaymentEntity
+import com.buildledger.core.database.entity.RateHistoryEntity
 import com.buildledger.core.database.entity.WorkAccountEntity
 import com.buildledger.core.database.entity.WorkerEntity
+import com.buildledger.core.database.entity.kind
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.component.BlAlertBanner
@@ -69,6 +71,8 @@ import com.buildledger.core.model.Money
 import com.buildledger.core.model.PaymentMode
 import com.buildledger.core.model.PaymentType
 import com.buildledger.core.model.VerificationStatus
+import com.buildledger.core.model.WageBasis
+import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.model.WorkerRole
 import com.buildledger.core.model.sumOfMoney
 import com.buildledger.core.navigation.S042AddWorker
@@ -121,6 +125,10 @@ private fun NotCounted(s: WorkforceSnapshot, nav: NavController, work: WorkAccou
 @Composable
 internal fun wagesText(p: WorkerPosition): String = when { p.due.isPositive -> stringResource(R.string.wage_line_remaining, p.due.inr()); p.paidOver.isPositive -> stringResource(R.string.wage_line_ahead, p.paidOver.inr()); else -> stringResource(R.string.wages_none) }
 
+/** "₹700 per day", or "₹90 per hour" for whoever is paid by the hour. */
+@Composable
+private fun rate(w: WorkerEntity, r: RateHistoryEntity): String = if (w.wageBasis == WageBasis.HOURLY && r.hourlyRatePaise > 0) stringResource(R.string.wage_rate_hour, Money(r.hourlyRatePaise).inr()) else stringResource(R.string.wage_rate, Money(r.dailyRatePaise).inr())
+
 // ---------------------------------------------------------------- 293 One worker
 
 /** 293 — One labourer or mistri: every day worked and every payment with its date, and what remained after it. One work account at a time. */
@@ -136,7 +144,7 @@ fun WorkerAccountScreen(nav: NavController, workerId: Long, asked: Long, vm: Wor
     val lines = remember(s, account?.id) { account?.let { WorkforceMath.statement(workerId, it.id, s.facts, s.payments) }.orEmpty().asReversed() }
     val due = here?.due ?: Money.ZERO; val ahead = here?.paidOver ?: Money.ZERO; val facts = s.factsOf(workerId).filter { it.accountId == account?.id }
     BlListScreen(
-        title = w?.name.orEmpty(), subtitle = w?.let { listOfNotNull(it.role.label, s.rateOn(workerId)?.let { r -> stringResource(R.string.wage_rate, Money(r.dailyRatePaise).inr()) }, account?.let { a -> "Account ${a.code}" }).joinToString(" · ") },
+        title = w?.name.orEmpty(), subtitle = w?.let { listOfNotNull(it.kind.label, s.rateOn(workerId)?.let { r -> rate(it, r) }, account?.let { a -> "Account ${a.code}" }).joinToString(" · ") },
         onBack = { nav.popBackStack() }, actions = { if (w != null) BlIconButton("person", stringResource(R.string.wage_profile)) { nav.navigate(S044WorkerProfile(workerId)) } },
         bottomBar = if (w == null || account == null) null else ({
             if (w.isActive) BlButton(stringResource(R.string.wage_attendance), Modifier.weight(1f), style = BlButtonStyle.SECONDARY, icon = "event_available", horizontalPadding = BlSpace.sm) { nav.navigate(S057MarkSingleAttendance(workerId = workerId, accountId = account.id)) }
@@ -244,7 +252,7 @@ class PayWorkerViewModel @Inject constructor(handle: SavedStateHandle, data: Wor
 fun PayWorkerScreen(nav: NavController, vm: PayWorkerViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle(); val f by vm.form.collectAsStateWithLifecycle(); val c = BlTheme.colors; val w = s.worker(vm.workerId); val name = w?.name.orEmpty()
     val account = vm.account(s, f); val due = vm.due(s, f)
-    BlScreen(stringResource(R.string.pay_title, name.ifEmpty { "…" }), subtitle = w?.role?.label, onBack = { nav.popBackStack() },
+    BlScreen(stringResource(R.string.pay_title, name.ifEmpty { "…" }), subtitle = w?.let { listOfNotNull(it.kind.label, s.rateOn(it.id)?.let { r -> rate(it, r) }).joinToString(" · ") }, onBack = { nav.popBackStack() },
         bottomBar = if (w == null || f.savedId > 0) null else ({ BlButton(stringResource(R.string.pay_save), Modifier.fillMaxWidth(), enabled = !f.saving) { vm.save() } })) {
         if (w == null) { if (s.loaded) BlEmptyState("person_off", stringResource(R.string.wage_gone), stringResource(R.string.wage_gone_body)); return@BlScreen }
         if (f.savedId > 0) {
@@ -283,14 +291,14 @@ fun PayWorkerScreen(nav: NavController, vm: PayWorkerViewModel = hiltViewModel()
 /** 295 — Pay day: every labourer and mistri with days, wages, payments and what remains, whoever gets most first. */
 @Composable
 fun WagesToPayScreen(nav: NavController, vm: WorkforceViewModel = hiltViewModel()) {
-    val s by vm.state.collectAsStateWithLifecycle(); val c = BlTheme.colors; var roleName by rememberSaveable { mutableStateOf("") }; val role = WorkerRole.entries.firstOrNull { it.name == roleName }
+    val s by vm.state.collectAsStateWithLifecycle(); val c = BlTheme.colors; var only by rememberSaveable { mutableStateOf("") }
     val rows = remember(s) { s.workers.map { it to s.wages(it.id) }.filter { (w, p) -> w.isActive || p.due.isPositive || p.paidOver.isPositive }.sortedWith(compareByDescending<Pair<WorkerEntity, WorkerPosition>> { it.second.due.paise }.thenBy { it.first.name }) }
-    val shown = rows.filter { role == null || it.first.role == role }; val total = shown.sumOfMoney { it.second.due }; val ahead = shown.sumOfMoney { it.second.paidOver }
+    val kinds = rows.map { it.first.kind }.distinct().sortedWith(WorkerKind.ORDER); val kind = kinds.firstOrNull { it.key == only }
+    val shown = rows.filter { kind == null || it.first.kind == kind }; val total = shown.sumOfMoney { it.second.due }; val ahead = shown.sumOfMoney { it.second.paidOver }
     BlListScreen(stringResource(R.string.wages_title), subtitle = s.project?.name, onBack = { nav.popBackStack() }, header = if (rows.isEmpty()) null else ({
         Column(Modifier.padding(horizontal = BlSpace.page)) { HeroCard(stringResource(R.string.wages_total), total.inr(), caption = stringResource(R.string.wages_people, shown.count { it.second.due.isPositive }, shown.size)) { if (ahead.isPositive) BlText(stringResource(R.string.wages_ahead, ahead.inr()), BlTheme.type.bodySm, color = c.warning) } }
-        val roles = rows.map { it.first.role }.distinct().sortedBy { it.ordinal }
-        if (roles.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = BlSpace.page), horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
-            BlChip(stringResource(R.string.wages_all, rows.size), role == null) { roleName = "" }; roles.forEach { r -> BlChip(stringResource(R.string.wages_role, r.label, rows.count { it.first.role == r }), role == r) { roleName = if (role == r) "" else r.name } } }
+        if (kinds.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = BlSpace.page), horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
+            BlChip(stringResource(R.string.wages_all, rows.size), kind == null) { only = "" }; kinds.forEach { k -> BlChip(stringResource(R.string.wages_role, k.label, rows.count { it.first.kind == k }), kind == k) { only = if (kind == k) "" else k.key } } }
     })) {
         if (s.loaded && rows.isEmpty()) item { BlEmptyState("groups", stringResource(R.string.wages_empty), stringResource(R.string.wages_empty_body), primaryAction = stringResource(R.string.wages_add), onPrimary = { nav.navigate(S042AddWorker()) }) }
         if (s.openPayments.isNotEmpty()) item(key = "open") { NotCounted(s, nav) }
@@ -299,7 +307,7 @@ fun WagesToPayScreen(nav: NavController, vm: WorkforceViewModel = hiltViewModel(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         BlText(w.name, BlTheme.type.titleMd)
-                        BlText(stringResource(R.string.wages_line, w.role.label, IndianFormat.quantity(p.days), p.earned.inr(), (p.paid - p.unlinkedPaid).inr()), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
+                        BlText(stringResource(R.string.wages_line, listOfNotNull(w.kind.label, s.rateOn(w.id)?.let { r -> rate(w, r) }).joinToString(" · "), IndianFormat.quantity(p.days), p.earned.inr(), (p.paid - p.unlinkedPaid).inr()), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                         BlText(wagesText(p), BlTheme.type.titleSm, color = if (p.due.isPositive) c.onSurface else if (p.paidOver.isPositive) c.warning else c.success)
                         if (p.due.isPositive && p.paidOver.isPositive) BlText(stringResource(R.string.wage_line_ahead, p.paidOver.inr()), BlTheme.type.bodySm, color = c.warning)
                         s.notCounted(w.id).let { if (it.isPositive) BlText(stringResource(R.string.wage_not_counted, it.inr()), BlTheme.type.bodySm, color = c.warning) }

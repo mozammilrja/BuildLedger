@@ -3,6 +3,7 @@ package com.buildledger.core.finance
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.PaymentType
 import com.buildledger.core.model.VerificationStatus
+import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.model.WorkerRole
 import com.buildledger.core.model.sumOfMoney
 import java.math.BigDecimal
@@ -21,6 +22,7 @@ import java.math.RoundingMode
 data class AttendanceFact(val id: Long, val accountId: Long, val epochDay: Long, val line: AttendanceLine) {
     val workerId: Long get() = line.workerId
     val role: WorkerRole get() = line.role
+    val kind: WorkerKind get() = line.kind
     val fraction: BigDecimal get() = line.fraction
     /** Wage this entry adds to its account: zero when the day is covered by a contract. */
     val wage: Money get() = if (line.includedInContract) Money.ZERO else FinancialEngine.wage(line)
@@ -71,7 +73,7 @@ data class RollUp(val from: Long, val to: Long, val days: List<DayTotal>) {
 
 enum class DayMark(val symbol: String) { FULL("P"), PARTIAL("½"), ABSENT("A"), NONE("") }
 
-data class RoleHeadcount(val role: WorkerRole, val present: Int, val total: Int)
+data class RoleHeadcount(val kind: WorkerKind, val present: Int, val total: Int) { val role: WorkerRole get() = kind.role }
 
 data class SkillSplit(val skilledDays: BigDecimal, val skilledWage: Money, val generalDays: BigDecimal, val generalWage: Money) {
     val totalDays: BigDecimal get() = skilledDays + generalDays
@@ -102,9 +104,8 @@ sealed interface AttendanceDiscrepancy {
 data class WageLine(val epochDay: Long, val change: Money, val remaining: Money, val attendance: AttendanceFact? = null, val payment: PaymentLine? = null)
 
 object WorkforceMath {
-    private val GENERAL = setOf(WorkerRole.LABOUR, WorkerRole.HELPER)
-    /** Labourers and helpers; everybody else is a mistri or another trade. */
-    fun isGeneral(role: WorkerRole): Boolean = role in GENERAL
+    /** Labourers and helpers; everybody else is a mistri or another trade. Somebody whose kind was typed is what the user chose with it. */
+    fun isGeneral(role: WorkerRole): Boolean = role.isLabour
 
     /** Money that counts as paid, by the engine's rules: live payments and advances minus refunds; reversed/deleted ignored. */
     fun paid(payments: List<PaymentLine>): Money {
@@ -192,16 +193,16 @@ object WorkforceMath {
 
     /** Mistri and skilled trades against general labour (labour and helpers), by man-days and wage cost. */
     fun skillSplit(facts: List<AttendanceFact>): SkillSplit {
-        val (general, skilled) = facts.partition { it.role in GENERAL }
+        val (general, skilled) = facts.partition { it.role.isLabour }
         return SkillSplit(loggedDays(skilled), wages(skilled), loggedDays(general), wages(general))
     }
 
-    /** Workers present per role on one day, against the roster (active workers plus anyone who was marked). */
-    fun headcount(dayFacts: List<AttendanceFact>, roster: Map<Long, WorkerRole>): List<RoleHeadcount> {
-        val present = dayFacts.filter { it.present }.associate { it.workerId to it.role }
-        val all = roster + dayFacts.associate { it.workerId to it.role }
-        return all.entries.groupBy({ it.value }, { it.key }).map { (role, ids) -> RoleHeadcount(role, ids.count { it in present }, ids.size) }
-            .sortedBy { it.role.ordinal }
+    /** Workers present per kind on one day, against the roster (active workers plus anyone who was marked). */
+    fun headcount(dayFacts: List<AttendanceFact>, roster: Map<Long, WorkerKind>): List<RoleHeadcount> {
+        val present = dayFacts.filter { it.present }.associate { it.workerId to it.kind }
+        val all = roster + dayFacts.associate { it.workerId to it.kind }
+        return all.entries.groupBy({ it.value }, { it.key }).map { (kind, ids) -> RoleHeadcount(kind, ids.count { it in present }, ids.size) }
+            .sortedWith(compareBy(WorkerKind.ORDER) { it.kind })
     }
 
     /**

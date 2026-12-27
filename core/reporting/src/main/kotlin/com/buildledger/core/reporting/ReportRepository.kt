@@ -6,6 +6,7 @@ import com.buildledger.core.data.repo.MaterialRepository
 import com.buildledger.core.data.repo.ProjectFinance
 import com.buildledger.core.data.repo.ProjectRepository
 import com.buildledger.core.data.repo.WorkforceRepository
+import com.buildledger.core.database.entity.kind
 import com.buildledger.core.finance.BudgetLine
 import com.buildledger.core.finance.FinancialEngine
 import com.buildledger.core.finance.WorkforceMath
@@ -269,7 +270,7 @@ class ReportRepository @Inject constructor(
         val rows = ids.map { wid ->
             val f = facts.filter { it.workerId == wid }
             val w = workers[wid]
-            listOf(w?.name ?: "Worker $wid", w?.role?.label ?: "", IndianFormat.quantity(WorkforceMath.loggedDays(f)),
+            listOf(w?.name ?: "Worker $wid", w?.kind?.label ?: "", IndianFormat.quantity(WorkforceMath.loggedDays(f)),
                 IndianFormat.quantity(f.fold(BigDecimal.ZERO) { a, x -> a + x.line.overtimeHours }), WorkforceMath.wages(f).f(),
                 WorkforceMath.paid(payments.filter { it.workerId == wid }.map { it.line }).f())
         }

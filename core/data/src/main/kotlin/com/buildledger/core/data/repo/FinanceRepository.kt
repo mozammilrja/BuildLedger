@@ -21,6 +21,7 @@ import com.buildledger.core.database.entity.PurchaseItemEntity
 import com.buildledger.core.database.entity.ReconciliationIssueEntity
 import com.buildledger.core.database.entity.SupplierEntity
 import com.buildledger.core.database.entity.WorkAccountEntity
+import com.buildledger.core.database.entity.kind
 import com.buildledger.core.finance.AccountInputs
 import com.buildledger.core.finance.AccountSummary
 import com.buildledger.core.finance.AdjustmentLine
@@ -44,6 +45,7 @@ import com.buildledger.core.model.PricingMethod
 import com.buildledger.core.model.PurchaseStatus
 import com.buildledger.core.model.ReconciliationStatus
 import com.buildledger.core.model.ReconciliationType
+import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.model.WorkerRole
 import com.buildledger.core.model.sumOfMoney
 import kotlinx.coroutines.CoroutineDispatcher
@@ -75,7 +77,8 @@ data class ProjectLedger(
     val purchases: List<PurchaseEntity>,
     val purchaseItems: List<PurchaseItemEntity>,
     val suppliers: List<SupplierEntity>,
-    val roles: Map<Long, WorkerRole>,
+    /** What each worker does, the names the user typed included. */
+    val kinds: Map<Long, WorkerKind>,
     val retentionReleases: List<com.buildledger.core.database.entity.RetentionReleaseEntity> = emptyList(),
     /** v5 append-only recipient allocations of this project's payments. */
     val allocations: List<com.buildledger.core.database.entity.PaymentRecipientAllocationEntity> = emptyList(),
@@ -156,7 +159,7 @@ class FinanceRepository @Inject constructor(
                 purchases = a[12] as List<PurchaseEntity>,
                 purchaseItems = a[13] as List<PurchaseItemEntity>,
                 suppliers = a[14] as List<SupplierEntity>,
-                roles = (a[15] as List<com.buildledger.core.database.entity.WorkerEntity>).associate { it.id to it.role },
+                kinds = (a[15] as List<com.buildledger.core.database.entity.WorkerEntity>).associate { it.id to it.kind },
                 retentionReleases = a[16] as List<com.buildledger.core.database.entity.RetentionReleaseEntity>,
                 allocations = a[17] as List<com.buildledger.core.database.entity.PaymentRecipientAllocationEntity>,
             )
@@ -209,8 +212,9 @@ class FinanceRepository @Inject constructor(
                 l.milestones.filter { it.contractId == c.id }.map { MilestoneLine(it.id, it.title, Money(it.amountPaise), it.completedEpochDay != null) }
             } ?: emptyList(),
             attendance = l.attendance.filter { it.workAccountId == a.id }.map { att ->
+                val kind = l.kinds[att.workerId]
                 AttendanceLine(
-                    workerId = att.workerId, role = l.roles[att.workerId] ?: WorkerRole.LABOUR, fraction = att.fraction,
+                    workerId = att.workerId, role = kind?.role ?: WorkerRole.LABOUR, trade = kind?.own.orEmpty(), fraction = att.fraction,
                     basis = att.wageBasis, hours = att.hours, overtimeHours = att.overtimeHours,
                     dailyRate = Money(att.dailyRatePaise), hourlyRate = Money(att.hourlyRatePaise),
                     overtimeRatePerHour = Money(att.overtimeRatePerHourPaise),

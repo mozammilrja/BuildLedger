@@ -7,6 +7,7 @@
     <string name="wage_earned">Earned</string>
     <string name="wage_paid">Paid</string>
     <string name="wage_rate">%1$s per day</string>
+    <string name="wage_rate_hour">%1$s per hour</string>
     <string name="wage_ahead_hint">%1$s more was paid here than was earned. It is kept apart and not taken off what you owe for other work.</string>
     <string name="wage_unverified">%1$s of what was paid still has to be verified.</string>
     <string name="wage_elsewhere">For other work: %1$s to pay.</string>
@@ -121,4 +122,17 @@
     <string name="who_problem">That didn\'t work</string>
     <string name="who_none">Every payment has its worker</string>
     <string name="who_none_body">What remains for each labourer and mistri includes all payments for daily wages.</string>
+
+    <!-- 042/043 A kind of worker the user names -->
+    <string name="kind_other">Other name…</string>
+    <string name="kind_name">What are they called?</string>
+    <string name="kind_name_hint">e.g. Putty mistri, Bar bender</string>
+    <string name="kind_counts">Their wages count as</string>
+    <string name="kind_labour">Labour</string>
+    <string name="kind_trade">Mistri or other trade</string>
+    <string name="kind_all">Change “%1$s” for everybody</string>
+    <plurals name="kind_all_hint">
+        <item quantity="one">%1$d other worker has this name too.</item>
+        <item quantity="other">%1$d other workers have this name too.</item>
+    </plurals>
 </resources>

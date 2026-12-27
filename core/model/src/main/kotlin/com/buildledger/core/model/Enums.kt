@@ -27,8 +27,8 @@ enum class WorkAccountStatus(override val label: String) : Labeled {
 }
 
 @Serializable
-enum class WorkerRole(override val label: String) : Labeled {
-    MISTRI("Mistri"), LABOUR("Labour"), HELPER("Helper"), CARPENTER("Carpenter"), ELECTRICIAN("Electrician"),
+enum class WorkerRole(override val label: String, /** Counts as labour; everybody else is a mistri or another trade. */ val isLabour: Boolean = false) : Labeled {
+    MISTRI("Mistri"), LABOUR("Labour", true), HELPER("Helper", true), CARPENTER("Carpenter"), ELECTRICIAN("Electrician"),
     PLUMBER("Plumber"), PAINTER("Painter"), TILER("Tile mistri"), WELDER("Welder"), SUPERVISOR("Supervisor"), OTHER("Other")
 }
 

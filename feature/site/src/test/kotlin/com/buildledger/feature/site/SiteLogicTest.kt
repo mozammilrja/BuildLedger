@@ -3,6 +3,7 @@ package com.buildledger.feature.site
 import com.buildledger.core.database.entity.AttendanceEntity
 import com.buildledger.core.database.entity.CuringScheduleEntity
 import com.buildledger.core.database.entity.WorkProgressEntity
+import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.model.WorkerRole
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -33,7 +34,7 @@ class SiteLogicTest {
         fun a(worker: Long, frac: String, day: Long = cast) = AttendanceEntity(projectId = 1, workAccountId = 1, workerId = worker, epochDay = day, status = com.buildledger.core.model.AttendanceStatus.PRESENT, fraction = BigDecimal(frac),
             dailyRatePaise = 50_000, createdAt = 0, updatedAt = 0)
         val s = SiteState(attendance = listOf(a(1, "1"), a(2, "0.5"), a(3, "0"), a(2, "0.5"), a(4, "1", cast + 1)),
-            roles = mapOf(1L to WorkerRole.MISTRI, 2L to WorkerRole.LABOUR, 3L to WorkerRole.LABOUR))
-        assertEquals(mapOf(WorkerRole.MISTRI to 1, WorkerRole.LABOUR to 1), s.crewOn(cast))
+            kinds = mapOf(1L to WorkerKind(WorkerRole.MISTRI), 2L to WorkerKind(WorkerRole.LABOUR), 3L to WorkerKind(WorkerRole.LABOUR)))
+        assertEquals(mapOf(WorkerKind(WorkerRole.MISTRI) to 1, WorkerKind(WorkerRole.LABOUR) to 1), s.crewOn(cast))
     }
 }

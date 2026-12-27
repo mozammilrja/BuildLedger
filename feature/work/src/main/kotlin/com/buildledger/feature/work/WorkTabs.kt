@@ -79,6 +79,7 @@ import com.buildledger.core.model.PaymentType
 import com.buildledger.core.model.PricingMethod
 import com.buildledger.core.model.StockMovementType
 import com.buildledger.core.model.VerificationStatus
+import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.model.WorkerRole
 import com.buildledger.core.navigation.S056DailyAttendanceSheet
 import com.buildledger.core.navigation.S057MarkSingleAttendance
@@ -101,7 +102,7 @@ private fun day(millis: Long) = IndianFormat.dateTime(millis).substringBefore(" 
 
 // ---------------------------------------------------------------- 032 Attendance
 
-private data class AttendanceDay(val epochDay: Long, val byRole: Map<WorkerRole, BigDecimal>, val wage: Money, val inContract: Boolean)
+private data class AttendanceDay(val epochDay: Long, val byKind: Map<WorkerKind, BigDecimal>, val wage: Money, val inContract: Boolean)
 
 /** 032 — Work attendance tab: wages by role and day-wise entries for this account. */
 @Composable
@@ -112,22 +113,22 @@ fun WorkAttendanceTabScreen(nav: NavController, vm: AccountViewModel = hiltViewM
     // Each entry paired with the engine's line for it (same order as FinanceRepository.inputsFor), so contract coverage matches the totals.
     val lines = s?.let { st2 -> st2.ledger.attendance.filter { it.workAccountId == vm.accountId }.zip(st2.inputs.attendance) }.orEmpty()
     val days = lines.groupBy { it.first.epochDay }.map { (d, l) ->
-        AttendanceDay(d, l.groupBy { it.second.role }.mapValues { (_, x) -> x.fold(BigDecimal.ZERO) { a, p -> a + p.first.fraction } },
+        AttendanceDay(d, l.groupBy { it.second.kind }.mapValues { (_, x) -> x.fold(BigDecimal.ZERO) { a, p -> a + p.first.fraction } },
             l.fold(Money.ZERO) { a, p -> a + FinancialEngine.wage(p.second) }, l.all { it.second.includedInContract })
     }.sortedByDescending { it.epochDay }
     val wages = s?.summary?.wages
-    val subtitle = wages?.byRole?.entries?.sortedBy { it.key.ordinal }?.joinToString(" · ") { "${it.key.label} ${IndianFormat.quantity(it.value.days)}d" }
+    val subtitle = wages?.byKind?.entries?.sortedWith(compareBy(WorkerKind.ORDER) { it.key })?.joinToString(" · ") { "${it.key.label} ${IndianFormat.quantity(it.value.days)}d" }
     AccountScaffold(s?.let { "Account ${it.account.code} — Attendance" } ?: "Attendance", subtitle?.ifBlank { null } ?: s?.account?.name, 1, vm.accountId, nav,
         actions = { BlIconButton("add", "Mark attendance") { nav.navigate(S057MarkSingleAttendance(accountId = vm.accountId)) } }) {
         if (s == null) return@AccountScaffold
-        if (wages != null && wages.byRole.isNotEmpty()) item {
+        if (wages != null && wages.byKind.isNotEmpty()) item {
             BlCard(Modifier.fillMaxWidth()) {
-                wages.byRole.entries.sortedBy { it.key.ordinal }.chunked(2).forEach { row ->
+                wages.byKind.entries.sortedWith(compareBy(WorkerKind.ORDER) { it.key }).chunked(2).forEach { row ->
                     Row {
-                        row.forEach { (role, w) ->
-                            val rates = s.inputs.attendance.filter { !it.includedInContract && it.role == role }.map { it.dailyRate }.distinct()
+                        row.forEach { (kind, w) ->
+                            val rates = s.inputs.attendance.filter { !it.includedInContract && it.kind == kind }.map { it.dailyRate }.distinct()
                             Column(Modifier.weight(1f)) {
-                                BlText("${role.label} (${IndianFormat.quantity(w.days)}${rates.singleOrNull()?.let { r -> " × ${r.inr()}" } ?: " d"})", BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 1)
+                                BlText("${kind.label} (${IndianFormat.quantity(w.days)}${rates.singleOrNull()?.let { r -> " × ${r.inr()}" } ?: " d"})", BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 1)
                                 BlText(w.amount.inr(), BlTheme.type.displayMdMobile, maxLines = 1)
                             }
                         }
@@ -146,7 +147,7 @@ fun WorkAttendanceTabScreen(nav: NavController, vm: AccountViewModel = hiltViewM
         items(days, key = { it.epochDay }) { d ->
             BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S056DailyAttendanceSheet(d.epochDay)) }, padding = PaddingValues(BlSpace.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BlText("${IndianFormat.date(d.epochDay)} · ${d.byRole.entries.sortedBy { it.key.ordinal }.joinToString(" + ") { "${IndianFormat.quantity(it.value)} ${it.key.label}" }}",
+                    BlText("${IndianFormat.date(d.epochDay)} · ${d.byKind.entries.sortedWith(compareBy(WorkerKind.ORDER) { it.key }).joinToString(" + ") { "${IndianFormat.quantity(it.value)} ${it.key.label}" }}",
                         BlTheme.type.monoSm, Modifier.weight(1f), maxLines = 2)
                     BlText(if (d.inContract) "In contract" else d.wage.inr(), BlTheme.type.monoSm, color = if (d.inContract) c.onSurfaceSecondary else c.onSurface)
                 }

@@ -7,6 +7,7 @@ import com.buildledger.core.model.PricingMethod
 import com.buildledger.core.model.ReconciliationStatus
 import com.buildledger.core.model.VerificationStatus
 import com.buildledger.core.model.WageBasis
+import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.model.WorkerRole
 import com.buildledger.core.model.sumOfMoney
 import java.math.BigDecimal
@@ -37,7 +38,11 @@ data class AttendanceLine(
     val hourlyRate: Money = Money.ZERO,
     val overtimeRatePerHour: Money = Money.ZERO,
     val includedInContract: Boolean = false,
-)
+    /** What the user calls this kind of worker, when it is none of the known ones. It changes no amount. */
+    val trade: String = "",
+) {
+    val kind: WorkerKind get() = WorkerKind.of(role, trade)
+}
 
 data class PaymentLine(
     val id: Long,
@@ -82,13 +87,18 @@ enum class BalanceStatus(val label: String) {
 }
 
 data class WageBreakdown(
-    val byRole: Map<WorkerRole, RoleWage>,
+    /** One entry for each kind of worker, the typed ones too: "Painter", "Putty mistri". */
+    val byKind: Map<WorkerKind, RoleWage>,
     val totalDays: BigDecimal,
     val total: Money,
     val excludedContractDays: BigDecimal,
-)
+) {
+    val byRole: Map<WorkerRole, RoleWage> = byKind.entries.groupBy({ it.key.role }, { it.value }).mapValues { (_, l) -> l.reduce(RoleWage::plus) }
+}
 
-data class RoleWage(val days: BigDecimal, val hours: BigDecimal, val overtimeHours: BigDecimal, val amount: Money)
+data class RoleWage(val days: BigDecimal, val hours: BigDecimal, val overtimeHours: BigDecimal, val amount: Money) {
+    operator fun plus(o: RoleWage) = RoleWage(days + o.days, hours + o.hours, overtimeHours + o.overtimeHours, amount + o.amount)
+}
 
 data class AccountSummary(
     val accountId: Long,
@@ -147,7 +157,7 @@ object FinancialEngine {
 
     fun wageBreakdown(lines: List<AttendanceLine>): WageBreakdown {
         val counted = lines.filterNot { it.includedInContract }
-        val byRole = counted.groupBy { it.role }.mapValues { (_, l) ->
+        val byKind = counted.groupBy { it.kind }.mapValues { (_, l) ->
             RoleWage(
                 days = l.fold(BigDecimal.ZERO) { a, x -> a + x.fraction },
                 hours = l.fold(BigDecimal.ZERO) { a, x -> a + x.hours },
@@ -156,9 +166,9 @@ object FinancialEngine {
             )
         }
         return WageBreakdown(
-            byRole = byRole,
+            byKind = byKind,
             totalDays = counted.fold(BigDecimal.ZERO) { a, x -> a + x.fraction },
-            total = byRole.values.sumOfMoney { it.amount },
+            total = byKind.values.sumOfMoney { it.amount },
             excludedContractDays = lines.filter { it.includedInContract }.fold(BigDecimal.ZERO) { a, x -> a + x.fraction },
         )
     }

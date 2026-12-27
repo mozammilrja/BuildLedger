@@ -11,9 +11,12 @@ import com.buildledger.core.database.entity.RateHistoryEntity
 import com.buildledger.core.database.entity.WorkerAssignmentEntity
 import com.buildledger.core.database.entity.WorkerEntity
 import com.buildledger.core.database.entity.WorkerGroupEntity
+import com.buildledger.core.database.entity.kind
 import com.buildledger.core.model.AttendanceStatus
 import com.buildledger.core.model.AuditAction
 import com.buildledger.core.model.WageBasis
+import com.buildledger.core.model.WorkerKind
+import com.buildledger.core.model.WorkerRole
 import java.math.BigDecimal
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -61,8 +64,8 @@ class WorkforceRepository @Inject constructor(
     }
 
     /** Creates a worker with their first rate, or updates details (rates change only through [changeRate]). */
-    suspend fun saveWorker(w: WorkerEntity, initialRate: RateHistoryEntity? = null): Outcome<Long> {
-        val errors = validateWorker(w.name, w.phone, if (w.id == 0L) initialRate?.dailyRatePaise ?: 0 else null).toMutableMap()
+    suspend fun saveWorker(worker: WorkerEntity, initialRate: RateHistoryEntity? = null): Outcome<Long> {
+        val w = worker.of(WorkerKind.of(worker.role, worker.trade)); val errors = validateWorker(w.name, w.phone, if (w.id == 0L) initialRate?.dailyRatePaise ?: 0 else null).toMutableMap()
         if (w.phone.isNotBlank() && dao.countDuplicates(w.name.trim(), w.phone, w.id) > 0) errors["name"] = "A worker with this name and phone already exists"
         if (errors.isNotEmpty()) return Outcome.Invalid(errors)
         val now = time.nowMillis()
@@ -70,10 +73,20 @@ class WorkforceRepository @Inject constructor(
             val id = if (w.id == 0L) dao.insertWorker(w.copy(name = w.name.trim(), createdAt = now, updatedAt = now))
             else { dao.updateWorker(w.copy(updatedAt = now)); w.id }
             if (w.id == 0L && initialRate != null) dao.insertRate(initialRate.copy(workerId = id, createdAt = now))
-            rec.audit(null, Recorder.WORKER, id, if (w.id == 0L) AuditAction.CREATE else AuditAction.UPDATE, "${w.role.label} ${w.name.trim()} ${if (w.id == 0L) "added" else "updated"}")
-            rec.index(Recorder.WORKER, id, null, w.name, w.role.label, w.phone)
+            rec.audit(null, Recorder.WORKER, id, if (w.id == 0L) AuditAction.CREATE else AuditAction.UPDATE, "${w.kind.label} ${w.name.trim()} ${if (w.id == 0L) "added" else "updated"}")
+            rec.index(Recorder.WORKER, id, null, w.name, w.kind.label, w.phone)
             id
         })
+    }
+
+    /** With a typed name the role can only say labour or not. */
+    private fun WorkerEntity.of(k: WorkerKind) = copy(role = if (k.own.isEmpty()) k.role else if (k.role.isLabour) WorkerRole.LABOUR else WorkerRole.OTHER, trade = k.own)
+
+    /** Everybody who is still called [from] is called [to] from now on: for a name that was misspelt. Their days and wages stay as they are. Returns how many it were. */
+    suspend fun renameKind(from: WorkerKind, to: WorkerKind): Int = db.withTransaction {
+        val now = time.nowMillis(); val same = dao.allWorkers().filter { it.kind == from }
+        same.forEach { old -> val w = old.of(to).copy(updatedAt = now); dao.updateWorker(w); rec.audit(null, Recorder.WORKER, w.id, AuditAction.UPDATE, "${w.name} is now ${to.label}, before ${from.label}"); rec.index(Recorder.WORKER, w.id, null, w.name, w.kind.label, w.phone) }
+        same.size
     }
 
     /**

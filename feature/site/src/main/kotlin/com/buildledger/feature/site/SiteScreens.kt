@@ -68,6 +68,7 @@ import com.buildledger.core.designsystem.component.blToggleable
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.IssueSeverity
 import com.buildledger.core.model.IssueStatus
+import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.model.WorkerRole
 import com.buildledger.core.navigation.S197StageProgressTracker
 import com.buildledger.core.navigation.S198DailySiteDiary
@@ -102,7 +103,7 @@ data class SiteState(
     val quality: List<ChecklistItemEntity> = emptyList(),
     val accounts: List<WorkAccountEntity> = emptyList(),
     val attendance: List<AttendanceEntity> = emptyList(),
-    val roles: Map<Long, WorkerRole> = emptyMap(),
+    val kinds: Map<Long, WorkerKind> = emptyMap(),
     val today: LocalDate = LocalDate.now(),
 ) {
     val projectId: Long get() = project?.id ?: 0L
@@ -115,8 +116,8 @@ data class SiteState(
     fun account(id: Long?) = accounts.firstOrNull { it.id == id }
     fun log(id: Long) = logs.firstOrNull { it.id == id }
     /** Workers present on a day, by role (from attendance), e.g. "1 Mistri • 3 Labour". */
-    fun crewOn(day: Long): Map<WorkerRole, Int> = attendance.filter { it.epochDay == day && (it.fraction.signum() > 0 || it.hours.signum() > 0) }
-        .map { it.workerId }.distinct().groupingBy { roles[it] ?: WorkerRole.LABOUR }.eachCount()
+    fun crewOn(day: Long): Map<WorkerKind, Int> = attendance.filter { it.epochDay == day && (it.fraction.signum() > 0 || it.hours.signum() > 0) }
+        .map { it.workerId }.distinct().groupingBy { kinds[it] ?: WorkerKind(WorkerRole.LABOUR) }.eachCount()
 }
 
 /** Curing: days are counted from casting; watering is logged per day in [CuringScheduleEntity.curedDays]. */
@@ -157,7 +158,7 @@ class SiteViewModel @Inject constructor(
             finance.observeLedger(p.id),
         ) { (stages, logs, issues), (curing, quality), ledger ->
             SiteState(true, p, stages.sortedBy { it.sortOrder }, logs.sortedByDescending { it.epochDay }, issues, curing, quality,
-                ledger.accounts.filter { it.archivedAt == null }, ledger.attendance, ledger.roles, time.today())
+                ledger.accounts.filter { it.archivedAt == null }, ledger.attendance, ledger.kinds, time.today())
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SiteState())
 
@@ -185,7 +186,7 @@ class SiteViewModel @Inject constructor(
 @Composable
 private fun Messages(vm: SiteViewModel, snack: SnackbarHostState) { LaunchedEffect(vm) { vm.messages.collect { snack.showSnackbar(it) } } }
 
-private fun crewText(m: Map<WorkerRole, Int>): String = m.entries.sortedBy { it.key.ordinal }.joinToString(" • ") { "${it.value} ${it.key.label}" }
+private fun crewText(m: Map<WorkerKind, Int>): String = m.entries.sortedWith(compareBy(WorkerKind.ORDER) { it.key }).joinToString(" • ") { "${it.value} ${it.key.label}" }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // 196 — Progress & diary hub

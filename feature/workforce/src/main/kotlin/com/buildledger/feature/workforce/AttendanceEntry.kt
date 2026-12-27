@@ -43,6 +43,7 @@ import com.buildledger.core.database.entity.AttendanceEntity
 import com.buildledger.core.database.entity.RateHistoryEntity
 import com.buildledger.core.database.entity.WorkAccountEntity
 import com.buildledger.core.database.entity.WorkerEntity
+import com.buildledger.core.database.entity.kind
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.component.BadgeTone
@@ -133,7 +134,7 @@ data class ShiftForm(
     fun line(workerId: Long, worker: WorkerEntity?, rate: RateHistoryEntity?, coveredByContract: Boolean): AttendanceLine? {
         rate ?: return null
         return AttendanceLine(
-            workerId = workerId, role = worker?.role ?: com.buildledger.core.model.WorkerRole.LABOUR,
+            workerId = workerId, role = worker?.role ?: com.buildledger.core.model.WorkerRole.LABOUR, trade = worker?.trade.orEmpty(),
             fraction = parsedFraction() ?: return null, basis = if (status == AttendanceStatus.HOURLY) WageBasis.HOURLY else WageBasis.DAILY,
             hours = parsedHours() ?: return null, overtimeHours = parsedOvertime() ?: return null,
             dailyRate = Money(rate.dailyRatePaise), hourlyRate = Money(rate.hourlyRatePaise), overtimeRatePerHour = Money(rate.overtimeRatePerHourPaise),
@@ -296,7 +297,7 @@ class BulkAttendanceViewModel @Inject constructor(
     time: TimeSource,
 ) : ViewModel() {
     private val route = handle.toRoute<S058BulkAttendanceEntry>()
-    val forOneWork = route.accountId > 0
+    val accountId = route.accountId; val forOneWork = accountId > 0
     val today: LocalDate = time.today()
     private val _day = MutableStateFlow(if (route.epochDay < 0) today.toEpochDay() else route.epochDay)
     val day = _day.asStateFlow()
@@ -325,7 +326,7 @@ class BulkAttendanceViewModel @Inject constructor(
                 ?: s.defaultAccount(w.id, day)
         val existing = s.finance.ledger.attendance.firstOrNull { it.workerId == w.id && it.workAccountId == acc?.id && it.epochDay == day }
         BulkRow(w, acc, s.rateOn(w.id, day), existing, route.accountId <= 0 || existing != null || s.primaryAccount(w.id, day)?.id == route.accountId)
-    }
+    }.let { l -> if (forOneWork) l.sortedByDescending { it.usual } else l } // who usually works here comes first
 
     fun isSelected(r: BulkRow, sel: Map<Long, Boolean>) = r.rate != null && r.account != null && (sel[r.worker.id] ?: r.usual)
     fun statusOf(r: BulkRow, st: Map<Long, AttendanceStatus>) = st[r.worker.id] ?: r.existing?.status ?: AttendanceStatus.PRESENT
@@ -392,7 +393,7 @@ fun BulkAttendanceScreen(nav: NavController, entry: NavBackStackEntry, vm: BulkA
     val total = chosen.fold(Money.ZERO) { a, r -> a + vm.wage(s, r, st, day) }
     BlListScreen(
         title = "Bulk attendance", subtitle = "${IndianFormat.date(day)} • ${chosen.size} selected", onBack = { nav.popBackStack() }, snackbar = snack,
-        actions = { BlIconButton("calendar_today", "Change date") { nav.navigate(S068AttendanceDatePickerSheet(day)) } },
+        actions = { BlIconButton("person_add", "Add worker") { nav.navigate(S042AddWorker(accountId = vm.accountId)) }; BlIconButton("calendar_today", "Change date") { nav.navigate(S068AttendanceDatePickerSheet(day)) } },
         header = {
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = BlSpace.page), horizontalArrangement = Arrangement.spacedBy(BlSpace.xs), verticalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
                 val allFull = chosen.isNotEmpty() && chosen.all { vm.statusOf(it, st) == AttendanceStatus.PRESENT }
@@ -407,7 +408,7 @@ fun BulkAttendanceScreen(nav: NavController, entry: NavBackStackEntry, vm: BulkA
                 enabled = !saving && chosen.isNotEmpty()) { vm.apply { nav.afterAttendanceSaved(it) } }
         },
     ) {
-        if (s.loaded && rows.isEmpty()) item { BlEmptyState("groups", "No active workers", "Add workers first, then mark them all here in one go.", primaryAction = "Add worker", onPrimary = { nav.navigate(S042AddWorker()) }) }
+        if (s.loaded && rows.isEmpty()) item { BlEmptyState("groups", "No active workers", "Add workers first, then mark them all here in one go.", primaryAction = "Add worker", onPrimary = { nav.navigate(S042AddWorker(accountId = vm.accountId)) }) }
         if (vm.forOneWork && rows.isNotEmpty()) item { BlText(stringResource(R.string.bulk_tick, rows.firstNotNullOfOrNull { it.account }?.label().orEmpty()), BlTheme.type.bodyMd, color = c.onSurfaceSecondary) }
         items(rows, key = { it.worker.id }) { r ->
             val on = vm.isSelected(r, sel)
@@ -422,8 +423,10 @@ fun BulkAttendanceScreen(nav: NavController, entry: NavBackStackEntry, vm: BulkA
                         BlText(when {
                             r.account == null -> "No work account"
                             r.rate == null -> "Account ${r.account.code} • No rate on this date"
+                            // For one work the account is the same for all of them; what they do is what tells them apart.
+                            vm.forOneWork -> "${r.worker.kind.label} • ${Money(r.rate.dailyRatePaise).inr()}"
                             else -> "Account ${r.account.code} • ${Money(r.rate.dailyRatePaise).inr()}"
-                        } + if (r.existing != null) " • marked" else "", BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)
+                        } + if (r.existing != null) " • marked" else "", BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = if (vm.forOneWork) Int.MAX_VALUE else 1)
                     }
                     val label = r.existing?.takeIf { st[r.worker.id] == null && (it.status == AttendanceStatus.CUSTOM || it.status == AttendanceStatus.HOURLY) }?.let(::shiftLabel)
                         ?: when (status) { AttendanceStatus.PRESENT -> "Full (1.0)"; AttendanceStatus.HALF_DAY -> "Half (0.5)"; else -> "Absent" }

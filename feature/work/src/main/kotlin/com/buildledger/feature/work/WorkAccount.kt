@@ -70,6 +70,7 @@ import com.buildledger.core.model.OwnerType
 import com.buildledger.core.model.PricingMethod
 import com.buildledger.core.model.StockMovementType
 import com.buildledger.core.model.WorkAccountStatus
+import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.navigation.S040EditWorkAccount
 import com.buildledger.core.navigation.S073AddPayment
 import com.buildledger.core.navigation.S079UnverifiedPaymentsAudit
@@ -226,8 +227,8 @@ private fun breakdown(s: AccountState, extras: List<AdditionalWorkEntity>): List
             listOf(Line("Base (${IndianFormat.quantity(s.inputs.measuredQuantity)} $unit × ${Money(a.unitRatePaise).inr()})", sum.baseCost))
         PricingMethod.FIXED -> listOf(Line("Contract amount", sum.baseCost))
         PricingMethod.MILESTONE -> listOf(Line(if (s.inputs.milestones.isNotEmpty()) "Milestones (${s.inputs.milestones.size})" else "Contract amount", sum.baseCost))
-        PricingMethod.DAILY_WAGE, PricingMethod.HOURLY -> sum.wages?.byRole?.entries?.sortedBy { it.key.ordinal }?.map { (role, w) ->
-            Line("${role.label} (${IndianFormat.quantity(w.days)} d)", w.amount)
+        PricingMethod.DAILY_WAGE, PricingMethod.HOURLY -> sum.wages?.byKind?.entries?.sortedWith(compareBy(WorkerKind.ORDER) { it.key })?.map { (kind, w) ->
+            Line("${kind.label} (${IndianFormat.quantity(w.days)} d)", w.amount)
         }?.ifEmpty { null } ?: listOf(Line("Wages (no attendance yet)", Money.ZERO))
     }
     return base +

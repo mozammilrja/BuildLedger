@@ -38,6 +38,7 @@ import com.buildledger.core.database.entity.AttendanceEntity
 import com.buildledger.core.database.entity.RateHistoryEntity
 import com.buildledger.core.database.entity.WorkAccountEntity
 import com.buildledger.core.database.entity.WorkerEntity
+import com.buildledger.core.database.entity.kind
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.component.BlAlertBanner
@@ -215,7 +216,7 @@ fun DailyAttendanceScreen(nav: NavController, entry: NavBackStackEntry, vm: Dail
                 Row(Modifier.fillMaxWidth().blClickable(enabled = r.entry != null) { r.entry?.let { nav.navigate(S065EditAttendanceEntry(it.id)) } }, verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f)) {
                         BlText(r.worker.name, BlTheme.type.titleMd)
-                        BlText(listOfNotNull(r.worker.role.label, r.rate?.let { "${Money(it.dailyRatePaise).inr()}/day" } ?: "No rate", r.account?.let { "Account ${it.code}" }).joinToString(" • "),
+                        BlText(listOfNotNull(r.worker.kind.label, r.rate?.let { "${Money(it.dailyRatePaise).inr()}/day" } ?: "No rate", r.account?.let { "Account ${it.code}" }).joinToString(" • "),
                             BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)
                     }
                     BlText(when {

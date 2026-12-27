@@ -225,7 +225,7 @@ class MigrationTest {
 
     @Test
     fun everyTableIsEitherSyncedOrDeliberatelyLocal() {
-        val db = helper.createDatabase(name, 12)
+        val db = helper.createDatabase(name, BuildLedgerDatabase.VERSION)
         val tables = db.query("SELECT name FROM sqlite_master WHERE type = 'table'").use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
             .filter { it != "android_metadata" && it != "room_master_table" && !it.startsWith("sqlite_") && !it.startsWith("search_index_") }.toSet()
         assertEquals(tables, (SyncSchema.TABLES + SyncSchema.LOCAL_ONLY).toSet()); assertEquals(SyncSchema.TABLES.size, SyncSchema.TABLES.toSet().size)
@@ -278,5 +278,19 @@ class MigrationTest {
         helper.createDatabase(name, 11).apply { execSQL("INSERT INTO sync_aliases (uuid, canonical) VALUES ('b', 'a')"); execSQL("INSERT INTO sync_versions (uuid, vector) VALUES ('a', 'x:3')"); close() }
         val db = helper.runMigrationsAndValidate(name, 12, true, *BuildLedgerDatabase.MIGRATIONS)
         db.query("SELECT a.canonical, a.told, v.vector, (SELECT COUNT(*) FROM sync_loose) FROM sync_aliases a JOIN sync_versions v ON v.uuid = a.canonical").use { c -> c.moveToFirst(); assertEquals(listOf("a", "0", "x:3", "0"), (0..3).map(c::getString)) }; db.close()
+    }
+
+    /** v12 to v13, as in 2.0.0 to 2.1.0: every worker keeps role, wage and days; nobody has a name of their own yet. Writing one is a change that other phones get. */
+    @Test
+    fun migrate12to13_keepsWorkers() {
+        helper.createDatabase(name, 12).apply { SyncSchema.onOpen(this, "phone-a")
+            execSQL("INSERT INTO workers (id, name, phone, role, wageBasis, isActive, deactivatedReason, joinedEpochDay, notes, createdAt, updatedAt) VALUES (4, 'Ramesh', '98', 'MISTRI', 'DAILY', 1, '', 20000, 'n', 1, 2), (5, 'Ravi', '', 'OTHER', 'HOURLY', 0, 'left', NULL, '', 1, 2)")
+            execSQL("INSERT INTO rate_history (id, workerId, dailyRatePaise, hourlyRatePaise, overtimeRatePerHourPaise, effectiveFromEpochDay, reason, createdAt) VALUES (7, 4, 80000, 0, 10000, 20000, 'Joining rate', 1)"); close() }
+        val db = helper.runMigrationsAndValidate(name, 13, true, *BuildLedgerDatabase.MIGRATIONS); SyncSchema.onOpen(db, "phone-a")
+        fun rows(sql: String) = db.query(sql).use { c -> buildList { while (c.moveToNext()) add((0 until c.columnCount).map { c.getString(it) }) } }
+        assertEquals(listOf(listOf("4", "Ramesh", "98", "MISTRI", "DAILY", "1", "", "20000", "n", ""), listOf("5", "Ravi", "", "OTHER", "HOURLY", "0", "left", null, "", "")), rows("SELECT id, name, phone, role, wageBasis, isActive, deactivatedReason, joinedEpochDay, notes, trade FROM workers ORDER BY id"))
+        assertEquals(listOf(listOf("4", "80000", "10000")), rows("SELECT workerId, dailyRatePaise, overtimeRatePerHourPaise FROM rate_history"))
+        val before = rows("SELECT rowId, uuid, revision FROM sync_records WHERE tableName = 'workers' ORDER BY rowId"); assertEquals(listOf("1", "1"), before.map { it[2] })
+        db.execSQL("UPDATE workers SET trade = 'Putty mistri' WHERE id = 5"); assertEquals(listOf(before[0], before[1].dropLast(1) + "2"), rows("SELECT rowId, uuid, revision FROM sync_records WHERE tableName = 'workers' ORDER BY rowId")); db.close()
     }
 }

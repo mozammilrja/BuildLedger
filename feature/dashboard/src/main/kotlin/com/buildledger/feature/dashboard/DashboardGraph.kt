@@ -54,6 +54,7 @@ import com.buildledger.core.database.entity.AttendanceEntity
 import com.buildledger.core.database.entity.AuditLogEntity
 import com.buildledger.core.database.entity.ProjectEntity
 import com.buildledger.core.database.entity.WorkerEntity
+import com.buildledger.core.database.entity.kind
 import com.buildledger.core.designsystem.BlRadius
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
@@ -86,6 +87,7 @@ import com.buildledger.core.model.AttachmentKind
 import com.buildledger.core.model.AuditAction
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
+import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.model.WorkerRole
 import com.buildledger.core.ui.lockAwareDialog
 import com.buildledger.core.navigation.S006HomeDashboardDark
@@ -141,7 +143,7 @@ fun NavGraphBuilder.dashboardGraph(nav: NavController) {
     composable<S010GlobalActivityFeed> { ActivityFeed(nav) }
 }
 
-data class TodayLabour(val workers: Int, val byRole: Map<WorkerRole, Int>, val cost: Money, val costByRole: Map<WorkerRole, Money>)
+data class TodayLabour(val workers: Int, val byKind: Map<WorkerKind, Int>, val cost: Money, val costByKind: Map<WorkerKind, Money>)
 
 data class DashboardState(
     val loading: Boolean = true,
@@ -180,13 +182,13 @@ class DashboardViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardState())
 
     private fun today(att: List<AttendanceEntity>, workers: List<WorkerEntity>, facts: List<AttendanceFact>): TodayLabour {
-        val roles = workers.associate { it.id to it.role }
+        val kinds = workers.associate { it.id to it.kind }
         val present = att.filter { it.fraction.signum() > 0 || it.hours.signum() > 0 }
-        val grouped = present.groupBy { roles[it.workerId] ?: WorkerRole.LABOUR }
+        val grouped = present.groupBy { kinds[it.workerId] ?: WorkerKind(WorkerRole.LABOUR) }
         val paidFacts = facts.filter { it.wage.isPositive }
-        val costByRole = paidFacts.groupBy { it.role }.mapValues { (_, l) -> l.fold(Money.ZERO) { a, x -> a + x.wage } }
+        val costByKind = paidFacts.groupBy { it.kind }.mapValues { (_, l) -> l.fold(Money.ZERO) { a, x -> a + x.wage } }
         return TodayLabour(present.map { it.workerId }.distinct().size, grouped.mapValues { (_, l) -> l.map { it.workerId }.distinct().size },
-            paidFacts.fold(Money.ZERO) { a, x -> a + x.wage }, costByRole)
+            paidFacts.fold(Money.ZERO) { a, x -> a + x.wage }, costByKind)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -264,12 +266,12 @@ fun HomeDashboard(nav: NavController, vm: DashboardViewModel = hiltViewModel()) 
                 BlCard(Modifier.weight(1f).blClickable { nav.navigate(S056DailyAttendanceSheet()) }, padding = PaddingValues(BlSpace.md), verticalSpacing = 4.dp) {
                     BlText("Today's attendance", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                     BlText("${t.workers} Worker${if (t.workers == 1) "" else "s"}", BlTheme.type.displayMdMobile)
-                    BlText(t.byRole.entries.sortedBy { it.key.ordinal }.joinToString(" · ") { "${it.value} ${it.key.label}" }.ifEmpty { "Not marked yet" }, BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)
+                    BlText(t.byKind.entries.sortedWith(compareBy(WorkerKind.ORDER) { it.key }).joinToString(" · ") { "${it.value} ${it.key.label}" }.ifEmpty { "Not marked yet" }, BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)
                 }
                 BlCard(Modifier.weight(1f), padding = PaddingValues(BlSpace.md), verticalSpacing = 4.dp) {
                     BlText("Today's labour cost", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
                     BlText(t.cost.inr(), BlTheme.type.displayMdMobile)
-                    BlText(t.costByRole.values.joinToString(" + ") { it.inr() }.ifEmpty { "₹0" }, BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)
+                    BlText(t.costByKind.entries.sortedWith(compareBy(WorkerKind.ORDER) { it.key }).map { it.value }.joinToString(" + ") { it.inr() }.ifEmpty { "₹0" }, BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {

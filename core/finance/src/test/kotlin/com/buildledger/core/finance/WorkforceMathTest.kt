@@ -4,6 +4,7 @@ import com.buildledger.core.model.Money
 import com.buildledger.core.model.PaymentType
 import com.buildledger.core.model.VerificationStatus
 import com.buildledger.core.model.WageBasis
+import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.model.WorkerRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -130,13 +131,13 @@ class WorkforceMathTest {
     }
 
     @Test fun headcount_countsDistinctWorkersPerRole() {
-        val roster = mapOf(1L to WorkerRole.LABOUR, 2L to WorkerRole.MISTRI, 4L to WorkerRole.LABOUR)
+        val roster = mapOf(1L to WorkerKind(WorkerRole.LABOUR), 2L to WorkerKind(WorkerRole.MISTRI), 4L to WorkerKind(WorkerRole.LABOUR))
         val day = listOf(fact(1, 1, d18, "1", 500), fact(2, 1, d18, "0.5", 800, WorkerRole.MISTRI), fact(2, 2, d18, "0.5", 800, WorkerRole.MISTRI),
             fact(5, 1, d18, "1", 600, WorkerRole.HELPER))
         val h = WorkforceMath.headcount(day, roster).associateBy { it.role }
-        assertEquals(RoleHeadcount(WorkerRole.MISTRI, 1, 1), h[WorkerRole.MISTRI])
-        assertEquals(RoleHeadcount(WorkerRole.LABOUR, 1, 2), h[WorkerRole.LABOUR])
-        assertEquals(RoleHeadcount(WorkerRole.HELPER, 1, 1), h[WorkerRole.HELPER])
+        assertEquals(RoleHeadcount(WorkerKind(WorkerRole.MISTRI), 1, 1), h[WorkerRole.MISTRI])
+        assertEquals(RoleHeadcount(WorkerKind(WorkerRole.LABOUR), 1, 2), h[WorkerRole.LABOUR])
+        assertEquals(RoleHeadcount(WorkerKind(WorkerRole.HELPER), 1, 1), h[WorkerRole.HELPER])
     }
 
     @Test fun discrepancies_reportFactsOnly() {

@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import com.buildledger.core.database.entity.WorkerEntity
+import com.buildledger.core.database.entity.kind
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.component.BlBadge
@@ -41,6 +42,7 @@ import com.buildledger.core.designsystem.component.blClickable
 import com.buildledger.core.finance.FinancialEngine
 import com.buildledger.core.finance.WorkerPosition
 import com.buildledger.core.model.Money
+import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.model.WorkerRole
 import com.buildledger.core.navigation.S041AllWorkersContractors
 import com.buildledger.core.navigation.S042AddWorker
@@ -55,6 +57,7 @@ enum class BalanceFilter(val label: String) { DUE("Payment Due"), OVERPAID("Over
 
 internal const val KEY_ROLE = "workforce.role"
 internal const val KEY_BALANCE = "workforce.balance"
+private val USUAL = listOf(WorkerRole.MISTRI, WorkerRole.LABOUR, WorkerRole.HELPER).map { WorkerKind(it) }
 
 fun WorkerPosition.matches(f: BalanceFilter?): Boolean = when (f) {
     null -> true
@@ -70,12 +73,12 @@ fun AllWorkersScreen(nav: NavController, entry: NavBackStackEntry, vm: Workforce
     val handle = entry.savedStateHandle
     val roleKey by handle.getStateFlow(KEY_ROLE, "").collectAsStateWithLifecycle()
     val balanceKey by handle.getStateFlow(KEY_BALANCE, "").collectAsStateWithLifecycle()
-    val role = WorkerRole.entries.firstOrNull { it.name == roleKey }
+    val kinds = s.workers.map { it.kind }.distinct().sortedWith(WorkerKind.ORDER); val role = (kinds + USUAL).firstOrNull { it.key == roleKey }
     val balance = BalanceFilter.entries.firstOrNull { it.name == balanceKey }
     val c = BlTheme.colors
     val active = s.activeWorkers
     val totals = FinancialEngine.summarizeProject(s.finance.workAccounts.map { it.second })
-    fun visible(list: List<WorkerEntity>) = list.filter { (role == null || it.role == role) && s.position(it.id).matches(balance) }
+    fun visible(list: List<WorkerEntity>) = list.filter { (role == null || it.kind == role) && s.position(it.id).matches(balance) }
     val shown = visible(active)
     val inactive = visible(s.workers.filterNot { it.isActive })
     BlListScreen(
@@ -104,9 +107,11 @@ fun AllWorkersScreen(nav: NavController, entry: NavBackStackEntry, vm: Workforce
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = BlSpace.page), horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
                 BlChip("All (${active.size})", role == null) { handle[KEY_ROLE] = "" }
-                val chipRoles = (listOf(WorkerRole.MISTRI, WorkerRole.LABOUR) + listOfNotNull(role)).distinct()
-                chipRoles.forEach { r -> BlChip("${r.label} (${active.count { it.role == r }})", role == r) { handle[KEY_ROLE] = if (role == r) "" else r.name } }
+                val chip: @Composable (WorkerKind) -> Unit = { k -> BlChip("${k.label} (${active.count { it.kind == k }})", role == k) { handle[KEY_ROLE] = if (role == k) "" else k.key } }
+                val first = (USUAL.take(2) + listOfNotNull(role)).distinct(); first.forEach { chip(it) }
                 BlChip("Contractors (${s.contractors.count { it.isActive }})", false) { nav.navigate(S047AllContractorsList) }
+                // Whatever else there is, the names the user typed included.
+                active.map { it.kind }.distinct().filter { it !in first }.sortedWith(WorkerKind.ORDER).forEach { chip(it) }
             }
             if (balance != null) Row(Modifier.padding(horizontal = BlSpace.page), verticalAlignment = Alignment.CenterVertically) {
                 BlBadge(balance.label, icon = "filter_list")
@@ -141,7 +146,7 @@ private fun WorkerRow(w: WorkerEntity, s: WorkforceSnapshot, nav: NavController)
     }
     BlListCard(
         title = w.name,
-        subtitle = listOf(w.role.label, rateText(s.rateOn(w.id)), days(p.days + p.contractDays)).joinToString(" • "),
+        subtitle = listOf(w.kind.label, rateText(s.rateOn(w.id)), days(p.days + p.contractDays)).joinToString(" • "),
         avatarName = w.name,
         trailing = amount, trailingCaption = caption, trailingColor = color,
         badge = if (!w.isActive) ({ BlBadge("Inactive") }) else null,
@@ -156,7 +161,7 @@ fun TeamRoleFilterSheet(nav: NavController, vm: WorkforceViewModel = hiltViewMod
     val parent = remember(nav.currentBackStackEntry) { runCatching { nav.getBackStackEntry<S041AllWorkersContractors>() }.getOrNull() }
     var role by rememberSaveable { mutableStateOf(parent?.savedStateHandle?.get<String>(KEY_ROLE).orEmpty()) }
     var balance by rememberSaveable { mutableStateOf(parent?.savedStateHandle?.get<String>(KEY_BALANCE).orEmpty()) }
-    val roles = (listOf(WorkerRole.MISTRI, WorkerRole.LABOUR, WorkerRole.HELPER) + s.workers.map { it.role }).distinct()
+    val roles = (USUAL + s.workers.map { it.kind }.sortedWith(WorkerKind.ORDER)).distinct()
     val c = BlTheme.colors
     SheetFrame(onDismiss = { nav.popBackStack() }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -166,7 +171,7 @@ fun TeamRoleFilterSheet(nav: NavController, vm: WorkforceViewModel = hiltViewMod
         BlOverline("Role")
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {
             BlChip("All Roles", role.isEmpty()) { role = "" }
-            roles.forEach { r -> BlChip(r.label, role == r.name) { role = r.name } }
+            roles.forEach { r -> BlChip(r.label, role == r.key) { role = r.key } }
         }
         BlOverline("Balance status")
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {

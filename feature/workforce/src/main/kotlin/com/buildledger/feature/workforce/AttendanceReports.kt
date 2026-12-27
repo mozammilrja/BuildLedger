@@ -22,6 +22,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.buildledger.core.database.entity.WorkerEntity
+import com.buildledger.core.database.entity.kind
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.component.BadgeTone
@@ -49,6 +50,7 @@ import com.buildledger.core.finance.DayMark
 import com.buildledger.core.finance.WorkforceMath
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
+import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.model.WorkerRole
 import com.buildledger.core.navigation.S032WorkAttendanceTab
 import com.buildledger.core.navigation.S035WorkPaymentsTab
@@ -65,10 +67,10 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** "4.5d Labour (₹500) + 12.5d Mistri (₹800)": days per role, with the rate when the role has a single rate. */
-fun roleBreakdown(facts: List<AttendanceFact>): String = facts.groupBy { it.role }.entries.sortedBy { it.key.ordinal }.joinToString(" + ") { (role, l) ->
+/** "4.5d Labour (₹500) + 12.5d Mistri (₹800)": days for each kind of worker, with the rate when all of them get the same. */
+fun roleBreakdown(facts: List<AttendanceFact>): String = facts.groupBy { it.kind }.entries.sortedWith(compareBy(WorkerKind.ORDER) { it.key }).joinToString(" + ") { (kind, l) ->
     val rates = l.filterNot { it.line.includedInContract }.map { it.line.dailyRate }.distinct()
-    "${days(WorkforceMath.loggedDays(l))} ${role.label}" + (rates.singleOrNull()?.let { " (${it.inr()})" } ?: "")
+    "${days(WorkforceMath.loggedDays(l))} ${kind.label}" + (rates.singleOrNull()?.let { " (${it.inr()})" } ?: "")
 }
 
 // ---------------------------------------------------------------- 059 Calendar
@@ -190,10 +192,10 @@ fun MistriVsLabourScreen(nav: NavController, vm: WorkforceViewModel = hiltViewMo
         LineCard("Mistri & Skilled", subtitle = "${IndianFormat.quantity(split.skilledDays)} man-days${avg(split.skilledWage, split.skilledDays)}") { MonoValue(split.skilledWage.inr()) }
         LineCard("General Labour", subtitle = "${IndianFormat.quantity(split.generalDays)} man-days${avg(split.generalWage, split.generalDays)}") { MonoValue(split.generalWage.inr()) }
         BlSectionHeader("By role")
-        s.facts.groupBy { it.role }.entries.sortedBy { it.key.ordinal }.forEach { (role, l) ->
-            LineCard(role.label, subtitle = "${IndianFormat.quantity(WorkforceMath.loggedDays(l))} man-days${avg(WorkforceMath.wages(l), WorkforceMath.days(l))}") { MonoValue(WorkforceMath.wages(l).inr()) }
+        s.facts.groupBy { it.kind }.entries.sortedWith(compareBy(WorkerKind.ORDER) { it.key }).forEach { (kind, l) ->
+            LineCard(kind.label, subtitle = "${IndianFormat.quantity(WorkforceMath.loggedDays(l))} man-days${avg(WorkforceMath.wages(l), WorkforceMath.days(l))}") { MonoValue(WorkforceMath.wages(l).inr()) }
         }
-        BlInfoNote("General labour = Labour and Helper roles; every other role counts as skilled. Wages exclude days covered by a contract.", icon = "info")
+        BlInfoNote("General labour = Labour and Helper roles; every other role counts as skilled. A role you named yourself counts as you chose. Wages exclude days covered by a contract.", icon = "info")
     }
 }
 
@@ -354,7 +356,7 @@ fun SiteHeadcountScreen(nav: NavController, epochDay: Long, vm: WorkforceViewMod
     val c = BlTheme.colors
     var day by rememberSaveable { mutableLongStateOf(if (epochDay < 0) vm.today.toEpochDay() else epochDay) }
     val dayFacts = s.facts.filter { it.epochDay == day }
-    val roster = s.activeWorkers.associate { it.id to it.role }
+    val roster = s.activeWorkers.associate { it.id to it.kind }
     val rows = WorkforceMath.headcount(dayFacts, roster)
     val present = rows.sumOf { it.present }
     val total = rows.sumOf { it.total }
@@ -369,10 +371,10 @@ fun SiteHeadcountScreen(nav: NavController, epochDay: Long, vm: WorkforceViewMod
             HeroCard("Total on site", "$present / $total", trailingValue = if (total > 0) "${present * 100 / total}% Present" else null, trailingColor = c.success,
                 caption = if (dayFacts.isEmpty()) "No attendance marked for this day yet." else null)
         }
-        items(rows, key = { it.role.name }) { r ->
+        items(rows, key = { it.kind.key }) { r ->
             BlCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(S056DailyAttendanceSheet(day)) }, padding = PaddingValues(BlSpace.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BlText(roleGroup(r.role), BlTheme.type.titleSm, Modifier.weight(1f))
+                    BlText(kindGroup(r.kind), BlTheme.type.titleSm, Modifier.weight(1f))
                     MonoValue("${r.present} / ${r.total}", if (r.present < r.total) c.onSurface else c.success)
                 }
             }
@@ -381,9 +383,9 @@ fun SiteHeadcountScreen(nav: NavController, epochDay: Long, vm: WorkforceViewMod
     }
 }
 
-private fun roleGroup(r: WorkerRole): String = when (r) {
+private fun kindGroup(k: WorkerKind): String = if (k.own.isNotEmpty()) k.label else when (k.role) {
     WorkerRole.MISTRI -> "Mistri (Skilled Masons)"
     WorkerRole.LABOUR -> "General Labour"
     WorkerRole.HELPER -> "Site Helpers"
-    else -> r.label
+    else -> k.label
 }

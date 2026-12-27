@@ -29,6 +29,7 @@ import com.buildledger.core.common.Outcome
 import com.buildledger.core.common.TimeSource
 import com.buildledger.core.data.repo.FinanceRepository
 import com.buildledger.core.data.repo.WorkforceRepository
+import com.buildledger.core.database.entity.kind
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.component.BadgeTone
@@ -98,7 +99,7 @@ fun WorkerProfileScreen(nav: NavController, workerId: Long, vm: WorkforceViewMod
     val payLines = s.payLinesOf(workerId)
     BlScreen(
         title = w?.name ?: "Worker",
-        subtitle = listOfNotNull(w?.role?.label, primary?.let { "Account ${it.code}" }).joinToString(" • "),
+        subtitle = listOfNotNull(w?.kind?.label, primary?.let { "Account ${it.code}" }).joinToString(" • "),
         onBack = { nav.popBackStack() },
         actions = { if (w != null) BlIconButton("edit", "Edit worker") { nav.navigate(S043EditWorker(workerId)) } },
     ) {

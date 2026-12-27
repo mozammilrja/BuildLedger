@@ -33,6 +33,7 @@ import com.buildledger.core.data.repo.WorkforceRepository
 import com.buildledger.core.database.entity.ContractorEntity
 import com.buildledger.core.database.entity.PaymentEntity
 import com.buildledger.core.database.entity.WorkerEntity
+import com.buildledger.core.database.entity.kind
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.component.BlBadge
@@ -168,7 +169,7 @@ private fun AdvanceSheet(r: AdvanceRow, s: LedgerSnapshot, vm: LedgerViewModel, 
 
 /** Who receives an advance on 077. */
 sealed interface Recipient { val label: String }
-data class WorkerRecipient(val worker: WorkerEntity) : Recipient { override val label = "${worker.name} (${worker.role.label})" }
+data class WorkerRecipient(val worker: WorkerEntity) : Recipient { override val label = "${worker.name} (${worker.kind.label})" }
 data class ContractorRecipient(val contractor: ContractorEntity) : Recipient { override val label = "${contractor.name} (Contractor)" }
 data object OtherRecipient : Recipient { override val label = "Someone else" }
 

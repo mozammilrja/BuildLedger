@@ -11,6 +11,7 @@ import androidx.room.PrimaryKey
 import com.buildledger.core.model.AttendanceStatus
 import com.buildledger.core.model.PricingMethod
 import com.buildledger.core.model.WageBasis
+import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.model.WorkerRole
 import java.math.BigDecimal
 
@@ -67,7 +68,12 @@ data class WorkerEntity(
     val notes: String = "",
     val createdAt: Long,
     val updatedAt: Long,
+    /** What the user calls this kind of worker, when it is none of the known ones: "Putty mistri". Then [role] is LABOUR or OTHER and says what the wages count as. Added in schema v13. */
+    @ColumnInfo(defaultValue = "") val trade: String = "",
 )
+
+/** What this worker does, as it is shown everywhere. */
+val WorkerEntity.kind: WorkerKind get() = WorkerKind.of(role, trade)
 
 /**
  * Wage rates over time. A new row is added whenever a rate changes; old rows are never edited,

@@ -93,7 +93,7 @@ import kotlinx.serialization.Serializable
 /** 041 — All Workers & Contractors. Design: 041_all_workers_contractors */
 @Serializable data object S041AllWorkersContractors
 /** 042 — Add Worker. Design: 042_add_worker */
-@Serializable data class S042AddWorker(val contractorId: Long = 0)
+@Serializable data class S042AddWorker(val contractorId: Long = 0, /** The work this worker is added for; saving then goes back to it. */ val accountId: Long = 0)
 /** 043 — Edit Worker. Design: 043_edit_worker */
 @Serializable data class S043EditWorker(val workerId: Long)
 /** 044 — Worker Profile. Design: 044_worker_profile */

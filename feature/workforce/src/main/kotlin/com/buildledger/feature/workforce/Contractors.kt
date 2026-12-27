@@ -28,6 +28,7 @@ import com.buildledger.core.data.repo.FinanceRepository
 import com.buildledger.core.data.repo.WorkforceRepository
 import com.buildledger.core.database.entity.ContractorEntity
 import com.buildledger.core.database.entity.WorkAccountEntity
+import com.buildledger.core.database.entity.kind
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.component.BlAlertBanner
@@ -272,7 +273,7 @@ fun ContractorProfileScreen(nav: NavController, contractorId: Long, vm: Workforc
         BlSectionHeader("Team (${team.size})", action = "Add", onAction = { nav.navigate(S042AddWorker(contractorId)) })
         if (team.isEmpty()) BlText("Workers you add under this contractor appear here.", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
         team.forEach { w ->
-            BlListCard(w.name, subtitle = listOf(w.role.label, rateText(s.rateOn(w.id))).joinToString(" • "), avatarName = w.name,
+            BlListCard(w.name, subtitle = listOf(w.kind.label, rateText(s.rateOn(w.id))).joinToString(" • "), avatarName = w.name,
                 badge = if (!w.isActive) ({ BlBadge("Inactive") }) else null, onClick = { nav.navigate(S044WorkerProfile(w.id)) })
         }
     }

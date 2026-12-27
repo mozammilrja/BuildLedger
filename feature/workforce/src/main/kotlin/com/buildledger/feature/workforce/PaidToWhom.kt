@@ -33,6 +33,7 @@ import com.buildledger.core.data.repo.AllocationRepository
 import com.buildledger.core.data.repo.LedgerRepository
 import com.buildledger.core.database.entity.PaymentEntity
 import com.buildledger.core.database.entity.WorkAccountEntity
+import com.buildledger.core.database.entity.kind
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
 import com.buildledger.core.designsystem.component.BadgeTone
@@ -106,7 +107,7 @@ class PaidToWhomViewModel @Inject constructor(handle: SavedStateHandle, data: Wo
     }
 
     private fun payee(s: WorkforceSnapshot, r: Recipient, accountId: Long): Payee? = when (r.kind) {
-        RecipientKind.WORKER -> s.worker(r.id)?.let { w -> Payee(r, w.name, w.role.label, s.wages(w.id).accounts.firstOrNull { it.accountId == accountId }?.due ?: Money.ZERO) }
+        RecipientKind.WORKER -> s.worker(r.id)?.let { w -> Payee(r, w.name, w.kind.label, s.wages(w.id).accounts.firstOrNull { it.accountId == accountId }?.due ?: Money.ZERO) }
         RecipientKind.CONTRACTOR -> s.contractors.firstOrNull { it.id == r.id }?.let { Payee(r, it.name, null) }
     }
 
