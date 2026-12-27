@@ -156,7 +156,7 @@ fun LedgerFilterSheet(nav: NavController, vm: LedgerViewModel = hiltViewModel())
     BlSheetFrame(onDismiss = { nav.popBackStack() }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BlText("Filter transactions", BlTheme.type.headlineSm, Modifier.weight(1f))
-            BlText("Reset", BlTheme.type.labelMd, Modifier.blClickable { f = LedgerFilter() }.padding(BlSpace.xs), color = c.onSurfaceSecondary)
+            BlText("Reset", BlTheme.type.labelMd, Modifier.blClickable(enabled = f != LedgerFilter()) { f = LedgerFilter() }.padding(BlSpace.xs), color = if (f != LedgerFilter()) c.onSurfaceSecondary else c.onSurfaceMuted.copy(alpha = 0.5f))
         }
         BlOverline("Account")
         BlDropdown(choices, selected, { it.label }, { ch ->

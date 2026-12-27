@@ -194,7 +194,7 @@ fun ExpenseFilterSheet(nav: NavController, vm: ExpensesViewModel = hiltViewModel
     BlSheetFrame(onDismiss = { nav.popBackStack() }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BlText("Filter expenses", BlTheme.type.headlineSm, Modifier.weight(1f))
-            BlText("Reset", BlTheme.type.labelMd, Modifier.blClickable { f = ExpenseFilter() }.padding(BlSpace.xs), color = c.onSurfaceSecondary)
+            BlText("Reset", BlTheme.type.labelMd, Modifier.blClickable(enabled = f != ExpenseFilter()) { f = ExpenseFilter() }.padding(BlSpace.xs), color = if (f != ExpenseFilter()) c.onSurfaceSecondary else c.onSurfaceMuted.copy(alpha = 0.5f))
         }
         BlOverline("Category")
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {

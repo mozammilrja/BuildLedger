@@ -21,7 +21,7 @@
 | 14 | Reports | 20 reports; PDF, Excel, CSV, JSON, text, PNG, JPEG | |
 | 15 | Open source | GPL-3.0-or-later with a permission for the Google libraries, contributor files, CI, clean export, original icon | Build without ML Kit (F-Droid) |
 | 16 | Database | 79 tables, foreign keys, migrations 1 to 12 tested, audit log, permanent ids | |
-| 17 | Tests | @JVMSHORT@ computer and @DEVSHORT@ device tests, among them accessibility of every screen, every button, every form after Android closed the app, and random sync histories | Real account, the full suite on a phone, screenshot comparison |
+| 17 | Tests | 390 computer and 177 device tests, among them accessibility of every screen, every button, every form after Android closed the app, and random sync histories | Real account, the full suite on a phone, screenshot comparison |
 | 18a | Wages by person (2.1) | Every labourer and mistri: days, payments with dates, what remains; pay one person or see everybody; advances; the same wage for two people is no duplicate; payments recorded without the worker are given to somebody in one tap | A payslip to share |
 | 18b | Work by category (2.1.1) | A page for every kind of work: labour, mistri, material, other costs, how far, still to pay, estimate, final cost, price per sq ft; buying for a work; correcting and taking back a purchase; material back into the store; all tiles in the house, floor and walls | An estimate for material other than tiles |
 | 18 | Performance | The database key is worked out once, so the figures are there sooner; large-data measurements on the emulator; starts, scrolling, memory and battery on a Nothing Phone (2a) | Bill scan, export and backup times on the phone, baseline profile |

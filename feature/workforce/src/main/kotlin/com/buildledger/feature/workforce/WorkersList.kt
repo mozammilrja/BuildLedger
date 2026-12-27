@@ -161,7 +161,7 @@ fun TeamRoleFilterSheet(nav: NavController, vm: WorkforceViewModel = hiltViewMod
     SheetFrame(onDismiss = { nav.popBackStack() }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BlText("Filter crew & status", BlTheme.type.headlineSm, Modifier.weight(1f))
-            BlText("Reset", BlTheme.type.labelMd, Modifier.blClickable { role = ""; balance = "" }.padding(BlSpace.xs), color = c.onSurfaceSecondary)
+            BlText("Reset", BlTheme.type.labelMd, Modifier.blClickable(enabled = role.isNotEmpty() || balance.isNotEmpty()) { role = ""; balance = "" }.padding(BlSpace.xs), color = if (role.isNotEmpty() || balance.isNotEmpty()) c.onSurfaceSecondary else c.onSurfaceMuted.copy(alpha = 0.5f))
         }
         BlOverline("Role")
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(BlSpace.xs)) {

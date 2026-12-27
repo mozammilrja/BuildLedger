@@ -116,6 +116,8 @@ class CategoryTest {
         open(S298WorkCategory::class, "{\"categoryId\":${plaster.categoryId}}").use { see("Agreed price"); see("₹1,82,585"); see("Extra work and deductions"); see("₹30,000"); find("Cement"); find("₹17,100"); see("45 bags at ₹380") }
         // Two works in one category: together, and for each action it asks for which one.
         open(S298WorkCategory::class, "{\"categoryId\":${labour.categoryId}}").use { see("₹19,250"); see("Labour, 4.5 days"); see("Mistri, 22.5 days"); see("₹2,250"); see("₹17,000"); find("Paid ahead, kept apart"); see("₹7,050"); see("₹2,500"); find("Account B — Mistri work"); press("Attendance"); see("For which work?"); press("Account A — Labour + Mistri"); see("Tick everybody who worked on Account A") }
+        // A work that is new to everybody: nobody is ticked, and "all" means all.
+        open(com.buildledger.core.navigation.S058BulkAttendanceEntry::class, "{\"accountId\":${now().ledger.accounts.first { it.code == "C" }.id}}").use { see("Apply to 0 Workers"); press("Half Day"); see("Half (0.5)"); ui.waitUntil("somebody is ticked", 8_000) { !there("Apply to 0 Workers") } }
     }
 
     private fun stock(name: String): Long = db.openHelper.readableDatabase.query("SELECT SUM(CASE WHEN s.type LIKE 'IN%' THEN CAST(s.quantity AS REAL) ELSE -CAST(s.quantity AS REAL) END) FROM stock_movements s JOIN materials m ON m.id = s.materialId WHERE m.name = '$name' AND m.projectId = $project").use { it.moveToFirst(); it.getLong(0) }

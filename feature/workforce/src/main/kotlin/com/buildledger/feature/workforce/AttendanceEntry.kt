@@ -335,7 +335,11 @@ class BulkAttendanceViewModel @Inject constructor(
         val next = when (statusOf(r, it)) { AttendanceStatus.PRESENT -> AttendanceStatus.HALF_DAY; AttendanceStatus.HALF_DAY -> AttendanceStatus.ABSENT; else -> AttendanceStatus.PRESENT }
         it + (r.worker.id to next)
     }
-    fun markAll(rows: List<BulkRow>, st: AttendanceStatus) = _status.update { cur -> cur + rows.filter { isSelected(it, _selected.value) }.associate { it.worker.id to st } }
+    /** For everybody who is ticked. On a work that is new to all of them nobody is: then "all" are all. */
+    fun markAll(rows: List<BulkRow>, st: AttendanceStatus) {
+        val ticked = rows.filter { isSelected(it, _selected.value) }; val all = ticked.ifEmpty { rows.filter { it.rate != null && it.account != null } }
+        if (ticked.isEmpty()) _selected.update { it + all.associate { r -> r.worker.id to true } }; _status.update { cur -> cur + all.associate { it.worker.id to st } }
+    }
 
     /** The draft for a row: a chosen status uses its standard fraction; an untouched custom/hourly entry keeps its own. */
     fun draft(r: BulkRow, st: Map<Long, AttendanceStatus>, day: Long): AttendanceDraft {
