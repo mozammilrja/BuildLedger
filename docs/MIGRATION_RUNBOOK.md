@@ -1,11 +1,11 @@
-# Runbook: moving your real records to BuildLedger 2
+# Runbook: moving your real records to the new BuildLedger
 
-A list to print or tick off. Your current BuildLedger is not changed, stopped or removed at any point. Background and test results: `DATA_MIGRATION.md`.
+A list to print or tick off. Your current BuildLedger is not changed, stopped or removed at any point. Both apps have the same name; "new" is the one whose icon is a B laid from bricks, one of them red, "old" the one with a grid of thin lines. Background and test results: `DATA_MIGRATION.md`.
 
 You do the steps yourself on the phone, because they show your records and need your password. Nobody who helps you needs to see either.
 
 ## Before
-- [ ] BuildLedger 2 is installed (2.1.3 or later) and you have tried it with a test house. **Everything in it is replaced** by your records.
+- [ ] The new app is installed (2.1.4 or later) and you have tried it with a test house. **Everything in it is replaced** by your records.
 - [ ] A computer or a USB drive for a second copy of the backup.
 
 ## 1. Note what is there (old app)
@@ -32,7 +32,7 @@ Workers: ____  Photos and documents: ____  Last payment (date, amount): ________
 - [ ] Copy the `.blbak` file to the computer or drive. Both copies must give the same line: `sha256sum <file>`.
 - [ ] Enter nothing new in the old app from here on.
 
-## 3. Restore (BuildLedger 2)
+## 3. Restore (new app)
 - [ ] More → App Settings → Local Backup & Restore → Choose .blbak file → password.
 - [ ] "Backup verified" shows the same numbers. This is the real test of the backup: every byte was decrypted and compared with its checksum, and the database checked. → Restart now.
 
@@ -51,11 +51,11 @@ A wrong password or a damaged file says so and changes nothing.
 ## 5. Make the new app safe
 - [ ] Recovery password and key: written down, not on the phone.
 - [ ] Automatic backup on, into a folder that is copied elsewhere.
-- [ ] A first backup with BuildLedger 2.
+- [ ] A first backup with the new app.
 - [ ] App lock on.
 
 ## 6. Afterwards
-Both apps stay installed. Use only BuildLedger 2. Removing the old app is your decision, weeks later, when you have worked with the new one and have a backup made by it. No script here does it for you.
+Both apps stay installed. Use only the new one. Removing the old app is your decision, weeks later, when you have worked with the new one and have a backup made by it. No script here does it for you.
 
 | | |
 |---|---|

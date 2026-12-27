@@ -1,4 +1,4 @@
-# Feature matrix (27/12/2026, 2.1.3, branch `develop/2.0`)
+# Feature matrix (27/12/2026, 2.1.4, branch `develop/2.0`)
 
 "Done" means implemented and tested in this repository. Nothing here is a promise about a date.
 
@@ -22,9 +22,9 @@
 | 15 | Open source | GPL-3.0-or-later with a permission for the Google libraries, contributor files, CI, clean export, original icon | Build without ML Kit (F-Droid) |
 | 16 | Database | 79 tables, foreign keys, migrations 1 to 13 tested, audit log, permanent ids | |
 | 17 | Tests | 445 computer and 188 device tests, among them accessibility of every screen, every button, every form after Android closed the app, and random sync histories | Real account, the full suite on a phone, screenshot comparison |
-| 18a | Wages by person (2.1) | Every labourer and mistri: days, payments with dates, what remains; pay one person or see everybody; advances; the same wage for two people is no duplicate; payments recorded without the worker are given to somebody in one tap. In 2.1.3 a payment PDF for each by name, for one type of worker, one kind of work or all, with wage rate, dates and what remained, to download or share; more than 40 kinds of worker and any name the user types | |
+| 18a | Wages by person (2.1) | Every labourer and mistri: days, payments with dates, what remains; pay one person or see everybody; advances; the same wage for two people is no duplicate; payments recorded without the worker are given to somebody in one tap. Since 2.1.1 a payment PDF for each by name, for one type of worker, one kind of work or all, with wage rate, dates and what remained, to download or share; more than 40 kinds of worker and any name the user types | |
 | 18b | Work by category (2.1.1) | A page for every kind of work, the user's own ones too (painting, putty): each kind of worker with days, rate and cost, who works there, material, other costs, how far, still to pay, estimate, final cost, price per sq ft; buying for a work; correcting and taking back a purchase; material back into the store; all tiles in the house, floor and walls | An estimate for material other than tiles |
 | 18 | Performance | The database key is worked out once, so the figures are there sooner; large-data measurements on the emulator; starts, scrolling, memory and battery on a Nothing Phone (2a) | Bill scan, export and backup times on the phone, baseline profile |
-| 19 | Release | 1.0.0, 1.1.0, 1.2.0 signed and unchanged; 2.0.0, 2.0.1, 2.1.0, 2.1.1 and 2.1.2 signed with a new key, not published; 2.1.3 signed 27/12/2026, not published | Hand checks on the phone, the real Google account |
+| 19 | Release | 1.0.0, 1.1.0, 1.2.0 signed and unchanged; 2.0.0, 2.0.1, 2.1.0, 2.1.1 and 2.1.2 signed with a new key, not published; 2.1.3 signed and published on GitHub 27/12/2026; 2.1.4 signed 27/12/2026 | Hand checks on the phone, the real Google account |
 
 **Languages:** English only, settled by the owner on 25/12/2026. No translations are built; new texts go into string resources so languages can be added later.

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">BuildLedger Verify</string>
+    <!-- Not "BuildLedger …": launchers cut that off, and it looked like the real app beside it. -->
+    <string name="app_name">Test app</string>
 </resources>

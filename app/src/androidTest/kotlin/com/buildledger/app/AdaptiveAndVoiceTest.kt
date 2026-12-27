@@ -12,7 +12,9 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -60,7 +62,10 @@ class AdaptiveAndVoiceTest {
         val title = hasSetTextAction() and hasContentDescription("Expense title"); ui.waitUntil(6_000) { ui.onAllNodes(title).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         ui.onNode(title).performTextReplacement("Half typed"); s.turn(true); await("Half typed"); s.turn(false); await("Half typed")
         s.onActivity { it.startActivity(Intent(ctx, MainActivity::class.java).putExtra("bl_route", "S006")) }; await("Quick actions"); val home = hasText("Ledger") and hasClickAction()
-        val below = ui.onNode(home).fetchSemanticsNode().boundsInRoot; s.turn(true); val left = ui.onNode(home).fetchSemanticsNode().boundsInRoot; assertTrue("$below then $left", below.top > below.left && left.left < 40 && left.top > 0)
+        val below = ui.onNode(home).fetchSemanticsNode().boundsInRoot; s.turn(true); val left = ui.onNode(home).fetchSemanticsNode().boundsInRoot
+        // At the left edge; on a phone whose camera is there now, right beside the camera and never under it.
+        var camera = 0; s.onActivity { camera = ViewCompat.getRootWindowInsets(it.window.decorView)!!.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()).left }
+        assertTrue("$below then $left, camera to $camera", below.top > below.left && left.left - camera >= 0 && left.left - camera < 40 && left.top > 0)
         await("₹2,81,835"); val cost = ui.onAllNodes(hasText("₹2,81,835"), useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot; val work = ui.onAllNodes(hasText("Active work accounts"), useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot; assertTrue("side by side: $cost, $work", work.left > cost.right); s.turn(false)
     } }
 

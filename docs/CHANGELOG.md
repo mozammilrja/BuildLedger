@@ -1,7 +1,11 @@
 # Changelog
 
-## 2.1.3 (10)
-The first public version of BuildLedger 2. Same key, installs over every version from 2.0.0 on and keeps the data. Database version 13, unchanged.
+## 2.1.4 (11)
+Same key, installs over every version from 2.0.0 on and keeps the data. Database version 13, unchanged.
+- **The app is called "BuildLedger" on the phone,** no longer "BuildLedger 2" (owner, 27/12/2026). Whoever still has a 1.x version beside it tells them apart by the icon: the new one is a B laid from bricks with one in red, the old one a grid of thin lines.
+
+## 2.1.3 (10), signed and public 27/12/2026
+The first public version after 1.2.0. Same key, installs over every version from 2.0.0 on and keeps the data. Database version 13, unchanged.
 - **The clock and the battery can be read after turning the phone,** in the light theme. In 2.1.2 they turned white on white, because the black start page came first; in earlier versions the same happened after changing the design.
 - **On an opened foldable and on 10-inch tablets** the full names on Home, "Attendance" and "Calculator", were divided at the end, and "Net difference" was cut off. They are whole now.
 - **A gap between two amounts** in four more places, which touched on small phones with large text and with Android's largest text: the cards in "Construction work", the figures of a worker and of a contractor, and those of a floor and a room.
@@ -37,7 +41,7 @@ Same key, installs over 2.0.0, 2.0.1 and 2.1.0 and keeps the data. Database vers
 - **An order with several materials, as an accepted offer makes it, could never be delivered.** Now every material has its own quantity on delivery, also when only a part comes.
 - **Material left over goes back into the store** and no longer counts for the work.
 - **Walls in the tile list were as large as the floor.** A wall is now all four walls of the room × the tiled height, and skirting the way round it. Entries saved earlier stay as they are; open them to correct them.
-- **"Who got this money?"** The versions before BuildLedger 2 recorded wages with a typed name at best, never with the worker. After moving the records, everybody's remaining amount would be too high. Now each worker, the attendance list,
+- **"Who got this money?"** The versions before 2.0.0 recorded wages with a typed name at best, never with the worker. After moving the records, everybody's remaining amount would be too high. Now each worker, the attendance list,
   the pay page and "Wages to pay" say what isn't counted yet, and one page puts it right: one tap for each payment, or one for all where it is clear, by the name on it or because only one person worked there. It can be taken back, every step stays in the history, and no total changes.
 - **The payment form** counts a payment for the worker whose name is typed, if nobody else can be meant. It says so before saving, and it can be switched off.
 - Two equal payments are no possible duplicate any more once it is said that two people got them. A finding that is gone is resolved by itself, also when others remain, and comes back if it is there again.

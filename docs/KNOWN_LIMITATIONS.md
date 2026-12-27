@@ -1,12 +1,11 @@
-# Known limitations: BuildLedger 2.1.3
+# Known limitations: BuildLedger 2.1.4
 
 ## Not proven yet
-- **On a phone only in part.** On a Nothing Phone (2a) with Android 17, 2.0.0 was installed, started and measured, and all screens were opened in both themes. The remaining automatic tests ran on
-  emulators with Android 10, 11, 12 and 16, and so did everything new since then. Fingerprint, camera with paper, speech, TalkBack by ear and reminders over hours are still to be tried by hand.
+- **On a phone only in part.** On a Nothing Phone (2a) with Android 17 the app is installed, starts in 0.4 s, all screens were opened in both themes, and a part of the automatic tests ran. The others ran on emulators with Android 10, 11, 12 and 16. Fingerprint, camera with paper, speech, TalkBack by ear and reminders over hours are still to be tried by hand.
 - **Google edition: sign-in, Drive backup, restore and sync have only run against a stand-in for Google's servers.** Not for real records until tested with a real account.
 
 ## Moving from 1.x
-- BuildLedger 2 can't update an installed 1.x. Records move once, by backup (`DATA_MIGRATION.md`). App lock has to be set again.
+- An installed 1.x can't be updated: from 2.0.0 on BuildLedger is a separate app with the same name. The new icon is a B laid from bricks, one of them red, the old one a grid of thin lines. Records move once, by backup (`DATA_MIGRATION.md`). App lock has to be set again.
 - 1.0.0 and 1.1.0 can't write a backup larger than about 130 MB.
 - Older versions recorded wages without choosing the worker. After moving, "Who got this money?" lists these payments; until they are given to somebody, what remains for the workers is too high. The app says so wherever it matters.
 
