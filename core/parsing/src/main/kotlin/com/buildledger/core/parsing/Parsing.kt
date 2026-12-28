@@ -85,10 +85,11 @@ object TextImportParser {
     private val otWords = Regex("""(?:ot|overtime)\s*(?:of\s*)?([0-9]+(?:\.[0-9]+)?)\s*(?:h|hr|hrs|hours)?|([0-9]+(?:\.[0-9]+)?)\s*(?:h|hr|hrs|hours)\s*(?:ot|overtime)""", RegexOption.IGNORE_CASE)
     private val dims = Regex("""([0-9]+(?:\.[0-9]+)?)\s*[x×*]\s*([0-9]+(?:\.[0-9]+)?)(?:\s*[x×*]\s*([0-9]+(?:\.[0-9]+)?))?""")
 
-    fun parse(text: String, knownWorkers: List<String>, today: LocalDate = LocalDate.now()): List<ParsedEntry> =
+    /** [others]: who can be paid without being a worker (contractors). A day of attendance never means them, so a name they share with a worker stays clear there. */
+    fun parse(text: String, knownWorkers: List<String>, today: LocalDate = LocalDate.now(), others: List<String> = emptyList()): List<ParsedEntry> =
         text.lines().mapIndexedNotNull { i, raw ->
             val line = raw.trim().removePrefix("-").trim()
-            if (line.isBlank()) null else parseLine(stripWhatsAppPrefix(line), i + 1, knownWorkers, today)
+            if (line.isBlank()) null else parseLine(stripWhatsAppPrefix(line), i + 1, knownWorkers, today, others)
         }
 
     /** WhatsApp exports start lines with "[18/12/26, 7:41 PM] Name: …" or "18/12/2026, 19:41 - Name: …". */
@@ -102,7 +103,7 @@ object TextImportParser {
         runCatching { LocalDate.of(today.year, m.groupValues[2].toInt(), m.groupValues[1].toInt()) }.getOrNull()?.let { it to m.value }
     }
 
-    fun parseLine(line: String, n: Int, knownWorkers: List<String>, today: LocalDate): ParsedEntry {
+    fun parseLine(line: String, n: Int, knownWorkers: List<String>, today: LocalDate, others: List<String> = emptyList()): ParsedEntry {
         val date = DateParsing.find(line) ?: shortDate(line, today)
         val dateField = date?.let { (d, src) -> Field(if (d.isAfter(today)) d.minusYears(1) else d, Confidence.HIGH, src) } ?: Field.missing()
         val worker = matchWorker(line, knownWorkers)
@@ -124,7 +125,7 @@ object TextImportParser {
                 else -> null
             }
             val ref = Regex("""(?:ref|utr|txn|upi ref)[#:\s]*([A-Za-z0-9]{6,})""", RegexOption.IGNORE_CASE).find(rest)?.groupValues?.get(1)
-            return ParsedEntry.Payment(line, n, dateField, worker, AmountParsing.find(rest),
+            return ParsedEntry.Payment(line, n, dateField, if (others.isEmpty()) worker else matchWorker(line, (knownWorkers + others).distinctBy { it.lowercase() }), AmountParsing.find(rest),
                 mode?.let { Field(it, Confidence.HIGH) } ?: Field.missing(), ref?.let { Field(it, Confidence.HIGH, it) } ?: Field.missing())
         }
         val status = when {

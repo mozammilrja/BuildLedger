@@ -1,6 +1,7 @@
 package com.buildledger.feature.importer
 
 import com.buildledger.core.data.repo.AttendanceDraft
+import com.buildledger.core.database.entity.ContractorEntity
 import com.buildledger.core.database.entity.ExpenseEntity
 import com.buildledger.core.database.entity.PaymentEntity
 import com.buildledger.core.database.entity.WorkAccountEntity
@@ -62,6 +63,9 @@ object ImportPlanner {
 
     fun worker(name: String, workers: List<WorkerEntity>): WorkerEntity? = workers.firstOrNull { it.name.equals(name.trim(), true) }
 
+    /** Somebody who works for an agreed price. A worker of the same name goes first. */
+    fun contractor(name: String, workers: List<WorkerEntity>, contractors: List<ContractorEntity>): ContractorEntity? = if (worker(name, workers) != null) null else contractors.firstOrNull { it.name.equals(name.trim(), true) }
+
     /** Why an attendance row can't be imported, or null when it can (same limits as manual entry). */
     internal fun attendanceProblem(w: WorkerEntity, day: Long, fraction: java.math.BigDecimal, overtime: java.math.BigDecimal, checks: AttendanceChecks): String? = when {
         day > checks.todayEpochDay -> "attendance can't be marked for a future date"
@@ -73,7 +77,7 @@ object ImportPlanner {
 
     fun fromCsv(
         preview: CsvPreview, kind: ImportKind, projectId: Long, accounts: List<WorkAccountEntity>, default: WorkAccountEntity?,
-        workers: List<WorkerEntity>, existing: List<ImportDuplicates.Existing>, attendanceChecks: AttendanceChecks = AttendanceChecks(), sure: Set<Int> = emptySet(),
+        workers: List<WorkerEntity>, existing: List<ImportDuplicates.Existing>, attendanceChecks: AttendanceChecks = AttendanceChecks(), sure: Set<Int> = emptySet(), contractors: List<ContractorEntity> = emptyList(),
     ): ImportPlan {
         val col = preview.mapping.entries.associate { it.value to it.key }
         val seen = existing.toMutableList()
@@ -91,7 +95,7 @@ object ImportPlanner {
                     val acc = account(cell(ImportField.ACCOUNT), accounts, default) ?: return@forEach run { skipped += rowNo to "no work account (choose a default or add an Account column)" }
                     if (repeated(rowNo, day, amount, name.ifBlank { null })) return@forEach; if (rowNo in sure) asked += payments.size
                     val w = worker(name, workers)
-                    payments += PaymentEntity(projectId = projectId, workAccountId = acc.id, workerId = w?.id, type = PaymentType.PAYMENT, amountPaise = amount.paise, epochDay = day,
+                    payments += PaymentEntity(projectId = projectId, workAccountId = acc.id, workerId = w?.id, contractorId = contractor(name, workers, contractors)?.id, type = PaymentType.PAYMENT, amountPaise = amount.paise, epochDay = day,
                         mode = CsvImport.mode(cell(ImportField.MODE)) ?: PaymentMode.CASH, reference = cell(ImportField.REFERENCE), payeeName = name,
                         notes = listOf(cell(ImportField.NOTE), "Imported from CSV row $rowNo").filter { it.isNotBlank() }.joinToString(" · "), createdAt = 0, updatedAt = 0)
                     seen += ImportDuplicates.Existing(-rowNo.toLong(), day, amount, name)
@@ -121,7 +125,7 @@ object ImportPlanner {
 
     fun fromText(
         entries: List<ParsedEntry>, projectId: Long, account: WorkAccountEntity?, workers: List<WorkerEntity>, existing: List<ImportDuplicates.Existing>, todayEpochDay: Long,
-        attendanceChecks: AttendanceChecks = AttendanceChecks(), sure: Set<Int> = emptySet(),
+        attendanceChecks: AttendanceChecks = AttendanceChecks(), sure: Set<Int> = emptySet(), contractors: List<ContractorEntity> = emptyList(),
     ): ImportPlan {
         val checks = attendanceChecks.copy(todayEpochDay = minOf(attendanceChecks.todayEpochDay, todayEpochDay))
         val seen = existing.toMutableList()
@@ -147,7 +151,7 @@ object ImportPlanner {
                     val day = e.date.value?.toEpochDay() ?: todayEpochDay
                     val name = e.payee.value
                     ImportDuplicates.matches(day, amount, name, seen).firstOrNull()?.let { val why = e.lineNumber to "already recorded: ${ImportDuplicates.describe(it)}"; if (e.lineNumber !in sure) return@forEach run { dups += why }; meant += why; asked += payments.size }
-                    payments += PaymentEntity(projectId = projectId, workAccountId = account.id, workerId = name?.let { worker(it, workers) }?.id, type = PaymentType.PAYMENT,
+                    payments += PaymentEntity(projectId = projectId, workAccountId = account.id, workerId = name?.let { worker(it, workers) }?.id, contractorId = name?.let { contractor(it, workers, contractors) }?.id, type = PaymentType.PAYMENT,
                         amountPaise = amount.paise, epochDay = day, mode = e.mode.value ?: PaymentMode.CASH, reference = e.reference.value.orEmpty(), payeeName = name.orEmpty(),
                         notes = "Imported from text: ${e.line.take(120)}", createdAt = 0, updatedAt = 0)
                     seen += ImportDuplicates.Existing(-e.lineNumber.toLong(), day, amount, name.orEmpty())

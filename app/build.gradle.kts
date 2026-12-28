@@ -27,8 +27,8 @@ android {
         applicationId = "com.buildledger.app"
         minSdk = 29
         targetSdk = 37
-        versionCode = 13
-        versionName = "2.1.6"
+        versionCode = 14
+        versionName = "2.1.7"
         testInstrumentationRunner = "com.buildledger.app.HiltTestRunner"
     }
     signingConfigs {

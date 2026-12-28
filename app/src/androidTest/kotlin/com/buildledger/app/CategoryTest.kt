@@ -81,7 +81,7 @@ class CategoryTest {
     @Before fun setUp(): Unit = runBlocking { hilt.inject(); sample.settings(); project = sample.build(); newest = number("SELECT MAX(id) FROM work_categories") }
     private fun number(sql: String) = db.openHelper.readableDatabase.query(sql).use { it.moveToFirst(); it.getLong(0) }
     @After fun tearDown(): Unit = runBlocking { sample.remove(); db.openHelper.writableDatabase.run { execSQL("DELETE FROM suppliers WHERE name = 'Sample: Tile shop'"); execSQL("DELETE FROM tile_catalog WHERE name = 'Sample: Kitchen wall'")
-        execSQL("DELETE FROM workers WHERE name LIKE 'Sample:%'"); execSQL("DELETE FROM work_categories WHERE isCustom = 1 AND id > $newest") } }
+        execSQL("DELETE FROM workers WHERE name LIKE 'Sample:%'"); execSQL("DELETE FROM search_index WHERE title LIKE 'Sample:%'"); execSQL("DELETE FROM work_categories WHERE isCustom = 1 AND id > $newest") } }
 
     private fun now() = runBlocking { finance.observeFinance(project).first() }
     private fun open(r: KClass<*>, args: String = "{}") = ActivityScenario.launch<MainActivity>(Intent(ApplicationProvider.getApplicationContext<Context>(), MainActivity::class.java).putExtra("bl_route", r.simpleName).putExtra("bl_args", args))

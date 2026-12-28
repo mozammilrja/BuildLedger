@@ -235,7 +235,8 @@ fun paymentLines(payments: List<PaymentEntity>, describe: (PaymentEntity) -> Str
  * engine's base cost is shown as its own line, so the closing balance always equals [summary].balance.
  */
 fun workAccountStatement(a: WorkAccountEntity, summary: AccountSummary, l: ProjectLedger, facts: List<AttendanceFact>, describe: (PaymentEntity) -> String): List<StatementLine> {
-    val start = a.startEpochDay ?: epochDayOf(a.createdAt)
+    // A work is often entered when it has been going on for months. What was agreed is at least as old as the first payment for it; otherwise every payment would look like one made ahead.
+    val start = a.startEpochDay ?: minOf(epochDayOf(a.createdAt), l.payments.filter { it.workAccountId == a.id && it.deletedAt == null }.minOfOrNull { it.epochDay } ?: Long.MAX_VALUE)
     val contract = l.contracts.firstOrNull { it.workAccountId == a.id && it.status != ContractStatus.DRAFT }
     val base = mutableListOf<StatementLine>()
     when (a.pricing) {

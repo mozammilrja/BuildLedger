@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.7 (14), signed and public 28/12/2026
+Same key, installs over every version from 2.0.0 on and keeps the data. Database version 13, unchanged. For work that somebody does for one agreed price:
+- **A contractor needs no phone number.** It can be added later. Until now the form didn't let anybody through without one.
+- **A new contractor is added where the work is begun:** "Add a contractor…" at the end of the list, and back in the form they are chosen already.
+- **The page of the work says who does it:** the name with the agreed price, what is left to pay or "Paid", and a tap leads to their page. Before, it said "Nobody yet" and asked for somebody with a daily wage. If nobody is named, it asks.
+- **The agreed amount is as old as the first payment for it.** Whoever enters a work months later saw every payment as one made ahead, because the price was dated on the day it was typed in.
+- **Smart import knows contractors by name,** as it does workers. A day of attendance never means a contractor.
+
 ## 2.1.6 (13), signed 28/12/2026, not published
 Same key, installs over every version from 2.0.0 on and keeps the data. Database version 13, unchanged. What was missing when the owner's own bills and lists were entered:
 - **A material can get another name.** On its page, the pencil at the top: name, unit and category. Bills, stock and costs stay with it and show the new name at once; what it was called before is in the history. A name that another material has already is refused.

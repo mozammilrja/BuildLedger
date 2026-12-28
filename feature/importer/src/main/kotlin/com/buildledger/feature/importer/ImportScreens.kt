@@ -41,6 +41,7 @@ import com.buildledger.core.data.repo.ProjectRepository
 import com.buildledger.core.data.repo.SiteRepository
 import com.buildledger.core.data.repo.VaultRepository
 import com.buildledger.core.data.repo.WorkforceRepository
+import com.buildledger.core.database.entity.ContractorEntity
 import com.buildledger.core.database.entity.DocumentEntity
 import com.buildledger.core.database.entity.ExpenseEntity
 import com.buildledger.core.database.entity.ImportHistoryEntity
@@ -157,6 +158,7 @@ data class ImportState(
     val project: ProjectEntity? = null,
     val accounts: List<WorkAccountEntity> = emptyList(),
     val workers: List<WorkerEntity> = emptyList(),
+    val contractors: List<ContractorEntity> = emptyList(),
     val existingPayments: List<ImportDuplicates.Existing> = emptyList(),
     val existingExpenses: List<ImportDuplicates.Existing> = emptyList(),
     val history: List<ImportHistoryEntity> = emptyList(),
@@ -193,8 +195,8 @@ class ImportViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     val state = projects.observeActiveProject().flatMapLatest { p ->
         if (p == null) flowOf(ImportState(loaded = true))
-        else combine(finance.observeLedger(p.id), workforce.observeWorkers(), site.observeImports(), workforce.observeAllRates()) { l, w, h, rates ->
-            ImportState(true, p, l.accounts.filter { it.archivedAt == null }, w.filter { it.isActive },
+        else combine(finance.observeLedger(p.id), workforce.observeWorkers(), site.observeImports(), workforce.observeAllRates(), workforce.observeContractors()) { l, w, h, rates, k ->
+            ImportState(true, p, l.accounts.filter { it.archivedAt == null }, w.filter { it.isActive }, k.filter { it.isActive },
                 l.payments.filter { it.deletedAt == null }.map { ImportDuplicates.Existing(it.id, it.epochDay, Money(it.amountPaise), it.payeeName) },
                 l.expenses.map { ImportDuplicates.Existing(it.id, it.epochDay, Money(it.amountPaise), it.vendor) },
                 h.filter { it.projectId == p.id },
@@ -468,9 +470,9 @@ fun ParseTextScreen(nav: NavController, vm: ImportViewModel = hiltViewModel()) {
     var account by rememberSaveable { mutableStateOf<Long?>(null) }
     /** Lines that look like a repeat and are to be imported all the same. */
     var sure by rememberSaveable { mutableStateOf(listOf<Int>()) }
-    val entries = remember(text, s.workers) { TextImportParser.parse(text, s.workers.map { it.name }, vm.today) }
+    val entries = remember(text, s.workers, s.contractors) { TextImportParser.parse(text, s.workers.map { it.name }, vm.today, s.contractors.map { it.name }) }
     val plan = remember(entries, account, s, sure) { ImportPlanner.fromText(entries, s.projectId, s.account(account), s.workers, s.existingPayments, vm.today.toEpochDay(),
-        s.attendanceChecks(vm.today.toEpochDay()), sure.toSet()) }
+        s.attendanceChecks(vm.today.toEpochDay()), sure.toSet(), s.contractors) }
     val c = BlTheme.colors
     BlScreen("Text log parser", subtitle = "Offline extraction", onBack = { nav.popBackStack() }, snackbar = snack, bottomBar = {
         BlButton(if (plan.size == 0) "Nothing to import yet" else "Import ${plan.size} Parsed Record${if (plan.size == 1) "" else "s"}", Modifier.weight(1f), enabled = plan.size > 0 && !busy) {
@@ -504,7 +506,7 @@ fun ParseTextScreen(nav: NavController, vm: ImportViewModel = hiltViewModel()) {
                 }
             }
         }
-        BlText("Workers are matched by name with your worker list. Attendance uses each worker's wage rate on that date; payments go to the chosen account.",
+        BlText("Workers and contractors are matched by name with your lists. Attendance uses each worker's wage rate on that date; payments go to the chosen account.",
             BlTheme.type.bodySm, color = c.onSurfaceMuted)
     }
 }
@@ -572,7 +574,7 @@ fun ImportPreviewScreen(nav: NavController, vm: ImportViewModel = hiltViewModel(
     val preview: CsvPreview? = remember(f) { f?.let { CsvImport.preview(it.rows, it.mapping, it.kind) } }
     var sure by rememberSaveable { mutableStateOf(listOf<Int>()) }
     val plan = remember(preview, s, sure) { if (f == null || preview == null) ImportPlan() else ImportPlanner.fromCsv(preview, f.kind, s.projectId, s.accounts, s.account(f.defaultAccount), s.workers,
-        if (f.kind == ImportKind.EXPENSES) s.existingExpenses else s.existingPayments, s.attendanceChecks(vm.today.toEpochDay()), sure.toSet()) }
+        if (f.kind == ImportKind.EXPENSES) s.existingExpenses else s.existingPayments, s.attendanceChecks(vm.today.toEpochDay()), sure.toSet(), s.contractors) }
     val c = BlTheme.colors
     BlListScreen("Import preview", subtitle = "${plan.size} valid • ${plan.duplicates.size} duplicate${if (plan.duplicates.size == 1) "" else "s"}", onBack = { nav.popBackStack() }, bottomBar = {
         BlButton(if (busy) "Importing…" else "Import ${plan.size} Records", Modifier.weight(1f), enabled = plan.size > 0 && !busy) {

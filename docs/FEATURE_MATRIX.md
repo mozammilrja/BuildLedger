@@ -1,4 +1,4 @@
-# Feature matrix (28/12/2026, 2.1.6, branch `develop/2.0`)
+# Feature matrix (28/12/2026, 2.1.7, branch `develop/2.0`)
 
 "Done" means implemented and tested in this repository. Nothing here is a promise about a date.
 

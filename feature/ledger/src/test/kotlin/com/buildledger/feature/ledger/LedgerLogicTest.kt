@@ -9,6 +9,7 @@ import com.buildledger.core.database.entity.MeasurementEntity
 import com.buildledger.core.database.entity.MeasurementSectionEntity
 import com.buildledger.core.database.entity.PaymentEntity
 import com.buildledger.core.database.entity.WorkAccountEntity
+import com.buildledger.core.finance.AccountInputs
 import com.buildledger.core.finance.FinancialEngine
 import com.buildledger.core.finance.SharmaResidence
 import com.buildledger.core.model.AdjustmentKind
@@ -118,6 +119,18 @@ class LedgerLogicTest {
         assertEquals(r(1_82_585), rows.first().line.cost)
         assertTrue(rows.none { it.line.label.startsWith("Rounding") })
         assertEquals(d0 + 4, dueSince(rows.map { it.line }))   // the second extra is the oldest cost not yet covered
+    }
+
+    /** A tender from summer, entered in December: the agreed price comes before the money that was paid for it, and nothing looks paid ahead. */
+    @Test fun workAccountStatement_anAgreedPrice_isAsOldAsItsFirstPayment() {
+        val entered = java.time.Instant.parse("2026-12-28T10:00:00Z").toEpochMilli(); val first = LocalDate.of(2026, 7, 6).toEpochDay() - d0
+        fun rows(a: WorkAccountEntity, pays: List<PaymentEntity>, price: Long): List<StatementRow> { val l = FinanceRepository.empty().ledger.copy(accounts = listOf(a), payments = pays)
+            return runningBalance(workAccountStatement(a, FinancialEngine.summarize(AccountInputs(a.id, a.name, a.pricing, contractAmount = r(price), payments = pays.map(FinanceRepository::line))), l, emptyList()) { "" }) }
+        val a = WorkAccountEntity(id = 3, projectId = 1, categoryId = 1, code = "C", name = "Wiring", pricing = PricingMethod.FIXED, contractAmountPaise = r(9_000).paise, createdAt = entered, updatedAt = entered)
+        val paid = rows(a, listOf(pay(2, 4_000, first + 9, account = 3), pay(1, 5_000, first, account = 3), pay(3, 700, first - 30, account = 3, deleted = true)), 9_000)
+        assertEquals(listOf("Agreed amount", first + d0, r(9_000)), paid[1].line.let { listOf(it.label, it.epochDay, it.cost) }); assertEquals(listOf(r(0), r(9_000), r(4_000), r(0)), paid.map { it.balance })
+        assertEquals("paid only in part: owed since it was agreed", first + d0, dueSince(rows(a, listOf(pay(1, 5_000, first, account = 3)), 9_000).map { it.line }))
+        assertEquals("nothing paid yet: the day it was entered", epochDayOf(entered), rows(a, emptyList(), 9_000).single().line.epochDay); assertEquals("a day that was given stays", 20_000L, rows(a.copy(startEpochDay = 20_000L), listOf(pay(1, 5_000, first, account = 3)), 9_000).first { it.line.label == "Agreed amount" }.line.epochDay)
     }
 
     // ---------------------------------------------------------------- cash flow, methods, advances

@@ -1,5 +1,6 @@
 package com.buildledger.feature.importer
 
+import com.buildledger.core.database.entity.ContractorEntity
 import com.buildledger.core.database.entity.WorkAccountEntity
 import com.buildledger.core.database.entity.WorkerEntity
 import com.buildledger.core.model.AttendanceStatus
@@ -91,6 +92,16 @@ class ImportPlannerTest {
         val p = ImportPlanner.fromText(entries, 9, a, listOf(ramesh), emptyList(), today); assertEquals(listOf(91_000L, 74_000L), p.payments.map { it.amountPaise }); assertEquals(listOf(2), p.duplicates.map { it.first }); assertEquals(emptySet<Int>(), p.asked)
         val all = ImportPlanner.fromText(entries, 9, a, listOf(ramesh), emptyList(), today, sure = setOf(2)); assertEquals(listOf(91_000L, 91_000L, 74_000L), all.payments.map { it.amountPaise }); assertEquals(0, all.duplicates.size)
         assertEquals("it still says why it was left out before", p.duplicates, all.onPurpose); assertEquals("only this one was asked about", setOf(1), all.asked)
+    }
+
+    /** Somebody with an agreed price is in no list of workers. Their payments still say who got them; a worker of the same name goes first, and a day of attendance needs a worker. */
+    @Test fun aContractor_isRecognisedByName() {
+        val noor = ContractorEntity(id = 12, name = "Noor Plumber", createdAt = 0, updatedAt = 0); val today = LocalDate.of(2026, 12, 24).toEpochDay(); fun text(t: String, k: List<ContractorEntity>) = ImportPlanner.fromText(TextImportParser.parse(t, listOf(ramesh.name), LocalDate.of(2026, 12, 24), k.map { it.name }), 9, d, listOf(ramesh), emptyList(), today, contractors = k)
+        val p = text("05/12 Paid Noor Plumber 910 cash\n07/12 Paid Ramesh Mistri 740 UPI\n08/12 Noor Plumber full", listOf(noor)); assertEquals(listOf(12L to null, null to 7L), p.payments.map { it.contractorId to it.workerId }); assertEquals("Noor Plumber", p.payments[0].payeeName); assertEquals(listOf(3), p.skipped.map { it.first })
+        assertEquals("the worker, not the firm of the same name", listOf(null to 7L), text("05/12 Paid Ramesh Mistri 910", listOf(noor.copy(name = "Ramesh Mistri"))).payments.map { it.contractorId to it.workerId })
+        // A mistri and a firm with the same first name: the day is the mistri's, the full name is the firm's, and "Ramesh" alone may be either.
+        text("05/12 Ramesh full\n06/12 Paid Ramesh Pipes 910\n07/12 Paid Ramesh 740", listOf(noor.copy(name = "Ramesh Pipes"))).let { q -> assertEquals(listOf(7L), q.attendance.map { it.workerId }); assertEquals(listOf(12L to null, null to null), q.payments.map { it.contractorId to it.workerId }) }
+        val rows = Csv.parse("Date,Name,Amount\n05/12/2026,noor plumber,910"); assertEquals(12L, ImportPlanner.fromCsv(CsvImport.preview(rows, CsvImport.suggestMapping(rows.first()), ImportKind.PAYMENTS), ImportKind.PAYMENTS, 9, listOf(a, d), d, listOf(ramesh), emptyList(), contractors = listOf(noor)).payments.single().contractorId)
     }
 
     @Test fun csv_aRepeatedRow_isImportedOnPurpose_butNotADayOfAttendance() {
