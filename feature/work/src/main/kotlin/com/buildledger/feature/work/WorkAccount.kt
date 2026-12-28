@@ -72,6 +72,7 @@ import com.buildledger.core.model.StockMovementType
 import com.buildledger.core.model.WorkAccountStatus
 import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.navigation.S040EditWorkAccount
+import com.buildledger.core.navigation.S050ContractorProfile
 import com.buildledger.core.navigation.S073AddPayment
 import com.buildledger.core.navigation.S079UnverifiedPaymentsAudit
 import com.buildledger.core.ui.AccountBalanceCard
@@ -286,7 +287,7 @@ fun WorkOverviewScreen(nav: NavController, vm: AccountViewModel = hiltViewModel(
                 BlDivider()
                 BlNavRow("Category", icon = "category", value = s.category?.name ?: "—") { nav.navigate(S040EditWorkAccount(vm.accountId)) }
                 BlDivider()
-                BlNavRow("Contractor", icon = "engineering", value = s.contractor?.name ?: "None") { nav.navigate(S040EditWorkAccount(vm.accountId)) }
+                BlNavRow("Contractor", icon = "engineering", value = s.contractor?.name ?: "None") { val k = s.contractor; nav.navigate(if (k == null) S040EditWorkAccount(vm.accountId) else S050ContractorProfile(k.id)) }
             }
         }
         item {

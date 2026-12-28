@@ -32,6 +32,7 @@ import com.buildledger.core.data.repo.ProjectFinance
 import com.buildledger.core.data.repo.ProjectRepository
 import com.buildledger.core.data.repo.WorkforceRepository
 import com.buildledger.core.database.entity.ExpenseEntity
+import com.buildledger.core.database.entity.ContractorEntity
 import com.buildledger.core.database.entity.MaterialEntity
 import com.buildledger.core.database.entity.ProjectEntity
 import com.buildledger.core.database.entity.RateHistoryEntity
@@ -66,6 +67,7 @@ import com.buildledger.core.designsystem.component.BlText
 import com.buildledger.core.designsystem.component.BlTextField
 import com.buildledger.core.designsystem.component.blClickable
 import com.buildledger.core.finance.AttendanceFact
+import com.buildledger.core.finance.AccountSummary
 import com.buildledger.core.finance.CategoryMath
 import com.buildledger.core.finance.Crew
 import com.buildledger.core.finance.WorkShare
@@ -83,6 +85,8 @@ import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.model.sumOfMoney
 import com.buildledger.core.navigation.FOR_WORK
 import com.buildledger.core.navigation.S012CreateProject
+import com.buildledger.core.navigation.S050ContractorProfile
+import com.buildledger.core.navigation.S040EditWorkAccount
 import com.buildledger.core.navigation.S029CreateWorkAccount
 import com.buildledger.core.navigation.S031WorkOverview
 import com.buildledger.core.navigation.S033WorkMeasurementsTab
@@ -138,7 +142,8 @@ data class CrewMember(val worker: WorkerEntity, val there: WorkerAccountPosition
 
 /** [size]: the measured quantity in [unit], if there is one. */
 data class CategoryWork(val account: WorkAccountEntity, val share: WorkShare, val materials: List<MaterialLine>, val expenses: List<ExpenseEntity>, val size: BigDecimal? = null, val unit: String? = null, /** Every use of material and what went back. */ val moves: List<StockMovementEntity> = emptyList(), val transport: Money = Money.ZERO,
-    val people: List<CrewMember> = emptyList(), /** Payments for this work that don't say who got them. */ val unnamed: Money = Money.ZERO)
+    val people: List<CrewMember> = emptyList(), /** Payments for this work that don't say who got them. */ val unnamed: Money = Money.ZERO,
+    /** Who does it for an agreed price or rate, and what the ledger says about it. */ val contractor: ContractorEntity? = null, val sum: AccountSummary? = null)
 
 /** A category with its works, everything that went into them, and the material used, one line for each. */
 data class CategoryState(val category: WorkCategoryEntity, val works: List<CategoryWork>) {
@@ -189,7 +194,7 @@ data class CategoriesState(val loaded: Boolean = false, val project: ProjectEnti
 }
 
 /** What 297 and 298 show, from the ledger's own figures. Nothing is stored for it. */
-internal fun categories(project: ProjectEntity, f: ProjectFinance, finance: FinanceRepository, categories: List<WorkCategoryEntity>, moves: List<StockMovementEntity>, materials: List<MaterialEntity>, workers: List<WorkerEntity> = emptyList(), assignments: List<WorkerAssignmentEntity> = emptyList(), rates: List<RateHistoryEntity> = emptyList(), today: Long = 0): CategoriesState {
+internal fun categories(project: ProjectEntity, f: ProjectFinance, finance: FinanceRepository, categories: List<WorkCategoryEntity>, moves: List<StockMovementEntity>, materials: List<MaterialEntity>, workers: List<WorkerEntity> = emptyList(), assignments: List<WorkerAssignmentEntity> = emptyList(), rates: List<RateHistoryEntity> = emptyList(), today: Long = 0, contractors: List<ContractorEntity> = emptyList()): CategoriesState {
     val pays = FinanceRepository.workerPayments(f).groupBy { it.accountId }; val nobody = FinanceRepository.openPayments(f, f.ledger.accounts.filter { it.byDay }.map { it.id }.toSet()).groupBy({ it.first.workAccountId }, { it.second })
     val used = moves.filter { it.workAccountId != null }.groupBy { it.workAccountId }; val expenses = f.ledger.expenses.filter { it.workAccountId != null && it.linkedPurchaseId == null }.groupBy { it.workAccountId }
     val works = f.workAccounts.groupBy({ it.first.categoryId }) { (a, s) ->
@@ -197,7 +202,7 @@ internal fun categories(project: ProjectEntity, f: ProjectFinance, finance: Fina
         val input = finance.inputsFor(a, f.ledger); val other = expenses[a.id].orEmpty()
         val unit = if (a.pricing == PricingMethod.AREA || a.pricing == PricingMethod.VOLUME || a.pricing == PricingMethod.QUANTITY) a.unit else f.ledger.measurements.filter { it.workAccountId == a.id && it.verified }.map { it.unit }.distinct().singleOrNull()
         CategoryWork(a, CategoryMath.work(input, s, a.progressPercent, a.status == WorkAccountStatus.COMPLETED, a.estimatedQuantity, use.totalValue, other.sumOfMoney { Money(it.amountPaise) }), use.lines, other, input.measuredQuantity.takeIf { it.signum() > 0 && unit != null }, unit, use.movements, use.transport,
-            crew(a, finance.facts(a, f.ledger, input), pays[a.id].orEmpty(), workers, assignments, rates, today), nobody[a.id].orEmpty().filter { it.isPositive }.sumOfMoney { it }) }
+            crew(a, finance.facts(a, f.ledger, input), pays[a.id].orEmpty(), workers, assignments, rates, today), nobody[a.id].orEmpty().filter { it.isPositive }.sumOfMoney { it }, contractors.firstOrNull { it.id == a.contractorId }, s) }
     val (started, others) = categories.sortedWith(compareBy({ it.sortOrder }, { it.name })).partition { it.id in works }
     return CategoriesState(true, project, started.map { CategoryState(it, works.getValue(it.id)) }, others, billOf = f.ledger.purchaseItems.associate { it.id to it.purchaseId })
 }
@@ -231,8 +236,8 @@ class WorkCategoriesViewModel @Inject constructor(private val projects: ProjectR
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<CategoriesState> = projects.observeActiveProject().flatMapLatest { p ->
-        if (p == null) flowOf(CategoriesState(true)) else combine(finance.observeFinance(p.id), projects.observeCategories(), materials.observeProjectMovements(p.id), materials.observeMaterials(p.id), combine(combine(materials.observeTileEntries(p.id), projects.observeProjectRooms(p.id), materials.observeTiles()) { e, r, t -> TilePlan.of(e, r, t) }, workforce.observeWorkers(), combine(workforce.observeAllAssignments(), workforce.observeAllRates(), ::Pair), ::Triple)) { f, c, moves, m, (tiles, workers, more) ->
-            categories(p, f, finance, c, moves, m, workers, more.first, more.second, time.today().toEpochDay()).copy(tiles = tiles) }
+        if (p == null) flowOf(CategoriesState(true)) else combine(finance.observeFinance(p.id), projects.observeCategories(), materials.observeProjectMovements(p.id), materials.observeMaterials(p.id), combine(combine(materials.observeTileEntries(p.id), projects.observeProjectRooms(p.id), materials.observeTiles()) { e, r, t -> TilePlan.of(e, r, t) }, workforce.observeWorkers(), combine(workforce.observeAllAssignments(), workforce.observeAllRates(), workforce.observeContractors(), ::Triple), ::Triple)) { f, c, moves, m, (tiles, workers, more) ->
+            categories(p, f, finance, c, moves, m, workers, more.first, more.second, time.today().toEpochDay(), more.third).copy(tiles = tiles) }
     }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CategoriesState())
 
     /** Begins a work on which labour and mistri are paid by the day, named like its category. Everything about it can be changed later. */
@@ -459,7 +464,17 @@ private fun People(category: Long, works: List<CategoryWork>, nav: NavController
     val c = BlTheme.colors; var everybody by rememberSaveable { mutableStateOf(false) }
     val all = works.flatMap { w -> w.people.map { w.account to it } }.sortedWith(compareByDescending<Pair<WorkAccountEntity, CrewMember>> { it.second.worker.isActive }.thenBy(WorkerKind.ORDER) { it.second.worker.kind }.thenBy { it.second.worker.name.lowercase() })
     BlText(stringResource(R.string.cat_people), BlTheme.type.titleSm, color = c.onSurfaceSecondary)
-    if (all.isEmpty()) BlText(stringResource(R.string.cat_people_none), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
+    val agreed = works.filter { !it.account.byDay }; val firms = agreed.filter { it.contractor != null }
+    if (all.isEmpty() && agreed.isEmpty()) BlText(stringResource(R.string.cat_people_none), BlTheme.type.bodySm, color = c.onSurfaceSecondary)
+    firms.forEach { w -> val firm = w.contractor!!; val sum = w.sum!!; val fixed = w.account.pricing == PricingMethod.FIXED || w.account.pricing == PricingMethod.MILESTONE
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).blClickable { nav.navigate(S050ContractorProfile(firm.id)) }, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = BlSpace.sm)) { BlText(firm.name, BlTheme.type.titleSm); BlText(listOfNotNull(stringResource(if (fixed) R.string.cat_firm_price else R.string.cat_firm_rate, sum.totalCost.inr()), w.account.name.takeIf { works.size > 1 }).joinToString(" · "), BlTheme.type.bodySm, color = c.onSurfaceSecondary) }
+            if (sum.balance.isPositive) BlText(stringResource(R.string.cat_people_due, sum.balance.inr()), BlTheme.type.monoSm)
+            else if (sum.balance.isNegative) BlText(stringResource(R.string.cat_people_ahead, sum.overpayment.inr()), BlTheme.type.monoSm, color = c.warning)
+            else if (sum.totalCost.isPositive) BlText(stringResource(R.string.cat_paid), BlTheme.type.monoSm, color = c.success)
+        } }
+    // Done for a price, and nobody is named: one tap leads to where that is said.
+    agreed.filter { it.contractor == null && it.account.archivedAt == null }.forEach { w -> BlNavRow(stringResource(R.string.cat_firm_none), icon = "engineering", subtitle = stringResource(R.string.cat_firm_none_hint, w.account.title())) { nav.navigate(S040EditWorkAccount(w.account.id)) } }
     (if (everybody) all else all.take(FEW)).forEach { (a, p) -> val days = p.there.days + p.there.contractDays
         val much = when { p.hours.signum() > 0 -> stringResource(R.string.cat_days_hours, p.worker.kind.label, IndianFormat.quantity(days), IndianFormat.quantity(p.hours)); days.signum() == 0 -> stringResource(R.string.cat_people_new, p.worker.kind.label); days.compareTo(BigDecimal.ONE) == 0 -> stringResource(R.string.cat_day, p.worker.kind.label); else -> stringResource(R.string.cat_days, p.worker.kind.label, IndianFormat.quantity(days)) }
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).blClickable { nav.navigate(S293WorkerAccount(p.worker.id, a.id)) }, verticalAlignment = Alignment.CenterVertically) {

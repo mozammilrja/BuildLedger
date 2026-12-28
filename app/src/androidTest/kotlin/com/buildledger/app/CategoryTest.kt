@@ -1,5 +1,11 @@
 package com.buildledger.app
 
+import com.buildledger.core.navigation.S082AccountLedgerDetail
+import com.buildledger.core.model.IndianFormat
+import com.buildledger.core.model.PaymentType
+import com.buildledger.core.model.PaymentMode
+import com.buildledger.core.database.entity.PaymentEntity
+import com.buildledger.core.data.repo.LedgerRepository
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsActions
@@ -69,6 +75,7 @@ class CategoryTest {
     @Inject lateinit var db: BuildLedgerDatabase
     @Inject lateinit var projects: ProjectRepository
     @Inject lateinit var workforce: WorkforceRepository
+    @Inject lateinit var ledger: LedgerRepository
     private var project = 0L; private var newest = 0L
 
     @Before fun setUp(): Unit = runBlocking { hilt.inject(); sample.settings(); project = sample.build(); newest = number("SELECT MAX(id) FROM work_categories") }
@@ -90,6 +97,21 @@ class CategoryTest {
         ui.waitUntil("selection: $field", 8_000) { ui.onAllNodes(label, useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         val top = ui.onAllNodes(label, useUnmergedTree = true).fetchSemanticsNodes().maxOf { it.positionInRoot.y }; val at = ui.onAllNodes(list).fetchSemanticsNodes().withIndex().filter { it.value.positionInRoot.y >= top }.minBy { it.value.positionInRoot.y }.index
         ui.onAllNodes(list)[at].performSemanticsAction(SemanticsActions.OnClick); ui.waitForIdle(); press(option) }
+
+    /** Somebody does the whole work for one price, as a tender. They are added where the work is begun, without a phone number, and stand on its page with the price and what is left to pay. */
+    @Test fun aWorkForOnePrice_andSomebodyNewForIt() {
+        val category = number("SELECT id FROM work_categories WHERE name = 'Plumbing'"); val page = "{\"categoryId\":$category}"
+        open(S298WorkCategory::class, page).use {
+            press("Start this work"); press("Agreed price or rate"); see("Create work account"); type("Work name", "Sample pipes"); type("Contract amount (₹)", "18500")
+            choose("Contractor (optional)", "Add a contractor…"); see("Contractor / Firm name"); type("Contractor / Firm name", "Sample: Noor Plumber"); press("Save Contractor"); see("Choose a trade"); choose("Trade / Specialty", "Plumbing"); press("Save Contractor")
+            see("Create work account"); see("Sample: Noor Plumber"); see("Sample pipes"); press("Create Work Account"); see("Fixed contract"); press("Sample: Noor Plumber"); see("OUTSTANDING BALANCE"); see("₹18,500") }
+        val work = number("SELECT id FROM work_accounts WHERE projectId = $project AND name = 'Sample pipes'"); assertEquals(1, number("SELECT COUNT(*) FROM contractors k JOIN work_accounts a ON a.contractorId = k.id WHERE a.id = $work AND k.name = 'Sample: Noor Plumber' AND k.phone = ''"))
+        val today = LocalDate.now().toEpochDay(); fun pay(rupees: Long, ago: Long) = runBlocking { ledger.savePayment(PaymentEntity(projectId = project, workAccountId = work, type = PaymentType.PAYMENT, amountPaise = rupees * 100, epochDay = today - ago, mode = PaymentMode.UPI, createdAt = 0, updatedAt = 0)) }
+        pay(8_500, 150); open(S298WorkCategory::class, page).use { find("Sample: Noor Plumber"); see("Agreed price ₹18,500"); see("₹10,000 to pay"); assertTrue("nobody has to be added by the day", !there("Nobody yet")); press("Sample: Noor Plumber"); see("OUTSTANDING BALANCE") }
+        pay(10_000, 100); open(S082AccountLedgerDetail::class, "{\"accountId\":$work}").use { find("Agreed amount"); see(IndianFormat.date(today - 150)); assertTrue("paid step by step, never ahead", !there("Balance −₹")) }
+        // Nobody named: the page asks, and leads to where it is said.
+        runBlocking { projects.saveAccount(projects.account(work)!!.copy(contractorId = null)) }; open(S298WorkCategory::class, page).use { find("Who does this for the agreed price?"); press("Who does this for the agreed price?"); see("Edit work account"); see("No contractor") }
+    }
 
     @Test fun tiles_fromTheFirstBox_toTheFinalCost() {
         val before = now().summary

@@ -78,4 +78,4 @@ Repositories are `@Singleton` with constructor injection; ViewModels are `@HiltV
 - **Release build:** ARM ABIs only, R8, and ML Kit's telemetry backend registry removed. Signing credentials come from
   the environment or an untracked file (never in the repository).
 - **Device verification tooling:** `scripts/adb_safe` plus `device_gate.sh` (expiring authorisation, halt on refusal,
-  exact Verify package), with a Claude Code hook blocking raw adb.
+  exact Verify package), with a hook that blocks raw adb.

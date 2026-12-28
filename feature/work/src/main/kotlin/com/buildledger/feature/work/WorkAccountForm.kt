@@ -54,6 +54,7 @@ import com.buildledger.core.model.PricingMethod
 import com.buildledger.core.model.Qty
 import com.buildledger.core.model.WorkAccountStatus
 import com.buildledger.core.navigation.NEW_CATEGORY
+import com.buildledger.core.navigation.NEW_CONTRACTOR
 import com.buildledger.core.navigation.S012CreateProject
 import com.buildledger.core.navigation.S026AllConstructionWork
 import com.buildledger.core.navigation.S028CustomWorkCategory
@@ -61,6 +62,7 @@ import com.buildledger.core.navigation.S029CreateWorkAccount
 import com.buildledger.core.navigation.S030PricingMethodSelection
 import com.buildledger.core.navigation.S031WorkOverview
 import com.buildledger.core.navigation.S040EditWorkAccount
+import com.buildledger.core.navigation.S048AddContractor
 import com.buildledger.core.ui.KeptForm
 import com.buildledger.core.ui.Storing
 import com.buildledger.core.ui.inr
@@ -135,7 +137,7 @@ class WorkAccountFormViewModel @Inject constructor(
     handle: SavedStateHandle,
     private val projects: ProjectRepository,
     private val finance: FinanceRepository,
-    workforce: WorkforceRepository,
+    private val workforce: WorkforceRepository,
 ) : ViewModel() {
     private val storing = Storing()
     private val kept = KeptForm(handle)
@@ -214,6 +216,8 @@ class WorkAccountFormViewModel @Inject constructor(
 
     /** A category the user has just added for this work. */
     fun takeCategory(id: Long) = viewModelScope.launch { ready.join(); projects.category(id)?.let(::setCategory) }
+    /** The same for a contractor added from here. */
+    fun takeContractor(id: Long) = viewModelScope.launch { ready.join(); workforce.contractor(id)?.let { k -> _s.update { it.copy(contractor = k) } } }
 
     fun setPricing(choice: PricingChoice) = _s.update { s ->
         val p = when {
@@ -268,12 +272,17 @@ private fun pricingSummary(s: AccountFormState): String {
     }
 }
 
-/** The category made on 028 is taken at once. */
+/** The category made on 028, or the contractor added on 048, is taken at once. */
 @Composable
-private fun NewCategory(entry: NavBackStackEntry, vm: WorkAccountFormViewModel) {
+private fun JustAdded(entry: NavBackStackEntry, vm: WorkAccountFormViewModel) {
+    val contractor by entry.savedStateHandle.getStateFlow(NEW_CONTRACTOR, 0L).collectAsStateWithLifecycle()
+    LaunchedEffect(contractor) { if (contractor > 0) { vm.takeContractor(contractor); entry.savedStateHandle[NEW_CONTRACTOR] = 0L } }
     val id by entry.savedStateHandle.getStateFlow(NEW_CATEGORY, 0L).collectAsStateWithLifecycle()
     LaunchedEffect(id) { if (id > 0) { vm.takeCategory(id); entry.savedStateHandle[NEW_CATEGORY] = 0L } }
 }
+
+/** The last line of the list of contractors: somebody who isn't in it yet. */
+private val ANOTHER = ContractorEntity(id = -1, name = "", createdAt = 0, updatedAt = 0)
 
 /** Fields common to 029 and 040. */
 @Composable
@@ -320,8 +329,9 @@ private fun AccountFields(nav: NavController, vm: WorkAccountFormViewModel, s: A
             BlText("Cost comes from attendance at each worker's wage rate on the day.", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
         }
     }
-    BlDropdown(listOf<ContractorEntity?>(null) + contractors, s.contractor, { it?.let { k -> listOf(k.name, k.firmName).filter(String::isNotBlank).joinToString(" · ") } ?: "No contractor" },
-        { v -> vm.edit { it.copy(contractor = v) } }, fieldLabel = "Contractor (optional)", placeholder = "No contractor")
+    val another = stringResource(R.string.work_add_contractor)
+    BlDropdown(listOf<ContractorEntity?>(null) + contractors + ANOTHER, s.contractor, { k -> if (k === ANOTHER) another else k?.let { listOf(it.name, it.firmName).filter(String::isNotBlank).joinToString(" · ") } ?: "No contractor" },
+        { v -> if (v === ANOTHER) nav.navigate(S048AddContractor) else vm.edit { it.copy(contractor = v) } }, fieldLabel = "Contractor (optional)", placeholder = "No contractor")
     if (editing) Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm), verticalAlignment = Alignment.Top) {
         BlDropdown(listOf(WorkAccountStatus.ACTIVE, WorkAccountStatus.PAUSED, WorkAccountStatus.COMPLETED), s.status,
             { if (it == WorkAccountStatus.ACTIVE) "In progress" else if (it == WorkAccountStatus.PAUSED) "On hold" else it.label },
@@ -335,7 +345,7 @@ private fun AccountFields(nav: NavController, vm: WorkAccountFormViewModel, s: A
 /** 029 — Create work account. */
 @Composable
 fun CreateWorkAccountScreen(nav: NavController, entry: NavBackStackEntry, vm: WorkAccountFormViewModel = hiltViewModel()) {
-    val s by vm.state.collectAsStateWithLifecycle(); NewCategory(entry, vm)
+    val s by vm.state.collectAsStateWithLifecycle(); JustAdded(entry, vm)
     BlScreen("Create work account", loading = !s.loaded, onBack = { nav.popBackStack() },
         bottomBar = if (s.noProject) null else ({
             BlButton(if (s.saving) "Creating…" else "Create Work Account", Modifier.fillMaxWidth(), enabled = s.loaded && !s.saving) {
@@ -382,7 +392,7 @@ fun PricingMethodSelectionScreen(nav: NavController, vm: WorkAccountFormViewMode
 /** 040 — Edit work account (archive from the top bar; archived accounts stay in all financial totals). */
 @Composable
 fun EditWorkAccountScreen(nav: NavController, entry: NavBackStackEntry, vm: WorkAccountFormViewModel = hiltViewModel()) {
-    val s by vm.state.collectAsStateWithLifecycle(); NewCategory(entry, vm)
+    val s by vm.state.collectAsStateWithLifecycle(); JustAdded(entry, vm)
     val summary by vm.summary.collectAsStateWithLifecycle()
     var archiveDialog by remember { mutableStateOf(false) }
     val c = BlTheme.colors

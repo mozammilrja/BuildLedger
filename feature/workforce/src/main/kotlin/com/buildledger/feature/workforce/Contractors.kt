@@ -22,6 +22,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.toRoute
 import com.buildledger.core.common.Outcome
 import com.buildledger.core.data.repo.FinanceRepository
@@ -66,6 +67,9 @@ import com.buildledger.core.model.WorkAccountStatus
 import com.buildledger.core.navigation.S031WorkOverview
 import com.buildledger.core.navigation.S042AddWorker
 import com.buildledger.core.navigation.S044WorkerProfile
+import com.buildledger.core.navigation.NEW_CONTRACTOR
+import com.buildledger.core.navigation.S029CreateWorkAccount
+import com.buildledger.core.navigation.S040EditWorkAccount
 import com.buildledger.core.navigation.S048AddContractor
 import com.buildledger.core.navigation.S049EditContractor
 import com.buildledger.core.navigation.S050ContractorProfile
@@ -187,7 +191,6 @@ class ContractorFormViewModel @Inject constructor(handle: SavedStateHandle, priv
         val errors = buildMap {
             if (s.name.isBlank()) put("name", "Enter the contractor or firm name")
             if (adding && s.trade.isBlank()) put("trade", "Choose a trade")
-            if (adding && s.phone.isBlank()) put("phone", "Enter a phone number")
         }
         if (errors.isNotEmpty()) { _s.update { it.copy(errors = errors) }; return@launch }
         _s.update { it.copy(saving = true) }
@@ -204,7 +207,11 @@ class ContractorFormViewModel @Inject constructor(handle: SavedStateHandle, priv
 @Composable
 fun ContractorFormScreen(nav: NavController, editing: Boolean, vm: ContractorFormViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
-    fun save() = vm.save { id -> if (editing) nav.popBackStack() else nav.navigateReplacing(S050ContractorProfile(id)) }
+    fun save() = vm.save { id ->
+        val asked = nav.previousBackStackEntry?.takeIf { !editing && (it.destination.hasRoute(S029CreateWorkAccount::class) || it.destination.hasRoute(S040EditWorkAccount::class)) }
+        asked?.savedStateHandle?.set(NEW_CONTRACTOR, id)
+        if (editing || asked != null) nav.popBackStack() else nav.navigateReplacing(S050ContractorProfile(id))
+    }
     BlScreen(
         title = if (editing) "Edit contractor" else "Add contractor", onBack = { nav.popBackStack() },
         bottomBar = {
@@ -220,7 +227,7 @@ fun ContractorFormScreen(nav: NavController, editing: Boolean, vm: ContractorFor
         BlDropdown(trades, s.trade.ifBlank { null }, { it }, { v -> vm.edit { it.copy(trade = v, errors = it.errors - "trade") } },
             fieldLabel = "Trade / Specialty", required = !editing, error = s.errors["trade"])
         BlTextField(s.contact, { v -> vm.edit { it.copy(contact = v) } }, label = "Contact person", placeholder = "e.g. Mohanlal Sharma")
-        BlTextField(s.phone, { v -> vm.edit { it.copy(phone = v, errors = it.errors - "phone") } }, label = "Phone number", required = !editing,
+        BlTextField(s.phone, { v -> vm.edit { it.copy(phone = v, errors = it.errors - "phone") } }, label = "Phone number",
             placeholder = "+91 98110 22334", style = FieldStyle.MONO, keyboardType = KeyboardType.Phone, error = s.errors["phone"])
         BlDropdown(BASES, BASES.firstOrNull { it.first == s.basis }, { it.second }, { v -> vm.edit { it.copy(basis = v.first) } }, fieldLabel = "Default contract basis")
         s.errors["gstin"]?.let { BlText(it, BlTheme.type.bodySm, color = BlTheme.colors.error) }

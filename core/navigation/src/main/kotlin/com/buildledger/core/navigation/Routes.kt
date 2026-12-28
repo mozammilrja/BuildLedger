@@ -587,6 +587,8 @@ import kotlinx.serialization.Serializable
 const val FOR_WORK = "for.work"
 /** The category just made on 028, for the page that asked for it. */
 const val NEW_CATEGORY = "new.category"
+/** The contractor just added on 048, for the work form (029, 040) that asked for one. */
+const val NEW_CONTRACTOR = "new.contractor"
 
 /** Screens added after 1.0.0, in the same visual style. */
 val ADDED_ROUTE_CLASSES: List<kotlin.reflect.KClass<*>> = listOf(S261RecoverySetup::class, S262AutomaticBackup::class, S263CloudBackup::class, S264CloudBackups::class, S265Sync::class, S266SyncQuestions::class, S267SyncDecision::class, S268EaseOfUse::class, S269GuidedEntry::class, S270SimpleMoney::class, S271SimpleMore::class,
