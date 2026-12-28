@@ -1,5 +1,16 @@
 package com.buildledger.feature.dashboard
 
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.CoroutineDispatcher
+import com.buildledger.core.ui.BoughtLine
+import com.buildledger.core.ui.BoughtCard
+import com.buildledger.core.navigation.S178MaterialDetail
+import com.buildledger.core.data.repo.materialByWork
+import com.buildledger.core.data.repo.MaterialRepository
+import com.buildledger.core.data.repo.CostParts
+import com.buildledger.core.data.repo.Bought
+import com.buildledger.core.common.DefaultDispatcher
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -147,6 +158,8 @@ data class DashboardState(
     val today: TodayLabour = TodayLabour(0, emptyMap(), Money.ZERO, emptyMap()),
     val photos: List<AttachmentEntity> = emptyList(),
     val cover: AttachmentEntity? = null,
+    /** What was bought, what it cost for each work, and what the total consists of. */
+    val bought: List<Bought> = emptyList(), val materialOf: Map<Long, Money> = emptyMap(), val parts: CostParts? = null,
 )
 
 @HiltViewModel
@@ -156,14 +169,16 @@ class DashboardViewModel @Inject constructor(
     workforce: WorkforceRepository,
     vault: VaultRepository,
     private val site: SiteRepository,
+    materials: MaterialRepository,
     time: TimeSource,
+    @DefaultDispatcher compute: CoroutineDispatcher,
 ) : ViewModel() {
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<DashboardState> = projects.observeActiveProject().flatMapLatest { p ->
         if (p == null) flowOf(DashboardState(loading = false))
         else {
             val day = time.today().toEpochDay()
-            combine(
+            combine(combine(
                 finance.observeFinance(p.id),
                 workforce.observeDay(p.id, day),
                 workforce.observeWorkers(),
@@ -171,8 +186,10 @@ class DashboardViewModel @Inject constructor(
             ) { f, att, workers, photos ->
                 // Cost uses the engine's wage per entry (contract-covered days add ₹0), the same figure the account totals use.
                 val facts = finance.attendanceFacts(f).filter { it.epochDay == day }
-                DashboardState(false, p, f, today(att, workers, facts), photos.take(2), photos.firstOrNull { it.id == p.coverAttachmentId } ?: photos.lastOrNull())
-            }
+                DashboardState(false, p, f, today(att, workers, facts), photos.take(2), photos.firstOrNull { it.id == p.coverAttachmentId } ?: photos.lastOrNull()) to f
+            }, materials.observeMaterials(p.id), materials.observeProjectMovements(p.id)) { (d, f), m, moves ->
+                d.copy(bought = Bought.of(m, f.ledger.purchaseItems, f.ledger.purchases, moves), materialOf = materialByWork(f, m, moves), parts = CostParts.of(f))
+            }.flowOn(compute)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardState())
 
@@ -222,7 +239,9 @@ fun HomeDashboard(nav: NavController, vm: DashboardViewModel = hiltViewModel()) 
             BlDivider()
         }
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) { Column(Modifier.widthIn(max = BlWindow.WIDE).fillMaxWidth().padding(horizontal = BlSpace.page, vertical = BlSpace.lg)) { BlTwoPane({
-            FinancialSummaryCard(f.summary, f.activeWorkAccounts.size) { nav.navigate(com.buildledger.core.navigation.S015ProjectFinancialSummary(project.id)) }
+            // As soon as material was bought: how much of the total are people, and how much is material.
+            val parts = s.parts?.takeIf { it.material.isPositive }?.let { p -> listOf(R.string.home_people to p.people, R.string.home_agreed to p.agreed, R.string.home_material to p.material, R.string.home_other to p.other).filterNot { it.second.isZero }.map { (l, m) -> stringResource(l) to m } }
+            FinancialSummaryCard(f.summary, f.activeWorkAccounts.size, parts = parts.orEmpty()) { nav.navigate(com.buildledger.core.navigation.S015ProjectFinancialSummary(project.id)) }
             if (f.summary.unverifiedOverpayment.isPositive) {
                 val over = f.workAccounts.filter { it.second.status == BalanceStatus.OVERPAID_PENDING }
                 val overSuppliers = f.supplierAccounts.filter { it.second.status == BalanceStatus.OVERPAID_PENDING }
@@ -269,6 +288,10 @@ fun HomeDashboard(nav: NavController, vm: DashboardViewModel = hiltViewModel()) 
                     BlText(t.costByKind.entries.sortedWith(compareBy(WorkerKind.ORDER) { it.key }).map { it.value }.joinToString(" + ") { it.inr() }.ifEmpty { "₹0" }, BlTheme.type.monoSm, color = c.onSurfaceSecondary, maxLines = 1)
                 }
             }
+            if (s.bought.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
+                BlSectionHeader(stringResource(R.string.home_materials), action = stringResource(R.string.home_all, s.bought.size)) { nav.navigate(S177AllMaterialsCatalog) }
+                BoughtCard(s.bought.take(SOME).map { b -> BoughtLine(b.material.id, b.material.name, b.quantity, b.material.unit, b.rate, b.amount, b.works.mapNotNull { w -> f.workAccounts.firstOrNull { it.first.id == w }?.first?.name }) }) { nav.navigate(S178MaterialDetail(it)) }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
                 BlSectionHeader("Active work accounts", action = "View all") { nav.navigate(S026AllConstructionWork) }
                 if (f.activeWorkAccounts.isEmpty()) BlEmptyState("construction", "No work accounts yet", "Add a work account for each contractor, crew or job to track its cost.", primaryAction = "Add work") { nav.navigate(S027WorkCategoryGrid) }
@@ -278,6 +301,7 @@ fun HomeDashboard(nav: NavController, vm: DashboardViewModel = hiltViewModel()) 
                             Column(Modifier.weight(1f).padding(end = BlSpace.sm)) {
                                 BlText("Account ${a.code} — ${a.name}", BlTheme.type.titleMd, maxLines = 1)
                                 BlText(accountLine(a.pricing, sum, f, a.id), BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 1)
+                                s.materialOf[a.id]?.let { BlText(stringResource(R.string.home_work_material, it.inr()), BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 1) }
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 BlText(sum.statusAmount(), BlTheme.type.monoSm, color = sum.statusColor())
@@ -305,6 +329,9 @@ fun HomeDashboard(nav: NavController, vm: DashboardViewModel = hiltViewModel()) 
         }) } }
     }
 }
+
+/** So many materials stand on Home; the others are one tap away. */
+private const val SOME = 5
 
 private fun accountLine(pricing: com.buildledger.core.model.PricingMethod, s: com.buildledger.core.finance.AccountSummary, f: ProjectFinance, id: Long): String {
     val paid = "Paid ${s.totalPaid.inr()} / ${s.totalCost.inr()}"

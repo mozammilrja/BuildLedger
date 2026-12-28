@@ -88,4 +88,13 @@
     <string name="guide_another">Record another one</string>
     <string name="guide_photo">Add a photo of the bill</string>
     <string name="guide_done">Done</string>
+
+    <!-- 006: what the total consists of, and what was bought -->
+    <string name="home_people">Labour &amp; mistri</string>
+    <string name="home_agreed">Contractor</string>
+    <string name="home_material">Material</string>
+    <string name="home_other">Other</string>
+    <string name="home_materials">Materials</string>
+    <string name="home_all">View all (%1$d)</string>
+    <string name="home_work_material">Material %1$s</string>
 </resources>

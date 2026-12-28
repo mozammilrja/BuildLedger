@@ -1,5 +1,10 @@
 package com.buildledger.feature.materials
 
+import com.buildledger.core.ui.detail
+import com.buildledger.core.ui.BoughtCard
+import com.buildledger.core.model.sumOfMoney
+import com.buildledger.core.designsystem.component.BlSectionHeader
+import com.buildledger.core.data.repo.FinanceRepository
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -96,7 +101,10 @@ fun MaterialsHubScreen(nav: NavController, vm: MaterialsViewModel = hiltViewMode
         val low = s.lowStock
         if (low.isNotEmpty()) BlAlertBanner("${low.size} Low Stock Alert${if (low.size == 1) "" else "s"}",
             low.take(3).joinToString(", ") { "${it.material.name} (${q(it.stock)} ${it.material.unit})" }, icon = "inventory_2", onClick = { nav.navigate(S181LowStockAlerts) })
-        val tiles = s.stock.filter { it.material.archivedAt == null }.sortedByDescending { it.received }.take(4)
+        if (s.bought.isNotEmpty()) MaterialCost(s) { nav.navigate(S177AllMaterialsCatalog) }
+        // Only what is really there: what was bought for a work is used there at once and would stand here as 0.
+        val tiles = s.stock.filter { it.material.archivedAt == null && (it.stock.signum() > 0 || it.isLow) }.sortedByDescending { it.received }.take(4)
+        if (tiles.isEmpty()) BlInfoNote(stringResource(R.string.mat_store_empty), icon = "inventory_2")
         val across = com.buildledger.core.designsystem.component.BlWindow.columns(2, 128.dp)
         tiles.chunked(across).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
@@ -109,6 +117,10 @@ fun MaterialsHubScreen(nav: NavController, vm: MaterialsViewModel = hiltViewMode
                 }
                 if (row.size < across) Spacer(Modifier.weight(1f))
             }
+        }
+        if (s.bought.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
+            BlSectionHeader(stringResource(R.string.mat_list), action = stringResource(R.string.mat_list_all, s.bought.size)) { nav.navigate(S177AllMaterialsCatalog) }
+            BoughtCard(s.bought.take(5).map(s::line)) { nav.navigate(S178MaterialDetail(it)) }
         }
         val suppliers = s.suppliers.count { it.isActive }
         listOf(
@@ -140,7 +152,7 @@ fun MaterialsCatalogScreen(nav: NavController, vm: MaterialsViewModel = hiltView
         val m = st.material
         (status == "ARCHIVED") == (m.archivedAt != null) && (status != "LOW" || st.isLow) && (category.isBlank() || m.category == category) &&
             (query.isBlank() || m.name.contains(query, true) || m.category.contains(query, true))
-    }
+    }.let { l -> val cost = s.bought.associateBy { it.material.id }; l.map { it to cost[it.material.id] } }.sortedByDescending { (_, b) -> b?.amount?.paise ?: -1 }
     BlListScreen("All materials", loading = !s.loaded, subtitle = "${s.active.size} tracked item${if (s.active.size == 1) "" else "s"}", onBack = { nav.popBackStack() },
         actions = { BlIconButton("tune", "Filter materials") { nav.navigate(S193FilterMaterials) } }) {
         item { BlSearchField(query, { query = it }, placeholder = "Search materials") }
@@ -148,12 +160,25 @@ fun MaterialsCatalogScreen(nav: NavController, vm: MaterialsViewModel = hiltView
             BlInfoNote(listOfNotNull(when (status) { "LOW" -> "Low stock only"; "ARCHIVED" -> "Archived materials"; else -> null }, category.ifBlank { null }).joinToString(" • ") + " — tap ⚙ to change",
                 icon = "filter_alt")
         }
+        // Everything together; with a search or a filter only what is shown.
+        if (list.any { it.second != null }) item(key = "cost") { if (filter.isBlank() && query.isBlank()) MaterialCost(s) else BlCard(Modifier.fillMaxWidth(), verticalSpacing = BlSpace.xs) { BlOverline(stringResource(R.string.mat_cost_these)); BlText(list.sumOfMoney { it.second?.amount ?: Money.ZERO }.inr(), BlTheme.type.displayLgMobile, maxLines = 1) } }
         if (s.loaded && list.isEmpty()) item { BlEmptyState("inventory_2", "No materials match", if (filter.isBlank() && query.isBlank()) "Record a purchase to start tracking stock." else "Change the search or filter.") }
-        items(list, key = { it.material.id }) { st ->
-            BlListCard(st.material.name, subtitle = "Bought ${q(st.received)} • Used ${q(st.consumed)}${if (st.damaged.signum() > 0) " • Damaged ${q(st.damaged)}" else ""}",
-                trailing = "${q(st.stock)} ${st.material.unit}", trailingCaption = if (st.isLow) "Low" else st.material.category,
-                trailingColor = if (st.isLow) c.warning else c.onSurface, onClick = { nav.navigate(S178MaterialDetail(st.material.id)) })
+        items(list, key = { (st, _) -> st.material.id }) { (st, b) -> val unit = st.material.unit
+            val left = when { st.isLow -> stringResource(R.string.mat_left_low, q(st.stock), unit); st.stock.signum() > 0 -> stringResource(R.string.mat_left, q(st.stock), unit); b != null -> stringResource(R.string.mat_all_used); else -> st.material.category }
+            BlListCard(st.material.name, subtitle = listOfNotNull(if (b == null) stringResource(R.string.mat_not_bought) else s.line(b).detail(), if (st.damaged.signum() > 0) stringResource(R.string.mat_damaged, q(st.damaged)) else null).joinToString(" · "),
+                trailing = b?.amount?.inr(), trailingCaption = left, trailingColor = if (st.isLow) c.warning else c.onSurface, onClick = { nav.navigate(S178MaterialDetail(st.material.id)) })
         }
+    }
+}
+
+/** What all the material cost, what is paid, and on how many bills it stands. */
+@Composable
+private fun MaterialCost(s: MaterialsSnapshot, onClick: (() -> Unit)? = null) {
+    val c = BlTheme.colors; val transport = s.billed - s.bought.sumOfMoney { it.amount }
+    BlCard(Modifier.fillMaxWidth(), onClick = onClick, verticalSpacing = BlSpace.xs) {
+        BlOverline(stringResource(R.string.mat_cost)); BlText(s.billed.inr(), BlTheme.type.displayLgMobile, maxLines = 1)
+        BlText(stringResource(R.string.mat_cost_paid, s.paidForMaterial.inr(), s.owedForMaterial.inr()), BlTheme.type.bodyMd)
+        BlText(stringResource(R.string.mat_cost_count, s.bought.size, s.purchases.count(FinanceRepository::countsAsCost)) + if (transport.isPositive) " · " + stringResource(R.string.mat_cost_transport, transport.inr()) else "", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
     }
 }
 

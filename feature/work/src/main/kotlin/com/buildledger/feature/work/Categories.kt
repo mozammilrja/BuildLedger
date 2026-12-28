@@ -26,6 +26,8 @@ import androidx.navigation.NavController
 import com.buildledger.core.common.DefaultDispatcher
 import com.buildledger.core.common.Outcome
 import com.buildledger.core.common.TimeSource
+import com.buildledger.core.data.repo.MaterialLine
+import com.buildledger.core.data.repo.MaterialPrices
 import com.buildledger.core.data.repo.FinanceRepository
 import com.buildledger.core.data.repo.MaterialRepository
 import com.buildledger.core.data.repo.ProjectFinance
@@ -197,8 +199,8 @@ data class CategoriesState(val loaded: Boolean = false, val project: ProjectEnti
 internal fun categories(project: ProjectEntity, f: ProjectFinance, finance: FinanceRepository, categories: List<WorkCategoryEntity>, moves: List<StockMovementEntity>, materials: List<MaterialEntity>, workers: List<WorkerEntity> = emptyList(), assignments: List<WorkerAssignmentEntity> = emptyList(), rates: List<RateHistoryEntity> = emptyList(), today: Long = 0, contractors: List<ContractorEntity> = emptyList()): CategoriesState {
     val pays = FinanceRepository.workerPayments(f).groupBy { it.accountId }; val nobody = FinanceRepository.openPayments(f, f.ledger.accounts.filter { it.byDay }.map { it.id }.toSet()).groupBy({ it.first.workAccountId }, { it.second })
     val used = moves.filter { it.workAccountId != null }.groupBy { it.workAccountId }; val expenses = f.ledger.expenses.filter { it.workAccountId != null && it.linkedPurchaseId == null }.groupBy { it.workAccountId }
-    val works = f.workAccounts.groupBy({ it.first.categoryId }) { (a, s) ->
-        val use = MaterialUse.of(used[a.id].orEmpty(), materials, f.ledger.purchaseItems, f.ledger.purchases, moves)
+    val prices = MaterialPrices(materials, f.ledger.purchaseItems, f.ledger.purchases, moves); val works = f.workAccounts.groupBy({ it.first.categoryId }) { (a, s) ->
+        val use = prices.use(used[a.id].orEmpty())
         val input = finance.inputsFor(a, f.ledger); val other = expenses[a.id].orEmpty()
         val unit = if (a.pricing == PricingMethod.AREA || a.pricing == PricingMethod.VOLUME || a.pricing == PricingMethod.QUANTITY) a.unit else f.ledger.measurements.filter { it.workAccountId == a.id && it.verified }.map { it.unit }.distinct().singleOrNull()
         CategoryWork(a, CategoryMath.work(input, s, a.progressPercent, a.status == WorkAccountStatus.COMPLETED, a.estimatedQuantity, use.totalValue, other.sumOfMoney { Money(it.amountPaise) }), use.lines, other, input.measuredQuantity.takeIf { it.signum() > 0 && unit != null }, unit, use.movements, use.transport,

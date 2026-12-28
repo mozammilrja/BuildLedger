@@ -1,5 +1,12 @@
 package com.buildledger.app
 
+import com.buildledger.core.ui.inr
+import com.buildledger.core.navigation.S176MaterialsInventoryHub
+import com.buildledger.core.navigation.S026AllConstructionWork
+import com.buildledger.core.navigation.S006HomeDashboardDark
+import com.buildledger.core.data.repo.materialByWork
+import com.buildledger.core.data.repo.CostParts
+import com.buildledger.core.data.repo.Bought
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.semantics.Role
@@ -69,7 +76,7 @@ class PurchaseTest {
     private fun there(text: String) = ui.onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     private fun see(text: String) = ui.waitUntil("shown: $text", 8_000) { there(text) }
     private fun gone(text: String) = ui.waitUntil("not shown any more: $text", 8_000) { !there(text) }
-    private fun find(text: String) { val m = hasText(text, substring = true); ui.waitUntil("in the list: $text", 8_000) { runCatching { ui.onNode(hasScrollToNodeAction()).performScrollToNode(m) }.isSuccess } }
+    private fun find(text: String) { val m = hasText(text, substring = true); var why = ""; try { ui.waitUntil(8_000) { /* a short list has nothing to scroll */ there(text) || runCatching { ui.onNode(hasScrollToNodeAction()).performScrollToNode(m) }.onFailure { why = "$it" }.isSuccess } } catch (e: Throwable) { throw AssertionError("in the list: $text. ${why.take(700)}", e) } }
     private fun press(name: String, part: Boolean = false) { val m = (hasText(name, substring = part) or hasContentDescription(name)) and hasClickAction(); fun shown() = ui.onAllNodes(m).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         ui.waitUntil("to press: $name", 8_000) { shown() || runCatching { ui.onNode(hasScrollToNodeAction()).performScrollToNode(m) }.isSuccess && shown() }
         val all = ui.onAllNodes(m); val last = all[all.fetchSemanticsNodes().lastIndex]; runCatching { last.performScrollTo() }; last.performSemanticsAction(SemanticsActions.OnClick); ui.waitForIdle() }
@@ -133,6 +140,19 @@ class PurchaseTest {
         open(S184SupplierDetail::class).use { press("INV-408"); see("Cement OPC 53 (50 kg)"); see("50 bag at ₹385") }
         // Without a project it isn't "already there".
         assertEquals(mapOf("name" to "Create a project first"), (runBlocking { materials.saveMaterial(MaterialEntity(projectId = 0, name = "Lime", category = "", unit = "bag", createdAt = 0, updatedAt = 0)) } as Outcome.Invalid).errors)
+    }
+
+    /** Home showed only labour, and the list of materials only "0 left" (the owner, 28/12/2026). Now what was bought stands on Home, at each work and in the list, with its cost, and everything adds up. */
+    @Test fun whatWasBought_isSeenEverywhere_withItsCost() {
+        val f = runBlocking { finance.observeFinance(project).first() }; val parts = CostParts.of(f); assertEquals("the parts are the whole", f.summary.totalCost, parts.total); assertTrue(parts.material.isPositive && parts.people.isPositive && parts.agreed.isPositive && parts.other.isPositive)
+        val all = runBlocking { Bought.of(materials.observeMaterials(project).first(), f.ledger.purchaseItems, f.ledger.purchases, materials.observeProjectMovements(project).first()) }; val top = all.first(); val tiles = all.first { it.material.name == "Floor tiles 600×600" }
+        open(S006HomeDashboardDark::class, "{}").use {
+            see(parts.material.inr()); see("Labour & mistri"); see(parts.people.inr()); see("Contractor"); see(parts.agreed.inr()); see(parts.other.inr())
+            press("View all (${all.size})"); see("All materials"); see("MATERIAL COST"); see(parts.material.inr()); see("Materials: ${all.size}"); see(top.material.name); see(top.amount.inr())
+            find("Floor tiles 600×600"); see("24 box at ₹850"); see("₹20,400"); see("All used"); type("Search materials", "floor tiles"); see("COST OF THESE MATERIALS"); assertEquals("in the list and as the sum", 2, ui.onAllNodes(hasText("₹20,400"), useUnmergedTree = true).fetchSemanticsNodes().size)
+            press("Floor tiles 600×600", part = true); see("Purchased cost"); press("Back"); press("Back"); press(top.material.name, part = true); see("Purchased cost") }
+        val work = f.workAccounts.first { it.first.id == tiles.works.single() }.first; val cost = runBlocking { materialByWork(f, materials.observeMaterials(project).first(), materials.observeProjectMovements(project).first()) }.getValue(work.id)
+        open(S026AllConstructionWork::class, "{}").use { find("Account ${work.code} — ${work.name}"); see("Material ${cost.inr()}") }; open(S176MaterialsInventoryHub::class, "{}").use { see("MATERIAL COST"); see(parts.material.inr()); find(top.material.name); find("All Materials & Stock Ledger") }
     }
 
     /** A tile of the catalogue finds its boxes by the material's name. So the name is changed at the tile, and the material follows. */

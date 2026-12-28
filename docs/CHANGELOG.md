@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.8 (15), signed and public 28/12/2026
+Same key, installs over every version from 2.0.0 on and keeps the data. Database version 13, unchanged. Material is seen everywhere now, with what it cost:
+- **Home:** the total says how much of it is labour and mistri, contractors, material and other expenses. Below, the materials with quantity, price and cost, the most expensive first, and at each work what its material cost. Until now only labour stood there.
+- **All materials:** the cost of all of them, what is paid and what isn't, and one line each with quantity, price, the work it was for and rupees. Until now the list only said how much was left in the store, which is 0 for everything bought for a work. A search or a filter adds up what it finds.
+- **Materials & stock:** the cost at the top, and only what is really in the store below it.
+- **Construction work:** the cost of material on every card. A plumbing work says "Plumbing" there and no longer "Electrical", the name of its group.
+- **Report "Material consumption":** what was bought, for which work, at what price; what is paid. It had no amounts at all.
+
 ## 2.1.7 (14), signed and public 28/12/2026
 Same key, installs over every version from 2.0.0 on and keeps the data. Database version 13, unchanged. For work that somebody does for one agreed price:
 - **A contractor needs no phone number.** It can be added later. Until now the form didn't let anybody through without one.

@@ -1,5 +1,10 @@
 package com.buildledger.feature.work
 
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.CoroutineDispatcher
+import com.buildledger.core.data.repo.materialByWork
+import com.buildledger.core.data.repo.MaterialRepository
+import com.buildledger.core.common.DefaultDispatcher
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -89,19 +94,19 @@ import javax.inject.Inject
 
 // ---------------------------------------------------------------- 026 All construction work
 
-data class WorkRow(val account: WorkAccountEntity, val summary: AccountSummary?, val inputs: AccountInputs?, val category: WorkCategoryEntity?)
+data class WorkRow(val account: WorkAccountEntity, val summary: AccountSummary?, val inputs: AccountInputs?, val category: WorkCategoryEntity?, /** What was bought or used for it. */ val material: Money? = null)
 data class WorkListState(val project: ProjectEntity?, val rows: List<WorkRow>, val archived: List<WorkRow>)
 
 @HiltViewModel
-class WorkListViewModel @Inject constructor(private val projects: ProjectRepository, finance: FinanceRepository) : ViewModel() {
+class WorkListViewModel @Inject constructor(private val projects: ProjectRepository, finance: FinanceRepository, materials: MaterialRepository, @DefaultDispatcher compute: CoroutineDispatcher) : ViewModel() {
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<WorkListState?> = projects.observeActiveProject().flatMapLatest { p ->
         if (p == null) flowOf(WorkListState(null, emptyList(), emptyList()))
-        else combine(finance.observeFinance(p.id), projects.observeCategories()) { f, cats ->
+        else combine(finance.observeFinance(p.id), projects.observeCategories(), materials.observeMaterials(p.id), materials.observeProjectMovements(p.id)) { f, cats, m, moves -> val bought = materialByWork(f, m, moves)
             // Archived accounts keep their summaries: they still count in project totals and may still have dues.
-            fun row(pair: Pair<WorkAccountEntity, AccountSummary>) = WorkRow(pair.first, pair.second, finance.inputsFor(pair.first, f.ledger), cats.firstOrNull { it.id == pair.first.categoryId })
+            fun row(pair: Pair<WorkAccountEntity, AccountSummary>) = WorkRow(pair.first, pair.second, finance.inputsFor(pair.first, f.ledger), cats.firstOrNull { it.id == pair.first.categoryId }, bought[pair.first.id])
             WorkListState(p, f.activeWorkAccounts.map(::row), f.archivedWorkAccounts.map(::row))
-        }
+        }.flowOn(compute)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun restore(a: WorkAccountEntity) = viewModelScope.launch { projects.setAccountStatus(a.id, com.buildledger.core.model.WorkAccountStatus.ACTIVE) }
@@ -175,7 +180,7 @@ private fun WorkCard(r: WorkRow, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 BlText("Account ${a.code} — ${a.name}", BlTheme.type.headlineSm, maxLines = 1)
                 if (pending && s != null) BlText("Pending verification · +${s.overpayment.inr()}", BlTheme.type.bodySm, color = c.warning, maxLines = 1)
-                else BlText(listOfNotNull(r.category?.groupName?.let(::groupShort), pricingLine(a, s, r.inputs)).joinToString(" · "), BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 1)
+                else BlText(listOfNotNull(r.category?.let { if (it.groupName.startsWith("Electrical,")) it.name else groupShort(it.groupName) }, pricingLine(a, s, r.inputs)).joinToString(" · "), BlTheme.type.bodySm, color = c.onSurfaceSecondary, maxLines = 1)
             }
             Spacer(Modifier.width(BlSpace.sm))
             when {
@@ -204,6 +209,7 @@ private fun WorkCard(r: WorkRow, onClick: () -> Unit) {
                     }
                 }
             }
+            r.material?.let { BlText(stringResource(R.string.work_row_material, it.inr()), BlTheme.type.monoSm, color = c.onSurfaceSecondary) }
         }
     }
 }

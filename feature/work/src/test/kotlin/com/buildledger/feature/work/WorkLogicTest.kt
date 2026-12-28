@@ -1,5 +1,6 @@
 package com.buildledger.feature.work
 
+import com.buildledger.core.data.repo.MaterialUse
 import com.buildledger.core.database.entity.MaterialEntity
 import com.buildledger.core.database.entity.PurchaseEntity
 import com.buildledger.core.database.entity.PurchaseItemEntity

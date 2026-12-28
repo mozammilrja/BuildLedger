@@ -77,4 +77,19 @@
     <string name="buy_back_order_ask">Take this order back?</string>
     <string name="buy_back_order_body">For an order that won\'t be delivered. It stays in the list as cancelled.</string>
     <string name="supplier_ahead">Paid to %1$s: more than was billed so far. The next bill uses it up. If money came back, record a refund. It is never set against other accounts.</string>
+
+    <!-- 176, 177: what was bought and what it cost -->
+    <string name="mat_list">Materials</string>
+    <string name="mat_list_all">View all (%1$d)</string>
+    <string name="mat_cost">Material cost</string>
+    <string name="mat_cost_these">Cost of these materials</string>
+    <string name="mat_cost_paid">Paid %1$s · Still to pay %2$s</string>
+    <string name="mat_cost_count">Materials: %1$d · Bills: %2$d</string>
+    <string name="mat_cost_transport">of it transport and tax %1$s</string>
+    <string name="mat_left">%1$s %2$s left</string>
+    <string name="mat_left_low">Low: %1$s %2$s left</string>
+    <string name="mat_all_used">All used</string>
+    <string name="mat_not_bought">No bill recorded</string>
+    <string name="mat_damaged">damaged: %1$s</string>
+    <string name="mat_store_empty">Nothing is left in the store. What you buy for a work counts as used there at once.</string>
 </resources>

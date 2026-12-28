@@ -1,5 +1,6 @@
 package com.buildledger.core.ui
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -67,7 +68,7 @@ fun BalanceBadge(summary: AccountSummary, modifier: Modifier = Modifier) = BlBad
  * and paid / dues / net difference. Unverified overpayment is never netted into dues here.
  */
 @Composable
-fun FinancialSummaryCard(summary: ProjectSummary, accountCount: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+fun FinancialSummaryCard(summary: ProjectSummary, accountCount: Int, modifier: Modifier = Modifier, /** What the total consists of, named. */ parts: List<Pair<String, Money>> = emptyList(), onClick: (() -> Unit)? = null) {
     val c = BlTheme.colors
     BlCard(modifier.fillMaxWidth(), onClick = onClick) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -85,6 +86,8 @@ fun FinancialSummaryCard(summary: ProjectSummary, accountCount: Int, modifier: M
             SummaryCell("Dues", summary.grossDues.inr(), Modifier.weight(1f))
             SummaryCell("Net difference", summary.netDifference.inr(), Modifier.weight(1f))
         }
+        if (parts.isNotEmpty()) BlDivider()
+        parts.chunked(3).forEach { row -> Row(Modifier.fillMaxWidth()) { row.forEach { (l, m) -> SummaryCell(l, m.inr(), Modifier.weight(1f)) }; repeat(3 - row.size) { Spacer(Modifier.weight(1f)) } } }
     }
 }
 

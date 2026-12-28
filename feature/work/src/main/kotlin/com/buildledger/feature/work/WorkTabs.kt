@@ -38,12 +38,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.buildledger.core.data.repo.FinanceRepository
+import com.buildledger.core.data.repo.MaterialUse
 import com.buildledger.core.database.entity.AttachmentEntity
-import com.buildledger.core.database.entity.MaterialEntity
 import com.buildledger.core.database.entity.PaymentEntity
-import com.buildledger.core.database.entity.PurchaseEntity
-import com.buildledger.core.database.entity.PurchaseItemEntity
-import com.buildledger.core.database.entity.StockMovementEntity
 import com.buildledger.core.database.entity.WorkProgressEntity
 import com.buildledger.core.designsystem.BlRadius
 import com.buildledger.core.designsystem.BlSpace
@@ -78,7 +75,6 @@ import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.PaymentType
 import com.buildledger.core.model.PricingMethod
-import com.buildledger.core.model.StockMovementType
 import com.buildledger.core.model.VerificationStatus
 import com.buildledger.core.model.WorkerKind
 import com.buildledger.core.model.WorkerRole
@@ -208,40 +204,6 @@ fun WorkMeasurementsTabScreen(nav: NavController, vm: AccountViewModel = hiltVie
 }
 
 // ---------------------------------------------------------------- 034 Materials
-
-data class MaterialLine(val materialId: Long, val material: MaterialEntity?, val quantity: BigDecimal, val avgRatePaise: BigDecimal?, val value: Money?, val entries: Int)
-
-/** Material used on an account, valued at each material's average purchase rate (informational; purchases already carry the cost). */
-data class MaterialUse(val lines: List<MaterialLine>, val movements: List<StockMovementEntity>, /** Transport on the bills that were bought for this work. */ val transport: Money = Money.ZERO) {
-    val totalValue: Money get() = lines.fold(transport) { a, l -> a + (l.value ?: Money.ZERO) }
-
-    companion object {
-        /**
-         * What was bought for this work costs what its bill says, whatever the same material costs elsewhere or later. What came out of the store costs the average of the other bills.
-         * [all]: the entries of the whole project, which tell the two apart.
-         */
-        fun of(moves: List<StockMovementEntity>, mats: List<MaterialEntity>, items: List<PurchaseItemEntity>, purchases: List<PurchaseEntity>, all: List<StockMovementEntity> = moves): MaterialUse {
-            val counted = purchases.filter(FinanceRepository::countsAsCost).associateBy { it.id }; val billed = items.filter { it.purchaseId in counted }; val lineOf = billed.associateBy { it.id }
-            fun direct(mv: StockMovementEntity) = lineOf[mv.purchaseItemId]?.takeIf { mv.type == StockMovementType.OUT_CONSUMPTION }
-            val forAWork = all.mapNotNull { direct(it)?.id }.toSet()
-            fun cost(l: List<PurchaseItemEntity>) = l.fold(BigDecimal.ZERO) { a, i -> a + BigDecimal.valueOf(i.ratePaise) * i.quantity }
-            fun average(l: List<PurchaseItemEntity>): BigDecimal? { val q = l.fold(BigDecimal.ZERO) { a, i -> a + i.quantity }; return if (q.signum() > 0) cost(l).divide(q, 2, RoundingMode.HALF_UP) else null }
-            val lines = moves.groupBy { it.materialId }.map { (mid, list) ->
-                val m = mats.firstOrNull { it.id == mid }; val bought = billed.filter { it.materialId == mid }; val (own, other) = list.partition { direct(it) != null }
-                fun net(l: List<StockMovementEntity>) = l.fold(BigDecimal.ZERO) { a, mv -> if (mv.type == StockMovementType.IN_RETURN_FROM_SITE) a - mv.quantity else if (mv.type.sign < 0) a + mv.quantity else a }
-                val store = average(bought.filter { it.id !in forAWork }) ?: average(bought) ?: m?.defaultRatePaise?.takeIf { it > 0 }?.let(BigDecimal::valueOf)
-                val qty = net(list); val rest = net(other); val fromStore = if (rest.signum() == 0) BigDecimal.ZERO else store?.times(rest)
-                // The whole line, also what arrived broken: it was paid for this work.
-                val value = fromStore?.plus(cost(own.mapNotNull(::direct))); val each = if (own.isEmpty() || value == null || qty.signum() <= 0) store else value.divide(qty, 2, RoundingMode.HALF_UP)
-                MaterialLine(mid, m, qty, each, value?.let { Money(it.setScale(0, RoundingMode.HALF_UP).longValueExact()) }, list.size)
-            }.sortedByDescending { it.value?.paise ?: 0 }
-            // The transport of a bill with materials for several works is divided by what they cost.
-            val transport = moves.mapNotNull(::direct).groupBy { it.purchaseId }.entries.fold(Money.ZERO) { a, (id, own) -> val whole = billed.filter { it.purchaseId == id }; val all = cost(whole); val share = Money(counted.getValue(id).transportPaise).toRupees()
-                a + Money.ofRupees(if (all.signum() > 0) share.multiply(cost(own)).divide(all, 2, RoundingMode.HALF_UP) else share.multiply(BigDecimal(own.size)).divide(BigDecimal(whole.size), 2, RoundingMode.HALF_UP)) }
-            return MaterialUse(lines, moves, transport)
-        }
-    }
-}
 
 /** 034 — Work materials tab: materials consumed on this account and a way to record more. */
 @Composable

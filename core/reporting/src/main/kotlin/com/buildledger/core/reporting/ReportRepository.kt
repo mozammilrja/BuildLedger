@@ -1,6 +1,7 @@
 package com.buildledger.core.reporting
 
 import com.buildledger.core.common.TimeSource
+import com.buildledger.core.data.repo.Bought
 import com.buildledger.core.data.repo.FinanceRepository
 import com.buildledger.core.data.repo.MaterialRepository
 import com.buildledger.core.data.repo.ProjectFinance
@@ -13,6 +14,7 @@ import com.buildledger.core.finance.WorkforceMath
 import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.AdjustmentKind
 import com.buildledger.core.model.Money
+import com.buildledger.core.model.sumOfMoney
 import com.buildledger.core.model.PaymentType
 import com.buildledger.core.model.PricingMethod
 import com.buildledger.core.model.ReconciliationStatus
@@ -90,7 +92,7 @@ class ReportRepository @Inject constructor(
             ReportKind.BUDGET_VS_ACTUAL -> budget(pf, projectId)
             ReportKind.ACCOUNT_STATEMENT -> statement(pf, range, accountId)
             ReportKind.ATTENDANCE_PAYROLL -> payroll(pf, range)
-            ReportKind.MATERIAL_CONSUMPTION -> materialsReport(projectId)
+            ReportKind.MATERIAL_CONSUMPTION -> materialsReport(projectId, pf)
             ReportKind.OVERPAYMENT_AUDIT -> audit(pf)
             ReportKind.COST_PER_SQFT -> perSqft(pf)
             ReportKind.CONTRACTOR_SETTLEMENT -> settlement(pf)
@@ -312,9 +314,12 @@ class ReportRepository @Inject constructor(
         )
     }
 
-    private suspend fun materialsReport(projectId: Long): List<ReportSection> {
-        val stock = materials.observeStock(projectId).first()
-        return listOf(ReportSection.Table("Materials", listOf("Material", "Received", "Used", "Damaged", "In stock", "Wastage"),
+    private suspend fun materialsReport(projectId: Long, pf: ProjectFinance): List<ReportSection> {
+        val stock = materials.observeStock(projectId).first(); val bought = Bought.of(materials.observeMaterials(projectId).first(), pf.ledger.purchaseItems, pf.ledger.purchases, materials.observeProjectMovements(projectId).first())
+        val billed = pf.supplierAccounts.sumOfMoney { it.second.totalCost }; val transport = billed - bought.sumOfMoney { it.amount }; val works = pf.ledger.accounts.associate { it.id to it.name }
+        return listOf(ReportSection.KeyValues("Summary", listOfNotNull("Material cost" to billed.f(), if (transport.isPositive) "Of it transport and tax" to transport.f() else null, "Paid to suppliers" to pf.supplierAccounts.sumOfMoney { it.second.totalPaid }.f(), "Still to pay" to pf.supplierAccounts.sumOfMoney { it.second.outstanding }.f()), highlight = setOf(0)),
+            ReportSection.Table("What was bought", listOf("Material", "For", "Quantity", "Rate", "Amount"), bought.map { b -> listOf(b.material.name, b.works.mapNotNull(works::get).joinToString().ifEmpty { "Store" }, "${IndianFormat.quantity(b.quantity)} ${b.material.unit}", b.rate.f(), b.amount.f()) }, numeric = setOf(2, 3, 4)),
+            ReportSection.Table("Stock", listOf("Material", "Received", "Used", "Damaged", "In stock", "Wastage"),
             stock.map { s -> listOf("${s.material.name} (${s.material.unit})", IndianFormat.quantity(s.received), IndianFormat.quantity(s.consumed),
                 IndianFormat.quantity(s.damaged), IndianFormat.quantity(s.stock) + if (s.isLow) " (low)" else "", "${s.wastagePercent.toPlainString()}%") },
             numeric = setOf(1, 2, 3, 4, 5)))

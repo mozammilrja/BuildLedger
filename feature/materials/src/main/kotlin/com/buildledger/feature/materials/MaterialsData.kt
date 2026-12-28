@@ -1,5 +1,7 @@
 package com.buildledger.feature.materials
 
+import com.buildledger.core.ui.BoughtLine
+import com.buildledger.core.data.repo.Bought
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -66,6 +68,13 @@ data class MaterialsSnapshot(
     val projectId: Long get() = project?.id ?: 0L
     val active: List<MaterialEntity> get() = materials.filter { it.archivedAt == null }
     fun material(id: Long?): MaterialEntity? = materials.firstOrNull { it.id == id }
+    /** What was bought and what it cost, the most expensive first. */
+    val bought: List<Bought> by lazy { Bought.of(materials, items, purchases, movements) }
+    fun line(b: Bought) = BoughtLine(b.material.id, b.material.name, b.quantity, b.material.unit, b.rate, b.amount, b.works.mapNotNull { account(it)?.name })
+    /** All bills together, as the suppliers' accounts say it, with transport and tax. */
+    val billed: Money get() = finance.supplierAccounts.sumOfMoney { it.second.totalCost }
+    val paidForMaterial: Money get() = finance.supplierAccounts.sumOfMoney { it.second.totalPaid }
+    val owedForMaterial: Money get() = finance.supplierAccounts.sumOfMoney { it.second.outstanding }
     fun stockOf(id: Long): StockLevel? = stock.firstOrNull { it.material.id == id }
     fun supplier(id: Long?): SupplierEntity? = suppliers.firstOrNull { it.id == id }
     fun account(id: Long?): WorkAccountEntity? = accounts.firstOrNull { it.id == id }

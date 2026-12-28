@@ -21,4 +21,9 @@
     <string name="back_quantity">Quantity that goes back</string>
     <string name="back_wrong">Enter a quantity greater than 0</string>
     <string name="back_save">Put back</string>
+
+    <!-- 006, 176, 177: what was bought -->
+    <string name="bought_line">%1$s %2$s at %3$s</string>
+    <string name="bought_for">%1$s · %2$s</string>
+    <string name="bought_store">In the store</string>
 </resources>
