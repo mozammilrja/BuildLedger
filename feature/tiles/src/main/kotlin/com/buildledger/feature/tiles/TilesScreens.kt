@@ -54,6 +54,7 @@ import com.buildledger.core.database.entity.TileCatalogEntity
 import com.buildledger.core.database.entity.TileRoomEntryEntity
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlBadge
 import com.buildledger.core.designsystem.component.BlBottomSheet
@@ -229,7 +230,7 @@ class TilesViewModel @Inject constructor(
 }
 
 @Composable
-private fun Messages(vm: TilesViewModel, snack: SnackbarHostState) { LaunchedEffect(vm) { vm.messages.collect { snack.showSnackbar(it) } } }
+private fun Messages(vm: TilesViewModel, snack: SnackbarHostState) { BlMessages(vm.messages, snack) }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // 156 — Tiles & flooring hub

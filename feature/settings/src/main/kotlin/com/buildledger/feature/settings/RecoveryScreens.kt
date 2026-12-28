@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +33,7 @@ import com.buildledger.core.data.prefs.UserPreferencesRepository
 import com.buildledger.core.database.dao.SyncDao
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlButton
@@ -106,7 +106,7 @@ class RecoveryViewModel @Inject constructor(@ApplicationContext context: Context
 fun RecoverySetupScreen(nav: NavController, vm: RecoveryViewModel = hiltViewModel()) {
     val ready by vm.ready.collectAsStateWithLifecycle(); val busy by vm.busy.collectAsStateWithLifecycle(); val key by vm.newKey.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
-    val snack = remember { SnackbarHostState() }; LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    val snack = remember { SnackbarHostState() }; BlMessages(vm.messages, snack)
     val c = BlTheme.colors
     var password by remember { mutableStateOf("") }; var confirm by remember { mutableStateOf("") }; var error by remember { mutableStateOf<String?>(null) }
     var changing by remember { mutableStateOf(false) }; var secret by remember { mutableStateOf("") }
@@ -204,7 +204,7 @@ class AutoBackupViewModel @Inject constructor(@ApplicationContext private val co
 @Composable
 fun AutomaticBackupScreen(nav: NavController, vm: AutoBackupViewModel = hiltViewModel()) {
     val s by vm.settings.collectAsStateWithLifecycle(); val history by vm.history.collectAsStateWithLifecycle(); val busy by vm.busy.collectAsStateWithLifecycle()
-    val snack = remember { SnackbarHostState() }; LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    val snack = remember { SnackbarHostState() }; BlMessages(vm.messages, snack)
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let(vm::folder) }
     val c = BlTheme.colors; val ready = vm.recoveryReady()
     BlScreen("Automatic backup", subtitle = "Encrypted, into a folder you choose", onBack = { nav.popBackStack() }, snackbar = snack) {

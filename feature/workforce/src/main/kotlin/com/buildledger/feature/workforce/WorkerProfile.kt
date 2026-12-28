@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +31,7 @@ import com.buildledger.core.data.repo.WorkforceRepository
 import com.buildledger.core.database.entity.kind
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlBadge
@@ -293,7 +293,7 @@ fun WorkerRateHistoryScreen(nav: NavController, workerId: Long, vm: WorkforceVie
     val s by vm.state.collectAsStateWithLifecycle()
     val c = BlTheme.colors
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { rvm.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(rvm.messages, snack)
     val rates = s.rates.filter { it.workerId == workerId }.sortedByDescending { it.effectiveFromEpochDay }
     val current = s.rateOn(workerId)
     var sheet by rememberSaveable { mutableStateOf(false) }

@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +35,7 @@ import com.buildledger.core.database.entity.AttachmentEntity
 import com.buildledger.core.database.entity.PaymentEntity
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlBadge
@@ -219,7 +219,7 @@ fun AttachmentsCard(owner: OwnerType, ownerId: Long, projectId: Long, nav: NavCo
     val list by remember(owner, ownerId) { vm.owned(owner, ownerId) }.collectAsStateWithLifecycle(emptyList())
     val context = LocalContext.current
     val c = BlTheme.colors
-    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(vm.messages, snack)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null && projectId > 0) vm.attach(uri, projectId, if (owner == OwnerType.PAYMENT) AttachmentKind.RECEIPT else AttachmentKind.BILL, owner to ownerId, caption)
     }
@@ -245,7 +245,7 @@ fun AttachmentsCard(owner: OwnerType, ownerId: Long, projectId: Long, nav: NavCo
 fun PaymentDetailScreen(nav: NavController, paymentId: Long, vm: LedgerViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(vm.messages, snack)
     val p = s.payment(paymentId)
     val c = BlTheme.colors
     var reversing by rememberSaveable { mutableStateOf(false) }

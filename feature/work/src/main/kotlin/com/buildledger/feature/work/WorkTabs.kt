@@ -48,6 +48,7 @@ import com.buildledger.core.database.entity.WorkProgressEntity
 import com.buildledger.core.designsystem.BlRadius
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.sayNow
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlBadge
 import com.buildledger.core.designsystem.component.BlBottomSheet
@@ -439,7 +440,7 @@ fun WorkPhotosTabScreen(nav: NavController, vm: AccountViewModel = hiltViewModel
     val scope = rememberCoroutineScope()
     val c = BlTheme.colors
     val s = st
-    val report: (String?) -> Unit = { e -> scope.launch { snack.showSnackbar(e ?: "Photo saved to this account") } }
+    val report: (String?) -> Unit = { e -> scope.launch { snack.sayNow(e ?: "Photo saved to this account") } }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? -> uri?.let { vm.attach(it, null, AttachmentKind.PHOTO, "", report) } }
     if (camera) {
         Column(Modifier.fillMaxSize().background(c.background)) {
@@ -514,7 +515,7 @@ fun WorkDocumentsTabScreen(nav: NavController, vm: AccountViewModel = hiltViewMo
         }
         items(docs, key = { it.id }) { d ->
             BlCard(Modifier.fillMaxWidth(), padding = PaddingValues(BlSpace.md), onClick = {
-                if (!viewFile(context, vm.file(d), d.mimeType)) scope.launch { snack.showSnackbar("No app on this phone can open ${d.mimeType} files") }
+                if (!viewFile(context, vm.file(d), d.mimeType)) scope.launch { snack.sayNow("No app on this phone can open ${d.mimeType} files") }
             }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(BlRadius.sm)).background(c.surfaceElevated), contentAlignment = Alignment.Center) {
@@ -531,7 +532,7 @@ fun WorkDocumentsTabScreen(nav: NavController, vm: AccountViewModel = hiltViewMo
         }
     }
     pending?.let { uri -> DocumentSheet(onDismiss = { pending = null }) { kind, caption ->
-        vm.attach(uri, null, kind, caption) { e -> pending = null; scope.launch { snack.showSnackbar(e ?: "Document saved to this account") } }
+        vm.attach(uri, null, kind, caption) { e -> pending = null; scope.launch { snack.sayNow(e ?: "Document saved to this account") } }
     } }
 }
 

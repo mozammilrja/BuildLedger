@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -33,6 +32,7 @@ import com.buildledger.core.database.dao.SyncDao
 import com.buildledger.core.database.entity.SyncConflictEntity
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlButton
@@ -126,7 +126,7 @@ class SyncViewModel @Inject constructor(
 fun SyncScreen(nav: NavController, vm: SyncViewModel = hiltViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle(); val questions by vm.questions.collectAsStateWithLifecycle()
     val running by vm.running.collectAsStateWithLifecycle(); val last by vm.last.collectAsStateWithLifecycle(); val busy by vm.busy.collectAsStateWithLifecycle(); val join by vm.join.collectAsStateWithLifecycle()
-    val snack = remember { SnackbarHostState() }; LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    val snack = remember { SnackbarHostState() }; BlMessages(vm.messages, snack)
     var secret by remember { mutableStateOf("") }; val c = BlTheme.colors
     BlScreen(stringResource(R.string.sync_title), subtitle = stringResource(R.string.sync_subtitle), onBack = { nav.popBackStack() }, snackbar = snack, loading = settings == null) {
         if (vm.account == null) { BlEmptyState("cloud_off", stringResource(R.string.cloud_offline_title), stringResource(R.string.cloud_offline_body)); return@BlScreen }
@@ -180,7 +180,7 @@ fun SyncQuestionsScreen(nav: NavController, vm: SyncViewModel = hiltViewModel())
 @Composable
 fun SyncDecisionScreen(nav: NavController, conflictId: Long, vm: SyncViewModel = hiltViewModel()) {
     val questions by vm.questions.collectAsStateWithLifecycle(); val busy by vm.busy.collectAsStateWithLifecycle()
-    val snack = remember { SnackbarHostState() }; LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    val snack = remember { SnackbarHostState() }; BlMessages(vm.messages, snack)
     val c = questions?.firstOrNull { it.id == conflictId }; val colors = BlTheme.colors
     val lines by produceState<List<SyncViewModel.Line>?>(null, c) { value = c?.let { vm.compare(it) } }
     var confirm by remember { mutableStateOf<Decision?>(null) }

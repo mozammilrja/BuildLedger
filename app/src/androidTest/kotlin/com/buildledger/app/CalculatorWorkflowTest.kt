@@ -143,6 +143,23 @@ class CalculatorWorkflowTest {
         assertEquals("", failures.joinToString("\n"))
     }
 
+    /** Whoever is told to correct a value and does so can share at once. Until 2.1.4 sharing waited until the message had gone, up to four seconds, and the button seemed dead. */
+    @Test fun sharingDoesNotWait_forTheMessageBefore() {
+        val calc = CalculatorRegistry.all.first { CalcRoutes.route(it.screen) != null && it.inputs.none { i -> i.default == null && i.required && i.kind != InputKind.CHOICE } }
+        val example = runBlocking { prefs.current() }.let { p -> initialValues(calc, emptyList(), WastageDefaults.decode(p.wastageDefaultsJson), LengthUnit.FEET_INCHES) }
+        // A value that gives another result than the example, so that one can see when it is there.
+        val (key, value) = calc.inputs.filter { it.kind != InputKind.CHOICE && calc.inputs.count { o -> o.label == it.label } == 1 }.flatMap { f -> listOf("7", "12", "23", "120").map { f to it } }.first { (f, v) -> ok(calc, example + (f.key to v))?.let { it.primaryValue != ok(calc, example)?.primaryValue } == true }
+        val asked = java.util.concurrent.atomic.AtomicInteger(); val inst = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val other = object : android.app.Instrumentation.ActivityMonitor() { override fun onStartActivity(i: Intent) = if (i.isOurs()) null else { asked.incrementAndGet(); android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED, null) } }
+        inst.addMonitor(other); try { open(calc).use {
+            val field = hasSetTextAction() and hasContentDescription(key.label); val icon = hasContentDescription("Share calculation") and hasClickAction()
+            fun share() { await("the share button") { shown(icon) }; ui.onAllNodes(icon)[0].performSemanticsAction(SemanticsActions.OnClick); click("Share as text") }
+            await("the field") { shown(field) }; ui.onNode(field).performTextReplacement("abc"); share(); await("the message") { shown(hasText("Fix the highlighted values before sharing")) }; assertEquals(0, asked.get())
+            ui.onNode(field).performTextReplacement(value); awaitResult(calc, ok(calc, example + (key.key to value))!!, "corrected")
+            assertTrue("the message is still there", shown(hasText("Fix the highlighted values before sharing"))); val from = ui.mainClock.currentTime; share(); await("Android's own list of apps") { asked.get() == 1 }
+            assertTrue("it took ${ui.mainClock.currentTime - from} ms", ui.mainClock.currentTime - from < 2_000) } } finally { inst.removeMonitor(other) }
+    }
+
     @Test fun there_are50() = assertEquals(50, CalculatorRegistry.all.size)
     @Test fun calculators_01to17() = run(CalculatorRegistry.all.subList(0, 17))
     @Test fun calculators_18to34() = run(CalculatorRegistry.all.subList(17, 34))

@@ -30,6 +30,11 @@ import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private const val NOT_THERE_ANY_MORE = "No longer detected after ledger changes"
+
+/** Closed because the ledger changed and there was nothing left to ask, not because somebody decided it. */
+val ReconciliationIssueEntity.wentByItself: Boolean get() = status == ReconciliationStatus.RESOLVED && resolutionNote == NOT_THERE_ANY_MORE
+
 @Singleton
 class LedgerRepository @Inject constructor(
     private val db: BuildLedgerDatabase,
@@ -128,7 +133,6 @@ class LedgerRepository @Inject constructor(
     }
 
     private class Rollback(val outcome: Outcome<Long>) : RuntimeException()
-    private companion object { const val NOT_THERE_ANY_MORE = "No longer detected after ledger changes" }
 
     /**
      * Records [payment] and [advance] atomically (089 "record excess as advance"): both are saved or neither is.
@@ -206,8 +210,9 @@ class LedgerRepository @Inject constructor(
                 } else {
                     val seen = current.copy(amountPaise = finding.amount.paise, description = finding.description, relatedPaymentIds = finding.paymentIds.joinToString(","))
                     if (current.status == ReconciliationStatus.OPEN) { if (current.amountPaise != finding.amount.paise) dao.updateIssue(seen) }
-                    // Resolved by itself before, and there again. What a person decided stays decided.
-                    else if (current.status == ReconciliationStatus.RESOLVED && current.resolutionNote == NOT_THERE_ANY_MORE) dao.updateIssue(seen.copy(status = ReconciliationStatus.OPEN, detectedAt = now, resolvedAt = null, resolutionNote = ""))
+                    // Resolved by itself before, and there again; or more is overpaid now than the owner has decided about. What a person decided stays decided otherwise, and is in the history in any case.
+                    else if (current.wentByItself || finding.type == com.buildledger.core.model.ReconciliationType.OVERPAYMENT && finding.amount.paise > current.amountPaise)
+                        dao.updateIssue(seen.copy(status = ReconciliationStatus.OPEN, detectedAt = now, resolvedAt = null, resolutionNote = ""))
                 }
             }
             // A finding that is no longer there is resolved automatically, with a note saying why: nothing is overpaid any more, or two equal payments turned out to be for two people.
@@ -220,8 +225,10 @@ class LedgerRepository @Inject constructor(
     suspend fun resolveIssue(id: Long, status: ReconciliationStatus, note: String): Outcome<Unit> {
         val i = dao.issue(id) ?: return Outcome.Failure("Issue not found")
         if (note.isBlank() && status != ReconciliationStatus.OPEN) return Outcome.Invalid("note", "Add a note explaining the decision")
+        // Decided is what is overpaid at this moment, not what it was when the finding was made: a day corrected in between changes it.
+        val amount = i.workAccountId?.takeIf { i.type == com.buildledger.core.model.ReconciliationType.OVERPAYMENT }?.let { a -> finance.observeFinance(i.projectId).first().account(a)?.overpayment?.takeIf { it.isPositive } }?.paise ?: i.amountPaise
         db.withTransaction {
-            dao.updateIssue(i.copy(status = status, resolutionNote = note, resolvedAt = if (status == ReconciliationStatus.OPEN) null else time.nowMillis()))
+            dao.updateIssue(i.copy(status = status, amountPaise = amount, resolutionNote = note, resolvedAt = if (status == ReconciliationStatus.OPEN) null else time.nowMillis()))
             rec.audit(i.projectId, Recorder.RECONCILIATION, id, AuditAction.VERIFY, "${i.type.label}: ${status.label}", note)
         }
         return Outcome.Success(Unit)

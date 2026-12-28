@@ -13,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -33,6 +32,7 @@ import com.buildledger.core.data.files.FileStore
 import com.buildledger.core.data.repo.ProjectRepository
 import com.buildledger.core.designsystem.BlRadius
 import com.buildledger.core.designsystem.BlSpace
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BlButton
 import com.buildledger.core.designsystem.component.BlButtonStyle
 import com.buildledger.core.designsystem.component.BlIconButton
@@ -138,7 +138,7 @@ fun PdfReportPreview(nav: NavController, vm: ReportViewModel = hiltViewModel()) 
     val bmp by vm.preview.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(vm.messages, snack)
     var formats by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     var pending by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(ExportFormat.PDF) }
     // One launcher per MIME type is needed by CreateDocument; the chosen format is remembered while the picker is open.

@@ -37,6 +37,7 @@ import com.buildledger.core.data.prefs.AppPreferences
 import com.buildledger.core.data.prefs.UserPreferencesRepository
 import com.buildledger.core.database.dao.SyncDao
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlButton
@@ -129,7 +130,7 @@ private fun rememberAsk(): suspend (IntentSender) -> Intent? {
 fun CloudBackupScreen(nav: NavController, vm: CloudViewModel = hiltViewModel()) {
     val account = vm.account; val settings by vm.settings.collectAsStateWithLifecycle(); val history by vm.history.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle(); val progress by vm.progress.collectAsStateWithLifecycle()
-    val snack = remember { SnackbarHostState() }; LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    val snack = remember { SnackbarHostState() }; BlMessages(vm.messages, snack)
     val ask = rememberAsk(); val activity = LocalActivity.current; val c = BlTheme.colors
     var leaving by remember { mutableStateOf(false) }; val changed by vm.changed.collectAsStateWithLifecycle(); var entering by remember { mutableStateOf(false) }; var secret by remember { mutableStateOf("") }
     BlScreen(stringResource(R.string.cloud_title), subtitle = account?.let { stringResource(R.string.cloud_subtitle, it.service) }, onBack = { nav.popBackStack() }, snackbar = snack, loading = settings == null) {
@@ -182,7 +183,7 @@ fun CloudBackupScreen(nav: NavController, vm: CloudViewModel = hiltViewModel()) 
 fun CloudBackupsScreen(nav: NavController, vm: CloudViewModel = hiltViewModel()) {
     val list by vm.list.collectAsStateWithLifecycle(); val busy by vm.busy.collectAsStateWithLifecycle(); val progress by vm.progress.collectAsStateWithLifecycle(); val restored by vm.restored.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle(); val context = LocalContext.current
-    val snack = remember { SnackbarHostState() }; LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    val snack = remember { SnackbarHostState() }; BlMessages(vm.messages, snack)
     LaunchedEffect(settings?.cloudAccount) { if (settings?.cloudAccount.orEmpty().isNotEmpty()) vm.load() }
     var chosen by remember { mutableStateOf<CloudSnapshot?>(null) }; var secret by remember { mutableStateOf("") }
     BlScreen(stringResource(R.string.cloud_list_title), subtitle = settings?.cloudAccount?.ifEmpty { null }, onBack = { nav.popBackStack() }, snackbar = snack) {

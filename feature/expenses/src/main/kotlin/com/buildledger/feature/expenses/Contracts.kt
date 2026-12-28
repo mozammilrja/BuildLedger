@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +34,7 @@ import com.buildledger.core.database.entity.ContractorEntity
 import com.buildledger.core.database.entity.WorkAccountEntity
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlBadge
@@ -347,7 +347,7 @@ fun ContractDetailScreen(nav: NavController, contractId: Long, vm: ExpensesViewM
     val s by vm.state.collectAsStateWithLifecycle()
     val allocations by remember(contractId) { vm.allocations(contractId) }.collectAsStateWithLifecycle(emptyList())
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(vm.messages, snack)
     val c = BlTheme.colors
     val ct = s.contract(contractId)
     val a = s.account(ct?.workAccountId)
@@ -423,7 +423,7 @@ fun ContractDetailScreen(nav: NavController, contractId: Long, vm: ExpensesViewM
 fun MilestonesScreen(nav: NavController, contractId: Long, vm: ExpensesViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(vm.messages, snack)
     val c = BlTheme.colors
     val ct = s.contract(contractId)
     val ms = s.milestones(contractId)

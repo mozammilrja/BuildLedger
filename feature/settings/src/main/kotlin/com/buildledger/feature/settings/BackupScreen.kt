@@ -32,6 +32,7 @@ import com.buildledger.core.backup.RestoreResult
 import com.buildledger.core.data.prefs.UserPreferencesRepository
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlButton
@@ -133,7 +134,7 @@ fun LocalBackupRestore(nav: NavController, vm: BackupViewModel = hiltViewModel()
     val restartNotice by vm.restartNotice.collectAsStateWithLifecycle()
     val restoreFailure by vm.restoreFailure.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(vm.messages, snack)
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var pendingRestore by remember { mutableStateOf<Uri?>(null) }

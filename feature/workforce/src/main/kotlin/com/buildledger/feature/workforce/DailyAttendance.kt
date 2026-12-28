@@ -41,6 +41,7 @@ import com.buildledger.core.database.entity.WorkerEntity
 import com.buildledger.core.database.entity.kind
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlAttendanceToggle
 import com.buildledger.core.designsystem.component.BlBottomSheet
@@ -169,7 +170,7 @@ fun DailyAttendanceScreen(nav: NavController, entry: NavBackStackEntry, vm: Dail
     val snap = s.snapshot
     val snack = remember { SnackbarHostState() }
     var reports by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(vm.messages, snack)
     // A project with no attendance at all shows the 069 empty state instead.
     LaunchedEffect(snap.loaded, snap.project?.id, snap.finance.ledger.attendance.isEmpty()) {
         if (snap.loaded && snap.project != null && snap.finance.ledger.attendance.isEmpty()) {

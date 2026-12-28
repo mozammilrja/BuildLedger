@@ -5,7 +5,7 @@
 <h1>BuildLedger</h1>
 <h3>Every work. Every rupee.</h3>
 
-<a href="https://github.com/mozammilrja/BuildLedger/releases/latest"><img src="https://img.shields.io/github/v/release/mozammilrja/BuildLedger?style=for-the-badge&labelColor=0d1117" alt="Latest release" /></a>
+<a href="https://github.com/mozammilrja/BuildLedger/releases/latest"><img src="https://img.shields.io/badge/Release-2.1.5-2ea44f?style=for-the-badge&labelColor=0d1117" alt="Latest release" /></a>
 <a href="https://github.com/mozammilrja/BuildLedger/releases"><img src="https://img.shields.io/github/downloads/mozammilrja/BuildLedger/total?style=for-the-badge&labelColor=0d1117" alt="Downloads" /></a>
 <a href="#download-now"><img src="https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Android 10 or later" /></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-E32636?style=for-the-badge&labelColor=0d1117" alt="Licence: GPL-3.0-or-later" /></a>
@@ -55,9 +55,9 @@ materials, bills, photos, measurements and reports.
 <h3>Android</h3>
 <p><sub>Android 10+ · ARM phones · English · about 30 MB</sub></p>
 
-<a href="https://github.com/mozammilrja/BuildLedger/releases/download/v2.1.4/buildledger-2.1.4-11.apk"><img src="https://img.shields.io/badge/Download_for_Android-APK_2.1.4-E32636?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Download BuildLedger 2.1.4 for Android (APK)" height="48" /></a>
+<a href="https://github.com/mozammilrja/BuildLedger/releases/download/v2.1.5/buildledger-2.1.5-12.apk"><img src="https://img.shields.io/badge/Download_for_Android-APK_2.1.5-E32636?style=for-the-badge&logo=android&logoColor=white&labelColor=0d1117" alt="Download BuildLedger 2.1.5 for Android (APK)" height="48" /></a>
 
-<p><sub><a href="https://github.com/mozammilrja/BuildLedger/releases/tag/v2.1.4">Release notes and checksum</a> · <a href="https://github.com/mozammilrja/BuildLedger/releases">All versions</a></sub></p>
+<p><sub><a href="https://github.com/mozammilrja/BuildLedger/releases/tag/v2.1.5">Release notes and checksum</a> · <a href="https://github.com/mozammilrja/BuildLedger/releases">All versions</a></sub></p>
 
 </div>
 

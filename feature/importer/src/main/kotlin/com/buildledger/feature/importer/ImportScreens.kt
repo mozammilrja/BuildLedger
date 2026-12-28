@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +46,7 @@ import com.buildledger.core.database.entity.WorkAccountEntity
 import com.buildledger.core.database.entity.WorkerEntity
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlBadge
@@ -318,7 +318,7 @@ class ImportViewModel @Inject constructor(
 private const val MAX_CSV_BYTES = 5_000_000L
 
 @Composable
-private fun Messages(vm: ImportViewModel, snack: SnackbarHostState) { LaunchedEffect(vm) { vm.messages.collect { snack.showSnackbar(it) } } }
+private fun Messages(vm: ImportViewModel, snack: SnackbarHostState) { BlMessages(vm.messages, snack) }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // 221 — Smart import hub

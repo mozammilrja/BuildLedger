@@ -52,6 +52,7 @@ import com.buildledger.core.data.repo.VaultRepository
 import com.buildledger.core.database.entity.ReminderEntity
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlBadge
@@ -211,7 +212,7 @@ class SettingsViewModel @Inject constructor(
 }
 
 @Composable
-private fun Messages(vm: SettingsViewModel, snack: SnackbarHostState) { LaunchedEffect(vm) { vm.messages.collect { snack.showSnackbar(it) } } }
+private fun Messages(vm: SettingsViewModel, snack: SnackbarHostState) { BlMessages(vm.messages, snack) }
 
 internal fun mb(bytes: Long): String = IndianFormat.quantity(java.math.BigDecimal(bytes).divide(java.math.BigDecimal(1_048_576), 1, java.math.RoundingMode.HALF_UP)) + " MB"
 

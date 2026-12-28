@@ -103,7 +103,9 @@ data class PdfChoice(val who: Long, val kind: String, val category: Long, val pe
 
 /** The project and everybody who worked for it or got money, with the categories of work it was for. */
 data class PdfPeople(val project: ProjectEntity?, val workers: List<WorkerEntity>, val figures: Boolean, val categories: List<WorkCategoryEntity> = emptyList(), private val at: Map<Long, Set<Long>> = emptyMap()) {
-    fun on(category: Long): List<WorkerEntity> = if (category == 0L) workers else workers.filter { category in at[it.id].orEmpty() }
+    /** The kind of work that counts: the one asked for, or all of them (0) if nobody has worked for it or got money for it, as on a page opened from a work that has just begun. */
+    fun counts(category: Long): Long = if (categories.any { it.id == category }) category else 0L
+    fun on(category: Long): List<WorkerEntity> = counts(category).let { c -> if (c == 0L) workers else workers.filter { c in at[it.id].orEmpty() } }
 }
 
 /** What was made last: the same document on the page and in the file. [name]: whom or what it is for. */
@@ -168,7 +170,7 @@ fun PaymentPdfScreen(nav: NavController, vm: PaymentPdfViewModel = hiltViewModel
         if (s == null) return@BlScreen
         if (!s.figures) { BlEmptyState("payments", stringResource(R.string.pdf_none), stringResource(R.string.pdf_none_body), primaryAction = stringResource(R.string.pdf_none_button), onPrimary = { nav.navigate(S056DailyAttendanceSheet()) }); return@BlScreen }
         val every = stringResource(R.string.pdf_every_work); val here = s.on(c.category); val kinds = here.groupBy { it.kind }.toSortedMap(WorkerKind.ORDER)
-        if (s.categories.size > 1) BlDropdown(listOf(0L) + s.categories.map { it.id }, c.category.takeIf { id -> s.categories.any { it.id == id } } ?: 0L, { id -> s.categories.firstOrNull { it.id == id }?.name ?: every }, vm::category, fieldLabel = stringResource(R.string.pdf_work))
+        if (s.categories.size > 1) BlDropdown(listOf(0L) + s.categories.map { it.id }, s.counts(c.category), { id -> s.categories.firstOrNull { it.id == id }?.name ?: every }, vm::category, fieldLabel = stringResource(R.string.pdf_work))
         // Everybody, all of one kind ("Plumber"), or one by name.
         val everybody = stringResource(R.string.pdf_all, here.size); val names = here.associate { "${it.id}" to stringResource(R.string.pdf_one, it.name, it.kind.label) } + kinds.entries.associate { (k, l) -> k.key to stringResource(R.string.pdf_kind, k.label, l.size) }
         BlDropdown(listOf("") + kinds.keys.map { it.key }.takeIf { it.size > 1 }.orEmpty() + here.map { "${it.id}" }, (if (here.any { it.id == c.who }) "${c.who}" else c.kind.takeIf { k -> kinds.keys.any { it.key == k } }).orEmpty(), { names[it] ?: everybody }, { w -> vm.edit { it.copy(who = w.toLongOrNull() ?: 0, kind = if (w.toLongOrNull() == null) w else "") } }, fieldLabel = stringResource(R.string.pdf_who))

@@ -75,8 +75,10 @@ data class AccountInputs(
     val extras: List<ExtraLine> = emptyList(),
     val adjustments: List<AdjustmentLine> = emptyList(),
     val payments: List<PaymentLine> = emptyList(),
-    /** Status of the account's overpayment review; OPEN until the owner verifies it. */
+    /** What the owner has decided about the account's overpayment: OPEN until they verify, resolve or dismiss it with a note. */
     val overpaymentReview: ReconciliationStatus = ReconciliationStatus.OPEN,
+    /** The amount that was decided about. A decision never covers more than that: if more is overpaid later, it is a new question. */
+    val overpaymentDecided: Money? = null,
     /** Retention holdbacks on this account and their append-only releases (schema v4). */
     val holdbacks: List<Holdback> = emptyList(),
     val releases: List<RetentionRelease> = emptyList(),
@@ -205,7 +207,7 @@ object FinancialEngine {
         val status = when {
             balance.isZero -> BalanceStatus.SETTLED
             balance.isPositive -> BalanceStatus.DUE
-            input.overpaymentReview == ReconciliationStatus.VERIFIED -> BalanceStatus.OVERPAID_VERIFIED
+            input.overpaymentReview != ReconciliationStatus.OPEN && (input.overpaymentDecided == null || -balance <= input.overpaymentDecided) -> BalanceStatus.OVERPAID_VERIFIED
             else -> BalanceStatus.OVERPAID_PENDING
         }
         val milestonesEarned = input.milestones.filter { it.completed }.sumOfMoney { it.amount }

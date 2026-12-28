@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -33,6 +32,7 @@ import com.buildledger.core.data.repo.ProjectRepository
 import com.buildledger.core.database.entity.ExpenseEntity
 import com.buildledger.core.database.entity.PaymentEntity
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BlButton
 import com.buildledger.core.designsystem.component.BlButtonStyle
 import com.buildledger.core.designsystem.component.BlCard
@@ -148,7 +148,7 @@ class GuidedViewModel @Inject constructor(handle: SavedStateHandle, projects: Pr
 @Composable
 fun GuidedEntryScreen(nav: NavController, kind: String, vm: GuidedViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle(); val d by vm.data.collectAsStateWithLifecycle(); val c = BlTheme.colors
-    val snack = remember { SnackbarHostState() }; LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    val snack = remember { SnackbarHostState() }; BlMessages(vm.messages, snack)
     val leave = { nav.popBackStack(); Unit }; BackHandler { if (!vm.back()) leave() }
     val chosen = d.works.firstOrNull { it.id == s.accountId }
     val number = vm.steps.indexOf(s.step) + 1

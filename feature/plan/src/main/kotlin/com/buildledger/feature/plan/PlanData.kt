@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -20,6 +19,7 @@ import com.buildledger.core.common.TimeSource
 import com.buildledger.core.data.repo.PlanRepository
 import com.buildledger.core.data.repo.PlanSnapshot
 import com.buildledger.core.data.repo.ProjectRepository
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BlEmptyState
 import com.buildledger.core.designsystem.component.BlLoading
 import com.buildledger.core.designsystem.component.BlScreen
@@ -61,7 +61,7 @@ class PlanViewModel @Inject constructor(@ApplicationContext private val context:
 /** Frame of every planning screen: loading, no project, messages. */
 @Composable
 internal fun PlanScreen(title: String, nav: NavController, vm: PlanViewModel, subtitle: String? = null, wide: Boolean = false, content: @Composable (PlanSnapshot) -> Unit) {
-    val s by vm.state.collectAsStateWithLifecycle(); val snack = remember { SnackbarHostState() }; LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    val s by vm.state.collectAsStateWithLifecycle(); val snack = remember { SnackbarHostState() }; BlMessages(vm.messages, snack)
     BlScreen(title, subtitle = subtitle ?: s.plan?.finance?.ledger?.project?.name, onBack = { nav.popBackStack() }, snackbar = snack, wide = wide, loading = !s.loaded) {
         when { s.plan == null || s.plan?.projectId == 0L -> BlEmptyState("home", stringResource(R.string.plan_no_project), stringResource(R.string.plan_no_project_body)); else -> content(s.plan!!) }
     }

@@ -1,7 +1,7 @@
-# Known limitations: BuildLedger 2.1.4
+# Known limitations: BuildLedger 2.1.5
 
 ## Not proven yet
-- **On a phone only in part.** On a Nothing Phone (2a) with Android 17 the app is installed, starts in 0.4 s, all screens were opened in both themes, and a part of the automatic tests ran. The others ran on emulators with Android 10, 11, 12 and 16. Fingerprint, camera with paper, speech, TalkBack by ear and reminders over hours are still to be tried by hand.
+- **On a phone only in part.** On a Nothing Phone (2a) with Android 17 the app is installed, starts in 0.4 s, all screens were opened in both themes, and all of the app's own tests passed (27/12/2026). On other phones only the emulator has been used, with Android 10, 11, 12 and 16. Fingerprint, camera with paper, speech, TalkBack by ear and reminders over hours are still to be tried by hand.
 - **Google edition: sign-in, Drive backup, restore and sync have only run against a stand-in for Google's servers.** Not for real records until tested with a real account.
 
 ## Moving from 1.x

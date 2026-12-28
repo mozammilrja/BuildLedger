@@ -28,6 +28,7 @@ import com.buildledger.core.database.entity.AdditionalWorkEntity
 import com.buildledger.core.database.entity.WorkAccountEntity
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlBadge
 import com.buildledger.core.designsystem.component.BlButton
@@ -60,7 +61,7 @@ import javax.inject.Inject
 fun VariationOrdersScreen(nav: NavController, accountId: Long, vm: ExpensesViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(vm.messages, snack)
     var toDelete by remember { mutableStateOf<AdditionalWorkEntity?>(null) }
     val account = s.account(accountId)
     val extras = s.extras(accountId)

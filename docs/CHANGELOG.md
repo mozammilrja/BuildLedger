@@ -1,6 +1,14 @@
 # Changelog
 
-## 2.1.4 (11)
+## 2.1.5 (12), signed 28/12/2026, not published
+Same key, installs over every version from 2.0.0 on and keeps the data. Database version 13, unchanged. What the tests on the owner's phone brought to light:
+- **The warning "Unverified overpayment" goes away with each of the three decisions,** Verify, Resolve and Dismiss. Until now only Verify did it, and after the other two there was no way left; whoever pressed one of them is rid of the warning after the update. The page now says what to do, leads to
+  the payment that may be wrong, and lets you decide again. If more is paid too much later than you decided about, BuildLedger asks again; before, it stayed silent. A supplier who was paid ahead is explained there too.
+- **A message is on the screen at once,** in the place of the one before. Until now it waited until the earlier one had had its four seconds, or as long as Android's "Time to take action" is set to: whoever corrected a mistake went on reading about it. On all pages.
+- **Payment PDF: "All workers (0)"** stood above the right summary when the page was opened for a kind of work nobody had worked for yet. The number is right now; the amounts and the PDF always were.
+- **Calculators: Share answers at once,** also while a message is on the screen. It waited for the message to go.
+
+## 2.1.4 (11), signed and public 27/12/2026
 Same key, installs over every version from 2.0.0 on and keeps the data. Database version 13, unchanged.
 - **The app is called "BuildLedger" on the phone,** no longer "BuildLedger 2" (owner, 27/12/2026). Whoever still has a 1.x version beside it tells them apart by the icon: the new one is a B laid from bricks with one in red, the old one a grid of thin lines.
 

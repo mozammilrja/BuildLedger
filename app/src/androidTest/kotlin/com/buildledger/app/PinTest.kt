@@ -68,7 +68,7 @@ class PinTest {
 
             app.leaveAndReturn(); entered(0); assertEquals("no button is needed", 0, count(hasText("Unlock")))
             keys("1111"); await("Incorrect PIN. 4 attempts left."); entered(0)
-            keys("482"); entered(3); press("Delete the last digit"); entered(2); keys("26"); await("BuildLedger is locked", there = false); assertEquals(0, saved().failedPinAttempts)
+            keys("482"); entered(3); press("Delete the last digit"); entered(2); keys("26"); await("BuildLedger is locked", there = false); ui.waitUntil("the wrong attempts are forgotten", 3_000) { saved().failedPinAttempts == 0 }   // stored a moment after it opens
 
             press("Change PIN"); await("Save the new PIN"); press("6 digits"); type("1111", "135790", "135790"); press("Save the new PIN"); await("The current PIN is wrong"); assertEquals(4, saved().pinLength)
             type("4826", "135790", "135790"); press("Save the new PIN"); await("Save the new PIN", there = false); await("6-Digit Offline Fallback PIN"); assertEquals(6, saved().pinLength)

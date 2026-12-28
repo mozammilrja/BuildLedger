@@ -85,6 +85,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -297,9 +298,10 @@ fun rememberCalcUi(vm: CalculatorViewModel, snack: SnackbarHostState?): CalcUi {
     val context = LocalContext.current
     val ui = rememberSaveable(saver = listSaver<CalcUi, Any>(save = { listOf(it.sheet.name, it.title, it.copy) }, restore = { CalcUi().apply { sheet = CalcSheet.valueOf(it[0] as String); title = it[1] as String; copy = it[2] as Boolean } })) { CalcUi() }
     LaunchedEffect(vm) {
+        var said: Job? = null   // a message on the screen never holds up what is asked for next
         vm.events.collect { e ->
             when (e) {
-                is CalcEvent.Message -> snack?.showSnackbar(e.text)
+                is CalcEvent.Message -> { said?.cancel(); said = launch { snack?.showSnackbar(e.text) } }
                 is CalcEvent.ShareText -> shareText(context, e.text, "Share calculation")
                 is CalcEvent.ShareFile -> shareFile(context, e.file, e.mime, "Share calculation")
             }

@@ -78,6 +78,17 @@ class FinancialEngineTest {
         assertEquals(Money.ZERO, p.unverifiedOverpayment); assertEquals(r(7_050), p.verifiedCredit)
     }
 
+    /** Rule 6: whatever the owner decides with a note ends the question, "resolved" and "dismissed" as well; until 2.1.4 only "verified" did, and the warning stayed for ever. */
+    @Test fun everyDecision_endsTheQuestion_forTheAmountItWasAbout() {
+        for (decision in listOf(ReconciliationStatus.VERIFIED, ReconciliationStatus.RESOLVED, ReconciliationStatus.DISMISSED)) {
+            fun status(about: Money?) = FinancialEngine.summarize(SharmaResidence.accountA.copy(overpaymentReview = decision, overpaymentDecided = about))
+            assertEquals(BalanceStatus.OVERPAID_VERIFIED, status(r(7_050)).status); assertEquals("less than decided", BalanceStatus.OVERPAID_VERIFIED, status(r(8_000)).status)
+            assertEquals("one paisa more is a new question", BalanceStatus.OVERPAID_PENDING, status(r(7_050) - Money(1)).status)
+            val p = FinancialEngine.summarizeProject(listOf(status(r(7_050)))); assertEquals(Money.ZERO, p.unverifiedOverpayment); assertEquals(r(7_050), p.verifiedCredit); assertEquals("no amount changes", r(19_300), p.totalPaid); assertEquals(r(-7_050), p.netDifference)
+        }
+        assertEquals("nothing decided", BalanceStatus.OVERPAID_PENDING, FinancialEngine.summarize(SharmaResidence.accountA.copy(overpaymentDecided = r(7_050))).status)
+    }
+
     @Test fun duplicate8650Payments_areDetected() {
         val f = ReconciliationDetector.detect(SharmaResidence.accountA)
         assertTrue(f.any { it.type == ReconciliationType.OVERPAYMENT && it.amount == r(7_050) })

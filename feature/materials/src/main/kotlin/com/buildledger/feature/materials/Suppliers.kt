@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -96,7 +97,7 @@ fun SupplierDetailScreen(nav: NavController, supplierId: Long, vm: MaterialsView
             BlText("Billed ${(sum?.totalCost ?: Money.ZERO).inr()} • Paid ${(sum?.totalPaid ?: Money.ZERO).inr()}", BlTheme.type.monoSm, color = c.onSurfaceSecondary)
         }
         if (sum != null && sum.status == BalanceStatus.OVERPAID_PENDING) BlAlertBanner("Overpaid ${sum.overpayment.inr()}",
-            "Payments to ${sup.name} exceed delivered bills. Verify it or record a refund; it is never set against other accounts.")
+            stringResource(R.string.supplier_ahead, sup.name))
         BlButton("Record Payment to Supplier", Modifier.fillMaxWidth()) { nav.navigate(S190SupplierPayment(supplierId)) }
         val bills = s.purchases.filter { it.supplierId == supplierId }
         if (bills.isNotEmpty()) {

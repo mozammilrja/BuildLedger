@@ -36,6 +36,7 @@ import com.buildledger.core.database.entity.WorkerEntity
 import com.buildledger.core.database.entity.kind
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BlBadge
 import com.buildledger.core.designsystem.component.BlBottomSheet
 import com.buildledger.core.designsystem.component.BlButton
@@ -84,7 +85,7 @@ import javax.inject.Inject
 fun AdvancePaymentsScreen(nav: NavController, vm: LedgerViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(vm.messages, snack)
     val c = BlTheme.colors
     val rows = remember(s.payments, s.recoveries) { advanceRows(s.payments, s.recoveries) }
     var open by rememberOpen(rows) { it.payment.id }

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +24,7 @@ import com.buildledger.core.data.repo.FinanceRepository
 import com.buildledger.core.data.repo.ProjectLedger
 import com.buildledger.core.data.repo.ProjectRepository
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BlCard
 import com.buildledger.core.designsystem.component.BlIcon
 import com.buildledger.core.designsystem.component.BlScreen
@@ -142,7 +142,7 @@ class ExportViewModel @Inject constructor(projects: ProjectRepository, finance: 
 fun ExportDataScreen(nav: NavController, vm: ExportViewModel = hiltViewModel()) {
     val l by vm.ledger.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(vm) { vm.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(vm.messages, snack)
     val context = LocalContext.current
     var pending by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     val csv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri -> if (uri != null) vm.write(context, uri, pending) }

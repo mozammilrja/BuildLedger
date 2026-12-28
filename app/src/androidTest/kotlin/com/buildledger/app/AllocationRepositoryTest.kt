@@ -146,6 +146,30 @@ class AllocationRepositoryTest {
         val left = pf().ledger.issues.first { it.type.name == "DUPLICATE_PAYMENT" && it.status.name == "OPEN" }; ledger.resolveIssue(left.id, com.buildledger.core.model.ReconciliationStatus.RESOLVED, "Two real payments"); ledger.detectDiscrepancies(project, account); assertEquals(0, open())
     }
 
+    /**
+     * The owner's own case of 28/12/2026: too much is paid on a work. Each of the three decisions takes the warning away, for the amount it was about; if more is overpaid later, it is asked again, and
+     * nothing that was paid ever changes.
+     */
+    @Test fun anOverpayment_isAskedAboutOnce_andAgainWhenItGrows(): Unit = runBlocking {
+        fun finding() = runBlocking { pf().ledger.issues.single { it.type.name == "OVERPAYMENT" && it.workAccountId == account } }
+        fun warned() = runBlocking { pf().summary.unverifiedOverpayment }
+        fun over() = runBlocking { pf().account(account)!!.overpayment }
+        pay(120_000); val first = over(); assertTrue(first.isPositive); assertEquals(first, warned()); assertEquals("OPEN", finding().status.name)
+        var paid = pf().summary.totalPaid
+        for ((n, decision) in listOf(com.buildledger.core.model.ReconciliationStatus.VERIFIED, com.buildledger.core.model.ReconciliationStatus.RESOLVED, com.buildledger.core.model.ReconciliationStatus.DISMISSED).withIndex()) {
+            assertTrue("a note is needed", ledger.resolveIssue(finding().id, decision, " ") is Outcome.Invalid); assertEquals(over(), warned())
+            assertTrue(ledger.resolveIssue(finding().id, decision, "Paid in advance") is Outcome.Success); assertEquals("$decision", r(0), warned()); assertEquals(paid, pf().summary.totalPaid); assertEquals(over(), pf().summary.verifiedCredit)
+            ledger.detectDiscrepancies(project, account); assertEquals("not asked again by itself", r(0), warned()); assertEquals(decision, finding().status)
+            // A payment more, of an amount of its own so that it is no duplicate.
+            val p = pay(100L + n); paid = pf().summary.totalPaid; assertEquals("more is a new question", over(), warned()); assertEquals("OPEN", finding().status.name); assertEquals(over().paise, finding().amountPaise)
+            ledger.deletePayment(p, "Typed by mistake"); paid = pf().summary.totalPaid; assertEquals("OPEN", finding().status.name)
+        }
+        // "Decide again" opens it once more; and what goes away by itself is no decision for later.
+        assertTrue(ledger.resolveIssue(finding().id, com.buildledger.core.model.ReconciliationStatus.VERIFIED, "Right") is Outcome.Success); assertEquals(r(0), warned()); ledger.resolveIssue(finding().id, com.buildledger.core.model.ReconciliationStatus.OPEN, ""); assertEquals(over(), warned())
+        pf().ledger.payments.filter { it.deletedAt == null }.forEach { ledger.deletePayment(it.id, "Away") }; assertEquals(r(0), warned()); assertTrue(!over().isPositive); assertEquals("RESOLVED", finding().status.name)
+        pay(120_000); assertEquals("there again", over(), warned()); assertEquals("OPEN", finding().status.name)
+    }
+
     @Test fun ineligibleRecipient_andOverAllocation_rejected(): Unit = runBlocking {
         val p = pay(5_000)
         assertTrue(alloc.allocate(p, mapOf(Recipient.worker(outsider) to r(1_000)), "", "x") is Outcome.Invalid)

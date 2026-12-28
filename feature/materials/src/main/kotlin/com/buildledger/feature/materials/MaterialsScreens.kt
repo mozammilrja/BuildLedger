@@ -30,6 +30,7 @@ import com.buildledger.core.database.entity.MaterialEntity
 import com.buildledger.core.database.entity.StockMovementEntity
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlAlertBanner
 import com.buildledger.core.designsystem.component.BlBottomSheet
@@ -77,7 +78,7 @@ import java.math.BigDecimal
 internal fun q(v: BigDecimal) = IndianFormat.quantity(v)
 
 @Composable
-internal fun Messages(vm: MaterialsViewModel, snack: SnackbarHostState) { LaunchedEffect(vm) { vm.messages.collect { snack.showSnackbar(it) } } }
+internal fun Messages(vm: MaterialsViewModel, snack: SnackbarHostState) { BlMessages(vm.messages, snack) }
 
 /** Material line shown on cards: "UltraTech Cement (50kg)". */
 internal fun MaterialEntity.label(): String = name

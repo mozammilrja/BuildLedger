@@ -41,6 +41,7 @@ import com.buildledger.core.database.entity.WorkAccountEntity
 import com.buildledger.core.database.entity.WorkProgressEntity
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlBadge
 import com.buildledger.core.designsystem.component.BlBottomSheet
@@ -184,7 +185,7 @@ class SiteViewModel @Inject constructor(
 }
 
 @Composable
-private fun Messages(vm: SiteViewModel, snack: SnackbarHostState) { LaunchedEffect(vm) { vm.messages.collect { snack.showSnackbar(it) } } }
+private fun Messages(vm: SiteViewModel, snack: SnackbarHostState) { BlMessages(vm.messages, snack) }
 
 private fun crewText(m: Map<WorkerKind, Int>): String = m.entries.sortedWith(compareBy(WorkerKind.ORDER) { it.key }).joinToString(" • ") { "${it.value} ${it.key.label}" }
 

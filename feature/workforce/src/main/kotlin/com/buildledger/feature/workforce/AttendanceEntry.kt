@@ -46,6 +46,7 @@ import com.buildledger.core.database.entity.WorkerEntity
 import com.buildledger.core.database.entity.kind
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlAttendanceToggle
 import com.buildledger.core.designsystem.component.BlButton
@@ -260,7 +261,7 @@ fun MarkAttendanceScreen(nav: NavController, entry: NavBackStackEntry, vm: MarkA
     val workerId by vm.workerId.collectAsStateWithLifecycle()
     val accountId by vm.accountId.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(vm.messages, snack)
     val account = remember(s, workerId, accountId, day) { vm.account(s) }
     LaunchedEffect(s.loaded, workerId, account?.id, day) { vm.prefill(s) }
     val worker = workerId?.let { s.worker(it) }
@@ -386,7 +387,7 @@ fun BulkAttendanceScreen(nav: NavController, entry: NavBackStackEntry, vm: BulkA
     val st by vm.status.collectAsStateWithLifecycle()
     val saving by vm.saving.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(vm.messages, snack)
     val c = BlTheme.colors
     val rows = remember(s, day) { vm.rows(s, day) }
     val chosen = rows.filter { vm.isSelected(it, sel) }
@@ -482,7 +483,7 @@ fun EditAttendanceScreen(nav: NavController, vm: EditAttendanceViewModel = hiltV
     val form by vm.form.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     var confirm by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(vm.messages, snack)
     val e = s.entry(vm.id)
     val w = e?.let { s.worker(it.workerId) }
     val acc = e?.let { s.account(it.workAccountId) }

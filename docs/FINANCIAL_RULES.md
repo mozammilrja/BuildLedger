@@ -25,7 +25,7 @@ Implemented in `core/finance` (`FinancialEngine`, `ReconciliationDetector`, `Pay
 1. **A payment never increases cost.** Payments, advances, refunds and reversals only change "paid".
 2. **Each account balances on its own.** `balance = total cost − total paid`. Positive = outstanding, negative = overpayment.
 3. **No cross-account offsetting.** Project gross dues = sum of positive balances only. Overpayments are summed separately
-   (`unverifiedOverpayment` until the owner verifies, then `verifiedCredit`). `netDifference = total cost − total paid` is
+   (`unverifiedOverpayment` until the owner decides about it, then `verifiedCredit`). `netDifference = total cost − total paid` is
    shown for information only and never used to settle an account.
 4. **No double counting.** Attendance on fixed/area/milestone accounts is informational; material consumption creates no
    cost; an expense linked to a purchase is informational.
@@ -33,6 +33,8 @@ Implemented in `core/finance` (`FinancialEngine`, `ReconciliationDetector`, `Pay
    Deleting a payment is a soft delete; reversals are new rows referencing the original. All changes go to `audit_log`.
 6. **Nothing is corrected silently.** `ReconciliationDetector` raises findings (overpayment, possible duplicate = same amount on
    the same account within 7 days, unless the payments name different people); they stay "Pending verification" until the owner verifies, resolves or dismisses them with a note.
+   Each of the three ends the warning about an overpayment, for the amount it was about: if more is overpaid later, it is asked again. No decision changes an amount; what is overpaid stays on its
+   account as `verifiedCredit`. (Until 2.1.4 only "Verify" ended it, and it covered any amount from then on.) With two phones, a decision holds for the amount its owner saw.
 7. **Allocations stay inside one account.** `PaymentAllocator` fills open dues oldest-first and reports the unallocated rest.
 
 ## Payment allocations (schema v5)

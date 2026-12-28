@@ -39,6 +39,7 @@ import com.buildledger.core.database.entity.PurchaseEntity
 import com.buildledger.core.database.entity.WorkAccountEntity
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlBadge
 import com.buildledger.core.designsystem.component.BlButton
@@ -376,7 +377,7 @@ fun ExpenseDetailScreen(nav: NavController, expenseId: Long, vm: ExpensesViewMod
     val e = s.expense(expenseId)
     val c = BlTheme.colors
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(vm.messages, snack)
     BlScreen("Expense detail", loading = !s.loaded, onBack = { nav.popBackStack() }, snackbar = snack,
         actions = { if (e != null) BlIconButton("edit", "Edit expense") { nav.navigate(S093EditExpense(e.id)) } }) {
         if (e == null) {

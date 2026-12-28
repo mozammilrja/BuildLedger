@@ -49,6 +49,7 @@ import com.buildledger.core.database.entity.SavedCalculationEntity
 import com.buildledger.core.database.entity.WorkAccountEntity
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlActionTile
 import com.buildledger.core.designsystem.component.BlAlertBanner
@@ -234,7 +235,7 @@ fun measurementReport(v: MeasurementView, project: String, generatedAt: String):
 }
 
 @Composable
-private fun ToolsMessages(vm: CalcToolsViewModel, snack: SnackbarHostState) { LaunchedEffect(vm) { vm.messages.collect { snack.showSnackbar(it) } } }
+private fun ToolsMessages(vm: CalcToolsViewModel, snack: SnackbarHostState) { BlMessages(vm.messages, snack) }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // 106 — Calculators & measurement hub (bottom nav: Tools)

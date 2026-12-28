@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -30,6 +29,7 @@ import com.buildledger.core.common.TimeSource
 import com.buildledger.core.data.files.FileStore
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BlButton
 import com.buildledger.core.designsystem.component.BlCard
 import com.buildledger.core.designsystem.component.BlChip
@@ -141,7 +141,7 @@ fun AttendanceExportScreen(nav: NavController, vm: AttendanceExportViewModel = h
     val busy by vm.busy.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(vm.messages, snack)
     val c = BlTheme.colors
     // One SAF launcher per format, because the document MIME type is fixed when the launcher is registered.
     val launchers = ATTENDANCE_FORMATS.associate { (f, _) ->

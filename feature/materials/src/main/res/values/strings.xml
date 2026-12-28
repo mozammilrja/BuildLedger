@@ -68,4 +68,5 @@
     <string name="buy_back_body">For a purchase that was recorded by mistake. %1$s is no cost any more and isn\'t owed to %2$s, and the material leaves the stock. It stays in the list as cancelled. What you paid the supplier stays recorded; if that is wrong too, open the payment on the supplier\'s page.</string>
     <string name="buy_back_order_ask">Take this order back?</string>
     <string name="buy_back_order_body">For an order that won\'t be delivered. It stays in the list as cancelled.</string>
+    <string name="supplier_ahead">Paid to %1$s: more than was billed so far. The next bill uses it up. If money came back, record a refund. It is never set against other accounts.</string>
 </resources>

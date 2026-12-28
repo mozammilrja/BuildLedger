@@ -159,6 +159,9 @@ class LedgerViewModel @Inject constructor(
 
     fun reverse(id: Long, reason: String, then: () -> Unit) = viewModelScope.launch { report(ledger.reversePayment(id, reason.trim()), "Reversal recorded", then) }
 
+    /** Whatever is overpaid and not decided has a finding to decide about. It may be missing after an update of the app, because findings are otherwise made when something is recorded. */
+    fun askAbout(accounts: List<Long>) = viewModelScope.launch { state.value.projectId.takeIf { it > 0 }?.let { p -> accounts.forEach { ledger.detectDiscrepancies(p, it) } } }
+
     fun resolveIssue(id: Long, status: ReconciliationStatus, note: String, then: () -> Unit) =
         viewModelScope.launch { report(ledger.resolveIssue(id, status, note.trim()), "Marked ${status.label.lowercase()}", then) }
 

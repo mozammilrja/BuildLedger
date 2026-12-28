@@ -3,6 +3,8 @@ package com.buildledger.core.data.sync
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 /** Counts the changes of each phone in one record. Written as "phone:3,other:1". */
 @JvmInline
@@ -48,8 +50,12 @@ object SyncRules {
     fun merge(table: String, base: JsonObject?, local: JsonObject, remote: JsonObject): JsonObject? {
         if (table in FINANCIAL || base == null) return null
         val out = LinkedHashMap<String, JsonElement>()
+        // A decision about a finding holds for the amount it was made about, whatever the other phone has worked out meanwhile.
+        val decided = if (table in DERIVED) listOf(local, remote).filter { (it["status"] ?: JsonNull) != (base["status"] ?: JsonNull) } else emptyList()
+        val decision = decided.minByOrNull { it["amountPaise"]?.jsonPrimitive?.longOrNull ?: Long.MAX_VALUE }
         for (k in local.keys + remote.keys) {
             val l = local[k] ?: JsonNull; val r = remote[k] ?: JsonNull; val b = base[k] ?: JsonNull
+            if (decision != null && k in DERIVED[table].orEmpty()) { out[k] = decision[k] ?: JsonNull; continue }
             out[k] = when { l == r || r == b -> l; l == b || k in IGNORED || k in DERIVED[table].orEmpty() -> r; else -> return null }
         }
         return JsonObject(out)

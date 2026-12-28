@@ -25,6 +25,15 @@ class SyncRulesTest {
         assertNull(SyncRules.merge("rooms", base, o("name" to "A", "notes" to "", "updatedAt" to "2"), o("name" to "B", "notes" to "", "updatedAt" to "2")))
         assertNull("without a common origin nothing is guessed", SyncRules.merge("rooms", null, base, o("name" to "X")))
     }
+    /** One phone decides about an overpayment while the other records one more payment: decided is what the owner saw, not what the other phone has worked out meanwhile. */
+    @Test fun aDecision_holdsForTheAmountItWasAbout() {
+        fun finding(status: String, amount: String) = o("status" to status, "amountPaise" to amount, "description" to "over by $amount")
+        val base = finding("OPEN", "705000"); val more = finding("OPEN", "805000")
+        for (d in listOf("VERIFIED", "RESOLVED", "DISMISSED")) { val decided = finding(d, "705000"); assertEquals(decided, SyncRules.merge("reconciliation_issues", base, decided, more)); assertEquals(decided, SyncRules.merge("reconciliation_issues", base, more, decided)) }
+        assertEquals("both decided: the smaller amount", finding("VERIFIED", "705000"), SyncRules.merge("reconciliation_issues", base, finding("VERIFIED", "805000"), finding("VERIFIED", "705000")))
+        assertNull("two different decisions: the owner says which", SyncRules.merge("reconciliation_issues", base, finding("VERIFIED", "705000"), finding("DISMISSED", "705000")))
+        assertEquals("nobody has decided", more, SyncRules.merge("reconciliation_issues", base, base, more))
+    }
     @Test fun money_isNeverMerged() {
         val base = o("amountPaise" to "100", "notes" to "")
         SyncRules.FINANCIAL.forEach { assertTrue(it, it in SyncSchema.TABLES); assertNull(it, SyncRules.merge(it, base, o("amountPaise" to "100", "notes" to "a"), o("amountPaise" to "200", "notes" to ""))) }

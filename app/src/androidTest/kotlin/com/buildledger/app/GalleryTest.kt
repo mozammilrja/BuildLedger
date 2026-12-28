@@ -72,7 +72,7 @@ class GalleryTest {
                     if (!costs && name >= SampleHouse.COSTS_FROM) { runBlocking { sample.addCosts() }; costs = true }
                     val rows = sample.changes(); scenario.onActivity { it.startActivity(intent(r)) }
                     // Photos are decrypted and lists loaded in the background; the picture is taken when nothing moves any more.
-                    Thread.sleep(250); runCatching { ui.waitForIdle() }; Thread.sleep(250); runCatching { ui.waitForIdle() }
+                    Thread.sleep(250); runCatching { ui.waitForIdle() }; Thread.sleep(250); ui.untilLoaded(); runCatching { ui.waitForIdle() }
                     var roots = ui.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false); val words = ArrayList<String>(); roots.forEach { texts(it, words) }; val since = System.nanoTime()
                     // Reports and drawings are made while one waits.
                     while (words.any { w -> WAITING.any { it in w } } && System.nanoTime() - since < 8_000_000_000) { Thread.sleep(100); roots = ui.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false); words.clear(); roots.forEach { texts(it, words) } }

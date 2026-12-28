@@ -6,4 +6,10 @@
     <string name="ledger_count_hint">It is on this person\'s page and taken off the wages that remain</string>
     <string name="ledger_count_contractor">It is on this contractor\'s page</string>
     <string name="ledger_one_worker">Paying one labourer or mistri?</string>
+    <string name="audit_what_to_do">Are the payments right? Press Verify, and the warning goes away. Is one of them wrong? Correct it, and this finding closes by itself.</string>
+    <string name="audit_again">Decide again</string>
+    <string name="audit_correct">Correct a payment</string>
+    <string name="audit_stays">The warning goes away. %1$s stays recorded on %2$s as paid ahead. It is never used to pay another account. If more is paid too much later, BuildLedger asks again.</string>
+    <string name="audit_supplier">%1$s: %2$s paid ahead</string>
+    <string name="audit_supplier_body">More than was billed so far. The next bill uses it up. Tap to see the payments, if one of them is wrong.</string>
 </resources>

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +28,7 @@ import com.buildledger.core.database.entity.AdjustmentEntity
 import com.buildledger.core.database.entity.WorkCategoryEntity
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlBadge
 import com.buildledger.core.designsystem.component.BlBarChart
@@ -195,7 +195,7 @@ fun BudgetVsActualScreen(nav: NavController, vm: BudgetViewModel = hiltViewModel
     val s = st.snapshot
     val c = BlTheme.colors
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { actions.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(actions.messages, snack)
     val sum = s.finance.summary
     // The category whose budget is being set; 0 = still to be chosen.
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }

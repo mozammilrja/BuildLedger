@@ -200,7 +200,8 @@ class FinanceRepository @Inject constructor(
         val measured = l.measurements.filter { it.workAccountId == a.id && it.verified }.fold(BigDecimal.ZERO) { acc, m ->
             acc + MeasurementMath.total(l.sections.filter { it.measurementId == m.id }.map(::section))
         }
-        val review = l.issues.filter { it.workAccountId == a.id && it.type == ReconciliationType.OVERPAYMENT }
+        // What a person decided. A finding that went away by itself is no decision.
+        val decided = l.issues.filter { it.workAccountId == a.id && it.type == ReconciliationType.OVERPAYMENT && it.status != ReconciliationStatus.OPEN && !it.wentByItself }.maxByOrNull { it.amountPaise }
         return AccountInputs(
             accountId = a.id,
             name = a.name,
@@ -227,10 +228,8 @@ class FinanceRepository @Inject constructor(
                 .map { com.buildledger.core.finance.Holdback(it.id, Money(it.amountPaise), it.contractId, it.milestoneId) },
             releases = l.retentionReleases.filter { it.workAccountId == a.id }.map(RetentionRepository::line),
             payments = l.payments.filter { it.workAccountId == a.id }.map { line(it).copy(person = person(it, l.received[it.id])) },
-            overpaymentReview = when {
-                review.any { it.status == ReconciliationStatus.VERIFIED } -> ReconciliationStatus.VERIFIED
-                else -> ReconciliationStatus.OPEN
-            },
+            overpaymentReview = decided?.status ?: ReconciliationStatus.OPEN,
+            overpaymentDecided = decided?.let { Money(it.amountPaise) },
         )
     }
 

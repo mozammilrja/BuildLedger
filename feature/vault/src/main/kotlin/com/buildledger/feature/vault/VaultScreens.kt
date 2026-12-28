@@ -58,6 +58,7 @@ import com.buildledger.core.database.entity.WorkAccountEntity
 import com.buildledger.core.designsystem.BlRadius
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BadgeTone
 import com.buildledger.core.designsystem.component.BlBadge
 import com.buildledger.core.designsystem.component.BlBottomSheet
@@ -237,7 +238,7 @@ class VaultViewModel @Inject constructor(
 }
 
 @Composable
-private fun Messages(vm: VaultViewModel, snack: SnackbarHostState) { LaunchedEffect(vm) { vm.messages.collect { snack.showSnackbar(it) } } }
+private fun Messages(vm: VaultViewModel, snack: SnackbarHostState) { BlMessages(vm.messages, snack) }
 
 /** Opens 212 for bills / agreements, 215 for drawings, 208 for photos. */
 internal fun openAttachment(nav: NavController, a: AttachmentEntity) = when (a.kind) {

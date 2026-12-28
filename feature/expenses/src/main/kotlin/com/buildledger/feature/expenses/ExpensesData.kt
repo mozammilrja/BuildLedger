@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -41,6 +40,7 @@ import com.buildledger.core.database.entity.WorkAccountEntity
 import com.buildledger.core.database.entity.WorkCategoryEntity
 import com.buildledger.core.designsystem.BlSpace
 import com.buildledger.core.designsystem.BlTheme
+import com.buildledger.core.designsystem.component.BlMessages
 import com.buildledger.core.designsystem.component.BlCard
 import com.buildledger.core.designsystem.component.BlNavRow
 import com.buildledger.core.designsystem.component.BlOverline
@@ -201,7 +201,7 @@ class ExpenseAttachmentsViewModel @Inject constructor(private val vault: VaultRe
 fun AttachmentsSection(owner: OwnerType, ownerId: Long, projectId: Long, nav: NavController, snack: SnackbarHostState, caption: String, vm: ExpenseAttachmentsViewModel = hiltViewModel()) {
     val list by remember(owner, ownerId) { vm.owned(owner, ownerId) }.collectAsStateWithLifecycle(emptyList())
     val context = LocalContext.current
-    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    BlMessages(vm.messages, snack)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> if (uri != null && projectId > 0) vm.attach(uri, projectId, owner to ownerId, caption) }
     Column(verticalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
         BlSectionHeader("Attachments (${list.size})", action = "Attach", onAction = { picker.launch(arrayOf("image/*", "application/pdf")) })
