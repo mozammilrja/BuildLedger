@@ -243,7 +243,7 @@ class PayWorkerViewModel @Inject constructor(handle: SavedStateHandle, data: Wor
             if (questions.isNotEmpty()) return@launch _form.update { it.copy(questions = questions) }
         }
         _form.update { it.copy(saving = true, questions = emptyList(), error = null) }
-        val r = when { ahead.isZero -> ledger.savePayment(p, operationId = kept.operationId); now.isZero -> ledger.savePayment(p.copy(type = PaymentType.ADVANCE), operationId = kept.operationId)
+        val r = when { ahead.isZero -> ledger.savePayment(p, operationId = kept.operationId, asked = sure); now.isZero -> ledger.savePayment(p.copy(type = PaymentType.ADVANCE), operationId = kept.operationId, asked = sure)
             else -> ledger.savePaymentWithAdvance(p.copy(amountPaise = now.paise), p.copy(type = PaymentType.ADVANCE, amountPaise = ahead.paise), kept.operationId) }
         if (r is Outcome.Success) done(r.value, amount, (due - now).coerceAtLeastZero()) else _form.update { it.copy(saving = false, error = R.string.pay_error_amount) }
     } }

@@ -130,7 +130,7 @@ class GuidedViewModel @Inject constructor(handle: SavedStateHandle, projects: Pr
             if (confirmed == null && ledger.similarPayments(p).isNotEmpty()) { stop(GuideQuestion.SIMILAR); return@launch }
             val due = d.works.firstOrNull { it.id == s.accountId }?.due ?: Money.ZERO
             if (confirmed != GuideQuestion.TOO_MUCH && amount > due) { stop(GuideQuestion.TOO_MUCH, amount - due); return@launch }
-            ledger.savePayment(p, operationId = operationId)
+            ledger.savePayment(p, operationId = operationId, asked = confirmed != null)
         } else {
             val e = ExpenseEntity(projectId = d.projectId, category = s.category!!, title = s.what.trim(), amountPaise = amount.paise, paidPaise = amount.paise, mode = s.mode!!, epochDay = day, createdAt = 0, updatedAt = 0)
             if (confirmed == null && ledger.isDuplicateExpense(e)) { stop(GuideQuestion.SIMILAR); return@launch }

@@ -36,6 +36,3 @@ object TileMath {
     /** Boxes still needed for the schedule after deliveries net of breakage; never negative. */
     fun shortfall(requiredBoxes: Int, receivedBoxes: Int, brokenBoxes: Int): Int = (requiredBoxes - (receivedBoxes - brokenBoxes)).coerceAtLeast(0)
 }
-
-/** Name of the inventory material that carries a catalogue tile's purchases and stock ("Tiles — Kajaria 600×600"). */
-fun tileMaterialName(name: String, lengthMm: Int, widthMm: Int): String = "Tiles — $name ${lengthMm}×$widthMm".trim()

@@ -19,9 +19,14 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.buildledger.core.common.Outcome
 import com.buildledger.core.data.repo.FinanceRepository
+import com.buildledger.core.data.repo.MaterialRepository
+import com.buildledger.core.data.repo.tileMaterialName
 import com.buildledger.core.database.BuildLedgerDatabase
+import com.buildledger.core.database.entity.MaterialEntity
 import com.buildledger.core.model.Money
+import com.buildledger.core.navigation.S178MaterialDetail
 import com.buildledger.core.navigation.S179RecordMaterialPurchase
 import com.buildledger.core.navigation.S182StockMovementLog
 import com.buildledger.core.navigation.S184SupplierDetail
@@ -35,6 +40,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -51,11 +57,13 @@ class PurchaseTest {
     @Inject lateinit var sample: SampleHouse
     @Inject lateinit var finance: FinanceRepository
     @Inject lateinit var db: BuildLedgerDatabase
+    @Inject lateinit var materials: MaterialRepository
     private var project = 0L
 
     @Before fun setUp(): Unit = runBlocking { hilt.inject(); sample.settings(); project = sample.build(); sample.addCosts() }
     @After fun tearDown(): Unit = runBlocking { sample.remove() }
 
+    private fun id(sql: String) = db.openHelper.readableDatabase.query(sql).use { it.moveToFirst(); it.getLong(0) }
     private fun cost() = runBlocking { finance.observeFinance(project).first().summary.totalCost }
     private fun open(r: KClass<*>, args: String = sample.args(r)) = ActivityScenario.launch<MainActivity>(Intent(ApplicationProvider.getApplicationContext<Context>(), MainActivity::class.java).putExtra("bl_route", r.simpleName).putExtra("bl_args", args))
     private fun there(text: String) = ui.onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
@@ -110,6 +118,29 @@ class PurchaseTest {
             see("Enter what came"); type("Cement: received (bags)", "10"); type("Cement: damaged on arrival", "1"); press("Verify & Add to Stock"); see("Sharma Residence") }
         assertEquals("only what came is on the bill", before - Money.rupees(20_400 - 17_640) + Money.rupees(4_000), cost())
         open(S299Purchase::class, "{\"purchaseId\":$order}").use { see("10 bags at ₹400"); see("1 bags of it arrived damaged"); see("Not delivered: 30 cu ft River sand") }
+    }
+
+    /** The owner sent the right name after the bill was in (28/12/2026), and nothing could change it. The purchases, the stock and the costs stay with the material. */
+    @Test fun aMaterialGetsAnotherName_andKeepsEverything() {
+        val before = cost(); val cement = id("SELECT id FROM materials WHERE projectId = $project AND name = 'Cement'"); fun name(m: Long) = db.openHelper.readableDatabase.query("SELECT name || '/' || unit || '/' || category FROM materials WHERE id = $m").use { it.moveToFirst(); it.getString(0) }
+        val lines = id("SELECT COUNT(*) FROM purchase_items WHERE materialId = $cement"); val moved = id("SELECT COUNT(*) FROM stock_movements WHERE materialId = $cement")
+        open(S178MaterialDetail::class, "{\"materialId\":$cement}").use {
+            press("Edit material"); see("The new name shows everywhere"); type("Material name", " "); press("Save"); see("Enter the material name")
+            type("Material name", "river SAND"); press("Save"); see("This material already exists in the project")
+            type("Material name", "Cement OPC 53 (50 kg)"); type("Unit", "bag"); press("Save"); gone("The new name shows everywhere"); see("Cement OPC 53 (50 kg)"); see("bag") }
+        assertEquals("Cement OPC 53 (50 kg)/bag/Cement", name(cement)); assertEquals(before, cost()); assertEquals(lines to moved, id("SELECT COUNT(*) FROM purchase_items WHERE materialId = $cement") to id("SELECT COUNT(*) FROM stock_movements WHERE materialId = $cement"))
+        assertEquals("what it was called before is in the history", 1, id("SELECT COUNT(*) FROM audit_log WHERE projectId = $project AND summary = 'Material Cement OPC 53 (50 kg)' AND detail LIKE 'Before: Cement%'"))
+        open(S184SupplierDetail::class).use { press("INV-408"); see("Cement OPC 53 (50 kg)"); see("50 bag at ₹385") }
+        // Without a project it isn't "already there".
+        assertEquals(mapOf("name" to "Create a project first"), (runBlocking { materials.saveMaterial(MaterialEntity(projectId = 0, name = "Lime", category = "", unit = "bag", createdAt = 0, updatedAt = 0)) } as Outcome.Invalid).errors)
+    }
+
+    /** A tile of the catalogue finds its boxes by the material's name. So the name is changed at the tile, and the material follows. */
+    @Test fun aTileAndItsMaterial_areOnlyRenamedTogether() {
+        val tile = runBlocking { db.materialDao().observeTiles().first().first { it.name == "Sample: Vitrified ivory" } }; val named = tileMaterialName(tile.name, tile.lengthMm, tile.widthMm)
+        val m = runBlocking { db.materialDao().materialByName(project, named)?.id ?: (materials.saveMaterial(MaterialEntity(projectId = project, name = named, category = "Tiles", unit = "box", createdAt = 0, updatedAt = 0)) as Outcome.Success).value }; fun now() = runBlocking { db.materialDao().material(m)!!.name }
+        open(S178MaterialDetail::class, "{\"materialId\":$m}").use { press("Edit material"); type("Material name", "Ivory tile"); press("Save"); see("This name comes from your tile list"); type("Material name", named); type("Category", "Floor tiles"); press("Save"); gone("The new name shows everywhere"); see("Floor tiles") }
+        assertEquals(named, now()); runBlocking { assertTrue(materials.saveTile(tile.copy(name = "Sample: Vitrified pearl", lengthMm = 800, widthMm = 800)) is Outcome.Success) }; assertEquals("Tiles — Sample: Vitrified pearl 800×800", now())
     }
 
     @Test fun fromTheSupplier_theOrders_andTheStock() {

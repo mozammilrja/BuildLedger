@@ -12,4 +12,6 @@
     <string name="audit_stays">The warning goes away. %1$s stays recorded on %2$s as paid ahead. It is never used to pay another account. If more is paid too much later, BuildLedger asks again.</string>
     <string name="audit_supplier">%1$s: %2$s paid ahead</string>
     <string name="audit_supplier_body">More than was billed so far. The next bill uses it up. Tap to see the payments, if one of them is wrong.</string>
+    <string name="audit_open">Tap to see it or to decide again.</string>
+    <string name="pay_smaller">A smaller amount here makes it less.</string>
 </resources>

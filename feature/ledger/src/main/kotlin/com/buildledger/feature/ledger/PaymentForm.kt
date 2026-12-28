@@ -158,6 +158,9 @@ class PaymentFormViewModel @Inject constructor(
     /** Emits (accountId, supplierId, amountPaise) when the amount exceeds the balance: the screen shows state 089. */
     val overpay = kotlinx.coroutines.flow.MutableSharedFlow<Triple<Long, Long, Long>>(extraBufferCapacity = 1)
 
+    /** The account, amount and day for which "Save anyway" was pressed when an equal payment was there already; also after the page 089 in between. */
+    private var both: Triple<Long?, Long, Long>? = null
+
     fun edit(f: (PaymentFormState) -> PaymentFormState) = _s.update(f)
     fun dismissWarnings() = _s.update { it.copy(duplicates = emptyList(), overpayBy = null, saving = false) }
 
@@ -206,20 +209,22 @@ class PaymentFormViewModel @Inject constructor(
             if (amount == null || !amount.isPositive) put("amount", "Enter an amount greater than ₹0")
         }
         if (errors.isNotEmpty()) { _s.update { it.copy(errors = errors, saving = false) }; onInvalid(); return@launch }
-        val e = entity(s, amount!!)
+        val e = entity(s, amount!!); val what = Triple(e.workAccountId, e.amountPaise, e.epochDay); if (skipDuplicates) both = what
         if (!force) {
             if (!skipDuplicates) {
                 val dups = ledger.similarPayments(e)
                 if (dups.isNotEmpty()) { _s.update { it.copy(duplicates = dups, saving = false) }; return@launch }
             }
-            val over = s.type == PaymentType.PAYMENT && amount > balanceBefore(s)
+            // Somebody who corrects a payment to a smaller amount makes an overpayment smaller, or ends it: no question then.
+            val smaller = s.original?.let { o -> (o.type == PaymentType.PAYMENT || o.type == PaymentType.ADVANCE) && o.workAccountId == s.target?.workAccountId && o.supplierId == s.target?.supplierId && amount <= Money(o.amountPaise) } == true
+            val over = s.type == PaymentType.PAYMENT && !smaller && amount > balanceBefore(s)
             if (over) {
                 _s.update { it.copy(duplicates = emptyList(), saving = false) }
                 overpay.tryEmit(Triple(s.target!!.workAccountId ?: 0, s.target.supplierId ?: 0, amount.paise)); return@launch
             }
         }
         _s.update { it.copy(saving = true, duplicates = emptyList(), overpayBy = null) }
-        when (val r = ledger.savePayment(e, operationId = operationId)) {
+        when (val r = ledger.savePayment(e, operationId = operationId, asked = both == what)) {
             is Outcome.Success -> onSaved(r.value)
             is Outcome.Invalid -> { _s.update { it.copy(errors = r.errors, saving = false) }; onInvalid() }
             is Outcome.Failure -> _s.update { it.copy(errors = mapOf("amount" to r.message), saving = false) }
@@ -313,7 +318,7 @@ fun PaymentFormScreen(nav: NavController, editing: Boolean, vm: PaymentFormViewM
         s.meant?.let { (who, name) -> com.buildledger.core.designsystem.component.BlSwitchRow(stringResource(R.string.ledger_count, name), s.count, { v -> vm.edit { it.copy(count = v) } }, subtitle = stringResource(if (who.kind == RecipientKind.WORKER) R.string.ledger_count_hint else R.string.ledger_count_contractor)) }
         com.buildledger.core.designsystem.component.BlSwitchRow("Verified payment", s.verified, { v -> vm.edit { it.copy(verified = v) } },
             subtitle = "Turn off if you still need to confirm this payment with the receiver")
-        if (s.target != null && s.target!!.balance.isNegative) BlAlertBanner("This account is already overpaid", "Overpaid by ${(-s.target!!.balance).inr()}. Recording more will increase the overpayment.", tone = BadgeTone.WARNING)
+        if (s.target != null && s.target!!.balance.isNegative) BlAlertBanner("This account is already overpaid", "Overpaid by ${(-s.target!!.balance).inr()}. " + if (s.original != null) stringResource(R.string.pay_smaller) else "Recording more will increase the overpayment.", tone = BadgeTone.WARNING)
     }
     if (s.duplicates.isNotEmpty() || s.overpayBy != null) {
         val body = buildString {

@@ -164,6 +164,11 @@ class AllocationRepositoryTest {
             val p = pay(100L + n); paid = pf().summary.totalPaid; assertEquals("more is a new question", over(), warned()); assertEquals("OPEN", finding().status.name); assertEquals(over().paise, finding().amountPaise)
             ledger.deletePayment(p, "Typed by mistake"); paid = pf().summary.totalPaid; assertEquals("OPEN", finding().status.name)
         }
+        // Part of it goes and comes back: the decision has shrunk with it, so it is a question again.
+        val part = pay(500); ledger.resolveIssue(finding().id, com.buildledger.core.model.ReconciliationStatus.VERIFIED, "Right"); assertEquals(r(0), warned()); ledger.deletePayment(part, "Away"); assertEquals("less than decided", r(0), warned()); assertEquals(over().paise, finding().amountPaise); val again = pay(400); assertEquals(over(), warned()); ledger.deletePayment(again, "Away")
+        // All of it goes, and a new one of the same size comes months later: what was decided about the old one doesn't count for it.
+        ledger.resolveIssue(finding().id, com.buildledger.core.model.ReconciliationStatus.DISMISSED, "Right"); assertEquals(r(0), warned()); val all = pf().ledger.payments.filter { it.deletedAt == null }.map { it.id }; all.forEach { ledger.deletePayment(it, "Away") }
+        assertEquals("RESOLVED", finding().status.name); pay(120_000); assertEquals("a new one", over(), warned()); assertEquals("OPEN", finding().status.name)
         // "Decide again" opens it once more; and what goes away by itself is no decision for later.
         assertTrue(ledger.resolveIssue(finding().id, com.buildledger.core.model.ReconciliationStatus.VERIFIED, "Right") is Outcome.Success); assertEquals(r(0), warned()); ledger.resolveIssue(finding().id, com.buildledger.core.model.ReconciliationStatus.OPEN, ""); assertEquals(over(), warned())
         pf().ledger.payments.filter { it.deletedAt == null }.forEach { ledger.deletePayment(it.id, "Away") }; assertEquals(r(0), warned()); assertTrue(!over().isPositive); assertEquals("RESOLVED", finding().status.name)

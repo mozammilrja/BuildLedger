@@ -22,9 +22,14 @@ import com.buildledger.core.model.PurchaseStatus
 import com.buildledger.core.model.StockMovementType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import java.math.BigDecimal
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** Name of the material that carries a catalogue tile's purchases and stock ("Tiles — Kajaria 600×600"). The two are found by it, so they are only ever renamed together. */
+fun tileMaterialName(name: String, lengthMm: Int, widthMm: Int): String = "Tiles — $name ${lengthMm}×$widthMm".trim()
+private val TileCatalogEntity.materialName: String get() = tileMaterialName(name, lengthMm, widthMm)
 
 /** Exact stock for one material, computed from movements in BigDecimal. */
 data class StockLevel(val material: MaterialEntity, val stock: BigDecimal, val received: BigDecimal, val consumed: BigDecimal, val damaged: BigDecimal) {
@@ -91,15 +96,22 @@ class MaterialRepository @Inject constructor(
     }
 
     suspend fun saveMaterial(m: MaterialEntity): Outcome<Long> {
+        if (m.projectId <= 0) return Outcome.Invalid("name", "Create a project first")
         if (m.name.isBlank()) return Outcome.Invalid("name", "Enter the material name")
         if (m.unit.isBlank()) return Outcome.Invalid("unit", "Enter the unit (bags, cu ft, kg...)")
         if (m.minimumStock.signum() < 0) return Outcome.Invalid("minimum", "Minimum stock can't be negative")
-        val now = time.nowMillis()
+        val now = time.nowMillis(); val name = m.name.trim(); val old = if (m.id == 0L) null else dao.material(m.id)
+        // Another name. "cement" and "Cement" are the same one: everything that looks a material up by its name takes them for one.
+        if (old != null && !old.name.equals(name, ignoreCase = true)) {
+            if (dao.materialByName(m.projectId, name) != null) return Outcome.Invalid("name", "This material already exists in the project")
+            if (dao.observeTiles().first().any { it.materialName.equals(old.name, ignoreCase = true) }) return Outcome.Invalid("name", "This name comes from your tile list. Change it there, with \"Edit tile\".")
+        }
         return runCatching {
             db.withTransaction {
-                val id = if (m.id == 0L) dao.insertMaterial(m.copy(name = m.name.trim(), createdAt = now, updatedAt = now)) else { dao.updateMaterial(m.copy(updatedAt = now)); m.id }
-                rec.audit(m.projectId, Recorder.MATERIAL, id, if (m.id == 0L) AuditAction.CREATE else AuditAction.UPDATE, "Material ${m.name.trim()}")
-                rec.index(Recorder.MATERIAL, id, m.projectId, m.name, m.category, m.notes)
+                val id = if (m.id == 0L) dao.insertMaterial(m.copy(name = name, createdAt = now, updatedAt = now)) else { dao.updateMaterial(m.copy(name = name, unit = m.unit.trim(), updatedAt = now)); m.id }
+                val before = old?.let { o -> listOfNotNull(o.name.takeIf { it != name }, o.unit.takeIf { it != m.unit.trim() }, o.category.takeIf { it != m.category }).joinToString(" · ") }.orEmpty()
+                rec.audit(m.projectId, Recorder.MATERIAL, id, if (m.id == 0L) AuditAction.CREATE else AuditAction.UPDATE, "Material $name", if (before.isEmpty()) "" else "Before: $before")
+                rec.index(Recorder.MATERIAL, id, m.projectId, name, m.category, m.notes)
                 id
             }
         }.fold({ Outcome.Success(it) }, { Outcome.Invalid("name", "This material already exists in the project") })
@@ -253,8 +265,14 @@ class MaterialRepository @Inject constructor(
         if (t.name.isBlank()) return Outcome.Invalid("name", "Enter the tile name")
         if (t.lengthMm <= 0 || t.widthMm <= 0) return Outcome.Invalid("size", "Enter the tile size in mm")
         if (t.piecesPerBox <= 0) return Outcome.Invalid("pieces", "Enter pieces per box")
-        return runCatching { if (t.id == 0L) dao.insertTile(t.copy(createdAt = time.nowMillis())) else { dao.updateTile(t); t.id } }
+        return runCatching { if (t.id == 0L) dao.insertTile(t.copy(createdAt = time.nowMillis())) else db.withTransaction { renameMaterials(dao.tile(t.id), t); dao.updateTile(t); t.id } }
             .fold({ Outcome.Success(it) }, { Outcome.Invalid("name", "This tile and size are already in the catalogue") })
+    }
+    /** A tile gets another name or size: the material with its purchases and stock follows, in every project. Otherwise what was bought would no longer be found from the tile. */
+    private suspend fun renameMaterials(old: TileCatalogEntity?, new: TileCatalogEntity) {
+        if (old == null || old.materialName == new.materialName) return
+        dao.materialsNamed(old.materialName).forEach { m -> val taken = dao.materialByName(m.projectId, new.materialName); if (taken != null && taken.id != m.id) return@forEach
+            dao.updateMaterial(m.copy(name = new.materialName, updatedAt = time.nowMillis())); rec.audit(m.projectId, Recorder.MATERIAL, m.id, AuditAction.UPDATE, "Material ${new.materialName}", "Before: ${m.name}"); rec.index(Recorder.MATERIAL, m.id, m.projectId, new.materialName, m.category, m.notes) }
     }
     suspend fun saveBatch(b: TileBatchEntity): Outcome<Long> {
         if (b.batchNumber.isBlank()) return Outcome.Invalid("batch", "Enter the batch number printed on the box")

@@ -24,6 +24,10 @@ data class ImportPlan(
     val expenses: List<ExpenseEntity> = emptyList(),
     val skipped: List<Pair<Int, String>> = emptyList(),
     val duplicates: List<Pair<Int, String>> = emptyList(),
+    /** Payments and expenses that look like a repeat, with the reason, and are imported because the person said so. */
+    val onPurpose: List<Pair<Int, String>> = emptyList(),
+    /** Which of [payments] these are, by position. */
+    val asked: Set<Int> = emptySet(),
 ) {
     val size: Int get() = payments.size + attendance.size + expenses.size
 }
@@ -46,7 +50,8 @@ data class AttendanceChecks(
  * Turns parsed text (224) or validated CSV rows (227) into records for one project. Workers are matched by exact name
  * (case-insensitive); accounts by the ACCOUNT column (code or name) or the chosen default account (expenses too). Payments
  * and expenses already recorded (same amount, payee and dates within 3 days) are skipped as duplicates, including repeats
- * within the same import; so is attendance already recorded for the same worker, account and day.
+ * within the same import; so is attendance already recorded for the same worker, account and day. A payment or an expense
+ * that is skipped like this is imported all the same when its line is in `sure`.
  */
 object ImportPlanner {
     fun account(text: String, accounts: List<WorkAccountEntity>, default: WorkAccountEntity?): WorkAccountEntity? {
@@ -68,12 +73,13 @@ object ImportPlanner {
 
     fun fromCsv(
         preview: CsvPreview, kind: ImportKind, projectId: Long, accounts: List<WorkAccountEntity>, default: WorkAccountEntity?,
-        workers: List<WorkerEntity>, existing: List<ImportDuplicates.Existing>, attendanceChecks: AttendanceChecks = AttendanceChecks(),
+        workers: List<WorkerEntity>, existing: List<ImportDuplicates.Existing>, attendanceChecks: AttendanceChecks = AttendanceChecks(), sure: Set<Int> = emptySet(),
     ): ImportPlan {
         val col = preview.mapping.entries.associate { it.value to it.key }
         val seen = existing.toMutableList()
         val payments = mutableListOf<PaymentEntity>(); val attendance = mutableListOf<AttendanceDraft>(); val expenses = mutableListOf<ExpenseEntity>()
-        val skipped = preview.issues.filter { it.row > 0 }.map { it.row to it.message }.toMutableList(); val dups = mutableListOf<Pair<Int, String>>()
+        val skipped = preview.issues.filter { it.row > 0 }.map { it.row to it.message }.toMutableList(); val dups = mutableListOf<Pair<Int, String>>(); val meant = mutableListOf<Pair<Int, String>>(); val asked = mutableSetOf<Int>()
+        fun repeated(row: Int, day: Long, amount: Money, name: String?): Boolean { val why = "already recorded: " + ImportDuplicates.describe(ImportDuplicates.matches(day, amount, name, seen).firstOrNull() ?: return false); return if (row in sure) { meant += row to why; false } else { dups += row to why; true } }
         preview.validRows.forEach { i ->
             val r = preview.rows[i]; val rowNo = i + 2
             fun cell(f: ImportField) = col[f]?.let { r.getOrNull(it) }.orEmpty().trim()
@@ -83,7 +89,7 @@ object ImportPlanner {
                 ImportKind.PAYMENTS -> {
                     val amount = Money.parse(cell(ImportField.AMOUNT))!!
                     val acc = account(cell(ImportField.ACCOUNT), accounts, default) ?: return@forEach run { skipped += rowNo to "no work account (choose a default or add an Account column)" }
-                    ImportDuplicates.matches(day, amount, name.ifBlank { null }, seen).firstOrNull()?.let { return@forEach run { dups += rowNo to "already recorded: ${ImportDuplicates.describe(it)}" } }
+                    if (repeated(rowNo, day, amount, name.ifBlank { null })) return@forEach; if (rowNo in sure) asked += payments.size
                     val w = worker(name, workers)
                     payments += PaymentEntity(projectId = projectId, workAccountId = acc.id, workerId = w?.id, type = PaymentType.PAYMENT, amountPaise = amount.paise, epochDay = day,
                         mode = CsvImport.mode(cell(ImportField.MODE)) ?: PaymentMode.CASH, reference = cell(ImportField.REFERENCE), payeeName = name,
@@ -101,7 +107,7 @@ object ImportPlanner {
                 }
                 ImportKind.EXPENSES -> {
                     val amount = Money.parse(cell(ImportField.AMOUNT))!!
-                    ImportDuplicates.matches(day, amount, name.ifBlank { null }, seen).firstOrNull()?.let { return@forEach run { dups += rowNo to "already recorded: ${ImportDuplicates.describe(it)}" } }
+                    if (repeated(rowNo, day, amount, name.ifBlank { null })) return@forEach
                     expenses += ExpenseEntity(projectId = projectId, workAccountId = account(cell(ImportField.ACCOUNT), accounts, default)?.id, category = ExpenseCategory.MISCELLANEOUS,
                         title = cell(ImportField.NOTE).ifBlank { name.ifBlank { "Imported expense" } }, vendor = name, amountPaise = amount.paise, paidPaise = amount.paise,
                         mode = CsvImport.mode(cell(ImportField.MODE)) ?: PaymentMode.CASH, epochDay = day, billNumber = cell(ImportField.REFERENCE), notes = "Imported from CSV row $rowNo",
@@ -110,17 +116,17 @@ object ImportPlanner {
                 }
             }
         }
-        return ImportPlan(payments, attendance, expenses, skipped, dups)
+        return ImportPlan(payments, attendance, expenses, skipped, dups, meant, asked)
     }
 
     fun fromText(
         entries: List<ParsedEntry>, projectId: Long, account: WorkAccountEntity?, workers: List<WorkerEntity>, existing: List<ImportDuplicates.Existing>, todayEpochDay: Long,
-        attendanceChecks: AttendanceChecks = AttendanceChecks(),
+        attendanceChecks: AttendanceChecks = AttendanceChecks(), sure: Set<Int> = emptySet(),
     ): ImportPlan {
         val checks = attendanceChecks.copy(todayEpochDay = minOf(attendanceChecks.todayEpochDay, todayEpochDay))
         val seen = existing.toMutableList()
         val payments = mutableListOf<PaymentEntity>(); val attendance = mutableListOf<AttendanceDraft>()
-        val skipped = mutableListOf<Pair<Int, String>>(); val dups = mutableListOf<Pair<Int, String>>()
+        val skipped = mutableListOf<Pair<Int, String>>(); val dups = mutableListOf<Pair<Int, String>>(); val meant = mutableListOf<Pair<Int, String>>(); val asked = mutableSetOf<Int>()
         entries.forEach { e ->
             when (e) {
                 is ParsedEntry.Attendance -> {
@@ -140,7 +146,7 @@ object ImportPlanner {
                     if (account == null) return@forEach run { skipped += e.lineNumber to "choose a work account" }
                     val day = e.date.value?.toEpochDay() ?: todayEpochDay
                     val name = e.payee.value
-                    ImportDuplicates.matches(day, amount, name, seen).firstOrNull()?.let { return@forEach run { dups += e.lineNumber to "already recorded: ${ImportDuplicates.describe(it)}" } }
+                    ImportDuplicates.matches(day, amount, name, seen).firstOrNull()?.let { val why = e.lineNumber to "already recorded: ${ImportDuplicates.describe(it)}"; if (e.lineNumber !in sure) return@forEach run { dups += why }; meant += why; asked += payments.size }
                     payments += PaymentEntity(projectId = projectId, workAccountId = account.id, workerId = name?.let { worker(it, workers) }?.id, type = PaymentType.PAYMENT,
                         amountPaise = amount.paise, epochDay = day, mode = e.mode.value ?: PaymentMode.CASH, reference = e.reference.value.orEmpty(), payeeName = name.orEmpty(),
                         notes = "Imported from text: ${e.line.take(120)}", createdAt = 0, updatedAt = 0)
@@ -150,6 +156,6 @@ object ImportPlanner {
                 is ParsedEntry.Unrecognised -> skipped += e.lineNumber to "not understood"
             }
         }
-        return ImportPlan(payments, attendance, emptyList(), skipped, dups)
+        return ImportPlan(payments, attendance, emptyList(), skipped, dups, meant, asked)
     }
 }

@@ -22,6 +22,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -259,7 +262,7 @@ class ImportViewModel @Inject constructor(
         busy.value = true
         val pid = projectId()
         var created = 0; val failed = mutableListOf<String>()
-        plan.payments.forEach { p -> when (val r = ledger.savePayment(p)) { is Outcome.Success -> created++; is Outcome.Invalid -> failed += r.errors.values.first(); is Outcome.Failure -> failed += r.message } }
+        plan.payments.forEachIndexed { i, p -> when (val r = ledger.savePayment(p, asked = i in plan.asked)) { is Outcome.Success -> created++; is Outcome.Invalid -> failed += r.errors.values.first(); is Outcome.Failure -> failed += r.message } }
         plan.expenses.forEach { e -> when (val r = ledger.saveExpense(e)) { is Outcome.Success -> created++; is Outcome.Invalid -> failed += r.errors.values.first(); is Outcome.Failure -> failed += r.message } }
         if (plan.attendance.isNotEmpty()) when (val r = workforceRepo.markAll(pid, plan.attendance)) {
             is Outcome.Success -> created += r.value.size
@@ -463,16 +466,18 @@ fun ParseTextScreen(nav: NavController, vm: ImportViewModel = hiltViewModel()) {
     val snack = remember { SnackbarHostState() }; Messages(vm, snack)
     var text by rememberSaveable { mutableStateOf("") }
     var account by rememberSaveable { mutableStateOf<Long?>(null) }
+    /** Lines that look like a repeat and are to be imported all the same. */
+    var sure by rememberSaveable { mutableStateOf(listOf<Int>()) }
     val entries = remember(text, s.workers) { TextImportParser.parse(text, s.workers.map { it.name }, vm.today) }
-    val plan = remember(entries, account, s) { ImportPlanner.fromText(entries, s.projectId, s.account(account), s.workers, s.existingPayments, vm.today.toEpochDay(),
-        s.attendanceChecks(vm.today.toEpochDay())) }
+    val plan = remember(entries, account, s, sure) { ImportPlanner.fromText(entries, s.projectId, s.account(account), s.workers, s.existingPayments, vm.today.toEpochDay(),
+        s.attendanceChecks(vm.today.toEpochDay()), sure.toSet()) }
     val c = BlTheme.colors
     BlScreen("Text log parser", subtitle = "Offline extraction", onBack = { nav.popBackStack() }, snackbar = snack, bottomBar = {
         BlButton(if (plan.size == 0) "Nothing to import yet" else "Import ${plan.size} Parsed Record${if (plan.size == 1) "" else "s"}", Modifier.weight(1f), enabled = plan.size > 0 && !busy) {
             vm.execute(plan, ImportSource.TEXT, "Pasted text") { h -> nav.navigate(S228ImportSuccess(h)) { popUpTo<S221SmartImportOfflineOcr>() } }
         }
     }) {
-        BlTextField(text, { text = it }, label = "Paste messages or notes", placeholder = "18/12 Ramesh full day\n18/12 Paid Ramesh 1500 UPI", singleLine = false, minLines = 5)
+        BlTextField(text, { text = it; sure = emptyList() }, label = "Paste messages or notes", placeholder = "18/12 Ramesh full day\n18/12 Paid Ramesh 1500 UPI", singleLine = false, minLines = 5)
         BlDropdown(listOf<Long?>(null) + s.accounts.map { it.id }, account, { id -> s.account(id)?.let { "Account ${it.code} — ${it.name}" } ?: "Choose work account" }, { account = it },
             fieldLabel = "Work account for these records", required = true)
         if (entries.isNotEmpty()) BlCard(Modifier.fillMaxWidth(), verticalSpacing = 4.dp) {
@@ -492,6 +497,8 @@ fun ParseTextScreen(nav: NavController, vm: ImportViewModel = hiltViewModel()) {
                         BlText(what, BlTheme.type.bodyMd, color = if (skip != null) c.onSurfaceMuted else c.onSurface)
                         BlText("Line ${e.lineNumber}: ${e.line.take(80)}", BlTheme.type.monoSm, color = c.onSurfaceSecondary)
                         skip?.let { BlText("Skipped: $it", BlTheme.type.bodySm, color = c.warning) }
+                        val meant = plan.onPurpose.firstOrNull { it.first == e.lineNumber }
+                        if (meant != null || e is ParsedEntry.Payment && plan.duplicates.any { it.first == e.lineNumber }) Repeat(e.lineNumber, meant?.second) { sure = if (it) sure + e.lineNumber else sure - e.lineNumber }
                     }
                     BlBadge(if (skip == null) "Import" else "Skip", tone = if (skip == null) BadgeTone.SUCCESS else BadgeTone.NEUTRAL)
                 }
@@ -500,6 +507,14 @@ fun ParseTextScreen(nav: NavController, vm: ImportViewModel = hiltViewModel()) {
         BlText("Workers are matched by name with your worker list. Attendance uses each worker's wage rate on that date; payments go to the chosen account.",
             BlTheme.type.bodySm, color = c.onSurfaceMuted)
     }
+}
+
+/** Two equal payments within three days are usually one that was written down twice. When they are two, a tap imports the second one as well. [why] is set once that was chosen. */
+@Composable
+private fun Repeat(line: Int, why: String?, choose: (Boolean) -> Unit) {
+    if (why != null) BlText(stringResource(R.string.import_on_purpose, why), BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary)
+    val label = stringResource(if (why == null) R.string.import_anyway else R.string.import_leave_out); val which = stringResource(R.string.import_which, label, line)
+    BlButton(label, Modifier.semantics { contentDescription = which }, style = BlButtonStyle.GHOST, height = 40.dp) { choose(why == null) }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -555,8 +570,9 @@ fun ImportPreviewScreen(nav: NavController, vm: ImportViewModel = hiltViewModel(
     val file by vm.session.csv.collectAsStateWithLifecycle()
     val f = file
     val preview: CsvPreview? = remember(f) { f?.let { CsvImport.preview(it.rows, it.mapping, it.kind) } }
-    val plan = remember(preview, s) { if (f == null || preview == null) ImportPlan() else ImportPlanner.fromCsv(preview, f.kind, s.projectId, s.accounts, s.account(f.defaultAccount), s.workers,
-        if (f.kind == ImportKind.EXPENSES) s.existingExpenses else s.existingPayments, s.attendanceChecks(vm.today.toEpochDay())) }
+    var sure by rememberSaveable { mutableStateOf(listOf<Int>()) }
+    val plan = remember(preview, s, sure) { if (f == null || preview == null) ImportPlan() else ImportPlanner.fromCsv(preview, f.kind, s.projectId, s.accounts, s.account(f.defaultAccount), s.workers,
+        if (f.kind == ImportKind.EXPENSES) s.existingExpenses else s.existingPayments, s.attendanceChecks(vm.today.toEpochDay()), sure.toSet()) }
     val c = BlTheme.colors
     BlListScreen("Import preview", subtitle = "${plan.size} valid • ${plan.duplicates.size} duplicate${if (plan.duplicates.size == 1) "" else "s"}", onBack = { nav.popBackStack() }, bottomBar = {
         BlButton(if (busy) "Importing…" else "Import ${plan.size} Records", Modifier.weight(1f), enabled = plan.size > 0 && !busy) {
@@ -573,8 +589,9 @@ fun ImportPreviewScreen(nav: NavController, vm: ImportViewModel = hiltViewModel(
         }
         if (plan.skipped.isNotEmpty()) item { BlSectionHeader("Not imported (${plan.skipped.size})") }
         items(plan.skipped, key = { "s${it.first}" }) { (row, msg) -> BlText("Row $row: $msg", BlTheme.type.bodySm, color = c.warning) }
-        if (plan.duplicates.isNotEmpty()) item { BlSectionHeader("Duplicates") }
-        items(plan.duplicates, key = { "d${it.first}" }) { (row, msg) -> BlText("Row $row: $msg", BlTheme.type.bodySm, color = c.onSurfaceSecondary) }
+        if (plan.duplicates.isNotEmpty() || plan.onPurpose.isNotEmpty()) item { BlSectionHeader("Duplicates") }
+        items((plan.duplicates + plan.onPurpose).sortedBy { it.first }, key = { "d${it.first}" }) { (row, msg) -> val meant = plan.onPurpose.any { it.first == row }
+            Column { BlText("Row $row: $msg", BlTheme.type.bodySm, color = c.onSurfaceSecondary); if (f?.kind != ImportKind.ATTENDANCE) Repeat(row, msg.takeIf { meant }) { sure = if (it) sure + row else sure - row } } }
         item { BlText("Records are saved through the same checks as manual entry. Payments never change any cost.", BlTheme.type.bodySm, color = c.onSurfaceMuted) }
     }
 }

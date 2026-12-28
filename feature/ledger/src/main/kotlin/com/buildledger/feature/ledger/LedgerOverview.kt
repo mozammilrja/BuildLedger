@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import com.buildledger.core.designsystem.component.blClickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -79,8 +81,8 @@ fun LedgerOverviewScreen(nav: NavController, vm: LedgerViewModel = hiltViewModel
                 SummaryCell("Dues", sum.grossDues.inr(), Modifier.weight(1f))
                 SummaryCell("Net difference", sum.netDifference.inr(), Modifier.weight(1f))
             }
-            if (sum.verifiedCredit.isPositive) BlText("Verified credit ${sum.verifiedCredit.inr()} is kept on its own account, not deducted from dues.",
-                BlTheme.type.bodySm, color = c.onSurfaceSecondary)
+            if (sum.verifiedCredit.isPositive) BlText("Verified credit ${sum.verifiedCredit.inr()} is kept on its own account, not deducted from dues. " + stringResource(R.string.audit_open),
+                BlTheme.type.bodySm, Modifier.fillMaxWidth().heightIn(min = 48.dp).blClickable { nav.navigate(S079UnverifiedPaymentsAudit) }.wrapContentHeight(), color = c.onSurfaceSecondary)
         }
         val pending = s.finance.workAccounts.filter { it.second.status == BalanceStatus.OVERPAID_PENDING }
         val openIssues = s.finance.ledger.issues.count { it.status == ReconciliationStatus.OPEN }

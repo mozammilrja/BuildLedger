@@ -136,6 +136,10 @@ class MaterialsViewModel @Inject constructor(
     fun saveMaterial(m: MaterialEntity, done: (Long) -> Unit) = viewModelScope.launch { storing.once("saveMaterial") {
         when (val r = repo.saveMaterial(m.copy(projectId = state.value.projectId))) { is Outcome.Success -> done(r.value); else -> report(r, null) {} }
     } }
+    /** 178: a name, unit or category that was typed wrong. Quantities and amounts stay. Says what is wrong, by field; nothing when it was saved. */
+    fun rename(m: MaterialEntity, name: String, unit: String, category: String, done: (Map<String, String>) -> Unit) = viewModelScope.launch { storing.once("rename") {
+        when (val r = repo.saveMaterial(m.copy(name = name.trim(), unit = unit.trim(), category = category.trim().ifBlank { "General" }))) {
+            is Outcome.Success -> done(emptyMap()); is Outcome.Invalid -> done(r.errors); is Outcome.Failure -> done(mapOf("name" to r.message)) } } }
     fun setArchived(m: MaterialEntity, archived: Boolean, done: () -> Unit) = viewModelScope.launch { report(repo.setArchived(m, archived), if (archived) "${m.name} archived" else "${m.name} restored", done) }
 
     /** The current entry's id, the same after Android closed the app. This ViewModel can record several entries in a row, so a new id starts after each success. */

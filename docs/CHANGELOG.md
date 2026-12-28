@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.6 (13), signed 28/12/2026, not published
+Same key, installs over every version from 2.0.0 on and keeps the data. Database version 13, unchanged. What was missing when the owner's own bills and lists were entered:
+- **A material can get another name.** On its page, the pencil at the top: name, unit and category. Bills, stock and costs stay with it and show the new name at once; what it was called before is in the history. A name that another material has already is refused.
+- **A tile from the tile list keeps its boxes when it is renamed.** Its material follows now. Until now the stock of a renamed tile stood at 0, and what had been bought for it was no longer found from the tile.
+- **Two equal payments to the same person are asked about once.** Whoever chose "Save anyway" found the same question again under "items to audit". The answer is kept there now, and it can be decided again. If two older ones nobody was asked about are equal too, that question stays.
+- **Smart import: "Import anyway".** A payment with the same amount as another one within three days is left out, because it is usually the same one twice. If it is a second one, one tap takes it too. The same for payments and expenses from a CSV file.
+- **Without a project** the purchase form said "This material already exists". It says "Create a project first" now.
+- **Correcting a payment to a smaller amount asks nothing any more.** On an overpaid work BuildLedger stopped and offered to record the excess as an advance, although the correction made the overpayment smaller.
+- **A decision about an overpayment ends with it.** Once the payments are right, a later overpayment of the same work is asked about again, whatever was decided about the old one.
+- **Ledger:** a tap on "Verified credit" leads to what was decided, where it can be decided again.
+
 ## 2.1.5 (12), signed 28/12/2026, not published
 Same key, installs over every version from 2.0.0 on and keeps the data. Database version 13, unchanged. What the tests on the owner's phone brought to light:
 - **The warning "Unverified overpayment" goes away with each of the three decisions,** Verify, Resolve and Dismiss. Until now only Verify did it, and after the other two there was no way left; whoever pressed one of them is rid of the warning after the update. The page now says what to do, leads to

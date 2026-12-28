@@ -15,6 +15,14 @@
     <string name="mat_paid_how">Paid by</string>
     <string name="mat_log_hint">Tap a purchase to correct it, or something used to put it back.</string>
 
+    <!-- 178: a name that was typed wrong -->
+    <string name="mat_edit">Edit material</string>
+    <string name="mat_name">Material name</string>
+    <string name="mat_unit">Unit</string>
+    <string name="mat_category">Category</string>
+    <string name="mat_edit_hint">The new name shows everywhere, also on the bills you have already recorded. Quantities and amounts stay as they are.</string>
+    <string name="mat_edit_save">Save</string>
+
     <string name="mat_on_bill">On the bill %1$s of %2$s, %3$s</string>
     <string name="mat_on_bill_plain">On the bill of %1$s, %2$s</string>
     <string name="mat_add_to_bill">Add to this bill</string>

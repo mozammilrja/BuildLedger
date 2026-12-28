@@ -26,11 +26,13 @@ import com.buildledger.core.model.IndianFormat
 import com.buildledger.core.model.Money
 import com.buildledger.core.model.PaymentType
 import com.buildledger.core.model.ReconciliationStatus
+import com.buildledger.core.model.ReconciliationType
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val NOT_THERE_ANY_MORE = "No longer detected after ledger changes"
+private const val SAID_WHILE_SAVING = "You were asked while saving and chose to record both"
 
 /** Closed because the ledger changed and there was nothing left to ask, not because somebody decided it. */
 val ReconciliationIssueEntity.wentByItself: Boolean get() = status == ReconciliationStatus.RESOLVED && resolutionNote == NOT_THERE_ANY_MORE
@@ -82,9 +84,20 @@ class LedgerRepository @Inject constructor(
      * edit, if the payment still carries only that direct allocation it follows the edit (appended as a correction);
      * manual allocations are never changed silently — reducing the amount below them, or moving the payment to another
      * account, is refused until they are corrected.
+     *
+     * [asked]: the person saw that an equal payment is there already and recorded this one all the same. That is the decision the audit (079) would ask for, so it is kept there as one.
      */
-    suspend fun savePayment(p: PaymentEntity, allocations: List<PaymentAllocationEntity> = emptyList(), detect: Boolean = true, operationId: String? = null): Outcome<Long> =
-        db.once(operationId.takeIf { p.id == 0L }, "payment", time) { recordPayment(p, allocations, detect) }
+    suspend fun savePayment(p: PaymentEntity, allocations: List<PaymentAllocationEntity> = emptyList(), detect: Boolean = true, operationId: String? = null, asked: Boolean = false): Outcome<Long> =
+        db.once(operationId.takeIf { p.id == 0L }, "payment", time) { recordPayment(p, allocations, detect).also { r -> if (asked && detect && r is Outcome.Success) bothAreRight(p.workAccountId, r.value) } }
+
+    private suspend fun bothAreRight(accountId: Long?, paymentId: Long) {
+        val found = dao.accountIssues(accountId ?: return).filter { it.type == ReconciliationType.DUPLICATE_PAYMENT }
+        found.filter { it.status == ReconciliationStatus.OPEN }.forEach { i ->
+            val others = i.fingerprint.split(',').mapNotNull(String::toLongOrNull).let { if (paymentId in it) it - paymentId else return@forEach }
+            // The question was about this payment. Two older ones that are equal too are a question of their own, unless that was answered.
+            if (others.size == 1 || found.any { it.fingerprint == others.sorted().joinToString(",") && it.status != ReconciliationStatus.OPEN && !it.wentByItself }) resolveIssue(i.id, ReconciliationStatus.VERIFIED, SAID_WHILE_SAVING)
+        }
+    }
 
     private suspend fun recordPayment(p: PaymentEntity, allocations: List<PaymentAllocationEntity>, detect: Boolean): Outcome<Long> {
         val errors = validatePayment(p, time.today().toEpochDay())
@@ -213,10 +226,13 @@ class LedgerRepository @Inject constructor(
                     // Resolved by itself before, and there again; or more is overpaid now than the owner has decided about. What a person decided stays decided otherwise, and is in the history in any case.
                     else if (current.wentByItself || finding.type == com.buildledger.core.model.ReconciliationType.OVERPAYMENT && finding.amount.paise > current.amountPaise)
                         dao.updateIssue(seen.copy(status = ReconciliationStatus.OPEN, detectedAt = now, resolvedAt = null, resolutionNote = ""))
+                    // Part of it has gone since the decision: what comes back later is a new question.
+                    else if (finding.type == com.buildledger.core.model.ReconciliationType.OVERPAYMENT && finding.amount.paise < current.amountPaise) dao.updateIssue(seen)
                 }
             }
             // A finding that is no longer there is resolved automatically, with a note saying why: nothing is overpaid any more, or two equal payments turned out to be for two people.
-            existing.filter { it.status == ReconciliationStatus.OPEN && findings.none { f2 -> f2.type == it.type && mark(f2) == it.fingerprint } }.forEach {
+            // The same for an overpayment that was decided about: the decision ends with it, and is kept in the history.
+            existing.filter { (it.status == ReconciliationStatus.OPEN || it.type == com.buildledger.core.model.ReconciliationType.OVERPAYMENT && !it.wentByItself) && findings.none { f2 -> f2.type == it.type && mark(f2) == it.fingerprint } }.forEach {
                 dao.updateIssue(it.copy(status = ReconciliationStatus.RESOLVED, resolvedAt = now, resolutionNote = NOT_THERE_ANY_MORE))
             }
         }

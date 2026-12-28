@@ -30,6 +30,7 @@ interface MaterialDao {
     @Query("SELECT * FROM materials WHERE id = :id") fun observeMaterial(id: Long): Flow<MaterialEntity?>
     @Query("SELECT * FROM materials WHERE id = :id") suspend fun material(id: Long): MaterialEntity?
     @Query("SELECT * FROM materials WHERE projectId = :projectId AND lower(name) = lower(:name)") suspend fun materialByName(projectId: Long, name: String): MaterialEntity?
+    @Query("SELECT * FROM materials WHERE lower(name) = lower(:name)") suspend fun materialsNamed(name: String): List<MaterialEntity>
     @Insert suspend fun insertMaterial(m: MaterialEntity): Long
     @Update suspend fun updateMaterial(m: MaterialEntity)
     @Delete suspend fun deleteMaterial(m: MaterialEntity)

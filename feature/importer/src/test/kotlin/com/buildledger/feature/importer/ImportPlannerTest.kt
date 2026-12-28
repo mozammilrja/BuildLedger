@@ -85,6 +85,21 @@ class ImportPlannerTest {
         assertEquals(1, p.attendance.size); assertEquals(1, p.duplicates.size)
     }
 
+    /** Two equal payments to the same mistri, two days apart. The second is left out unless one says that it is a second one. */
+    @Test fun text_twoEqualPayments_canBothBeImported() {
+        val entries = TextImportParser.parse("05/12 Paid Ramesh Mistri 910 cash\n07/12 Paid Ramesh Mistri 910 cash\n07/12 Paid Ramesh Mistri 740 UPI", listOf("Ramesh Mistri"), LocalDate.of(2026, 12, 24)); val today = LocalDate.of(2026, 12, 24).toEpochDay()
+        val p = ImportPlanner.fromText(entries, 9, a, listOf(ramesh), emptyList(), today); assertEquals(listOf(91_000L, 74_000L), p.payments.map { it.amountPaise }); assertEquals(listOf(2), p.duplicates.map { it.first }); assertEquals(emptySet<Int>(), p.asked)
+        val all = ImportPlanner.fromText(entries, 9, a, listOf(ramesh), emptyList(), today, sure = setOf(2)); assertEquals(listOf(91_000L, 91_000L, 74_000L), all.payments.map { it.amountPaise }); assertEquals(0, all.duplicates.size)
+        assertEquals("it still says why it was left out before", p.duplicates, all.onPurpose); assertEquals("only this one was asked about", setOf(1), all.asked)
+    }
+
+    @Test fun csv_aRepeatedRow_isImportedOnPurpose_butNotADayOfAttendance() {
+        fun csv(text: String, kind: ImportKind, sure: Set<Int>) = Csv.parse(text).let { r -> ImportPlanner.fromCsv(CsvImport.preview(r, CsvImport.suggestMapping(r.first()), kind), kind, 9, listOf(a, d), a, listOf(ramesh), emptyList(), sure = sure) }
+        val pays = "Date,Name,Amount\n05/12/2026,Ramesh Mistri,910\n07/12/2026,Ramesh Mistri,910"; assertEquals(1, csv(pays, ImportKind.PAYMENTS, emptySet()).payments.size); csv(pays, ImportKind.PAYMENTS, setOf(3)).let { assertEquals(2, it.payments.size); assertEquals(setOf(1), it.asked); assertEquals(listOf(3), it.onPurpose.map { d -> d.first }) }
+        val bills = "Date,Vendor,Amount\n05/12/2026,Tea stall,240\n06/12/2026,Tea stall,240"; assertEquals(1, csv(bills, ImportKind.EXPENSES, emptySet()).expenses.size); assertEquals(2, csv(bills, ImportKind.EXPENSES, setOf(3)).expenses.size)
+        val days = "Date,Name,Status\n05/12/2026,Ramesh Mistri,P\n05/12/2026,Ramesh Mistri,P"; csv(days, ImportKind.ATTENDANCE, setOf(3)).let { assertEquals("one day is one day", 1, it.attendance.size); assertEquals(1, it.duplicates.size) }
+    }
+
     @Test fun text_attendanceAndPayment() {
         val entries = TextImportParser.parse("18/12 Ramesh Mistri full day\n18/12 Paid Ramesh Mistri 1500 UPI\nhello", listOf("Ramesh Mistri"), LocalDate.of(2026, 12, 24))
         val p = ImportPlanner.fromText(entries, 9, a, listOf(ramesh), emptyList(), LocalDate.of(2026, 12, 24).toEpochDay())

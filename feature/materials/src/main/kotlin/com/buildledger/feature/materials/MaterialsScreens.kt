@@ -184,9 +184,9 @@ fun MaterialDetailScreen(nav: NavController, materialId: Long, vm: MaterialsView
     val c = BlTheme.colors
     val m = s.material(materialId)
     val st = s.stockOf(materialId)
-    var editMin by rememberSaveable { mutableStateOf(false) }
+    var editMin by rememberSaveable { mutableStateOf(false) }; var rename by rememberSaveable { mutableStateOf(false) }
     BlScreen(m?.name ?: "Material", loading = !s.loaded, subtitle = m?.let { listOf(it.category, it.notes).filter(String::isNotBlank).joinToString(" • ").ifBlank { it.unit } }, onBack = { nav.popBackStack() },
-        snackbar = snack, actions = { if (m != null && m.archivedAt == null) BlIconButton("delete_outline", "Archive material") { nav.navigate(S194DeleteMaterialDialog(materialId)) } }) {
+        snackbar = snack, actions = { if (m != null) BlIconButton("edit", stringResource(R.string.mat_edit)) { rename = true }; if (m != null && m.archivedAt == null) BlIconButton("delete_outline", "Archive material") { nav.navigate(S194DeleteMaterialDialog(materialId)) } }) {
         if (m == null) { if (s.loaded) BlEmptyState("search_off", "Material not found", "It may belong to another project."); return@BlScreen }
         if (m.archivedAt != null) BlAlertBanner("Archived", "Hidden from day-to-day lists. Its purchases, stock and costs still count.", tone = BadgeTone.NEUTRAL, icon = "inventory_2",
             onClick = { vm.setArchived(m, false) {} })
@@ -215,6 +215,7 @@ fun MaterialDetailScreen(nav: NavController, materialId: Long, vm: MaterialsView
         }
         BlText("Cost is counted once, when a purchase is delivered (supplier account). Site usage only moves stock.", BlTheme.type.bodySm, color = c.onSurfaceSecondary)
     }
+    if (rename && m != null) EditMaterialSheet(m, vm) { rename = false }
     if (editMin && m != null) {
         var v by rememberSaveable { mutableStateOf(if (m.minimumStock.signum() > 0) m.minimumStock.stripTrailingZeros().toPlainString() else "") }
         BlBottomSheet("Low-stock alert level", onDismiss = { editMin = false }) {
@@ -225,6 +226,23 @@ fun MaterialDetailScreen(nav: NavController, materialId: Long, vm: MaterialsView
                     if (n != null && n.signum() >= 0) vm.saveMaterial(m.copy(minimumStock = n)) { editMin = false }
                 }
             }
+        }
+    }
+}
+
+/** The name, unit and category of a material, when they were typed wrong or the shop calls it something else. */
+@Composable
+private fun EditMaterialSheet(m: MaterialEntity, vm: MaterialsViewModel, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(m.name) }; var unit by rememberSaveable { mutableStateOf(m.unit) }; var category by rememberSaveable { mutableStateOf(m.category) }; var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    BlBottomSheet(stringResource(R.string.mat_edit), onDismiss) {
+        Column(Modifier.padding(horizontal = BlSpace.page), verticalArrangement = Arrangement.spacedBy(BlSpace.md)) {
+            BlTextField(name, { name = it; errors = errors - "name" }, label = stringResource(R.string.mat_name), required = true, error = errors["name"])
+            Row(horizontalArrangement = Arrangement.spacedBy(BlSpace.sm)) {
+                BlTextField(unit, { unit = it; errors = errors - "unit" }, Modifier.weight(1f), label = stringResource(R.string.mat_unit), required = true, error = errors["unit"])
+                BlTextField(category, { category = it }, Modifier.weight(1f), label = stringResource(R.string.mat_category))
+            }
+            BlText(stringResource(R.string.mat_edit_hint), BlTheme.type.bodySm, color = BlTheme.colors.onSurfaceSecondary)
+            BlButton(stringResource(R.string.mat_edit_save), Modifier.fillMaxWidth()) { vm.rename(m, name, unit, category) { errors = it; if (it.isEmpty()) onDismiss() } }
         }
     }
 }
